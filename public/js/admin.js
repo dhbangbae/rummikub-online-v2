@@ -112,6 +112,19 @@
 
     area.innerHTML = `
       <div class="space-y-4">
+        <!-- 수동 회원 추가 폼 -->
+        <div class="p-4 rounded-2xl bg-[#0b2047] border border-sky-400/40 space-y-2.5">
+          <div class="font-black text-xs sm:text-sm text-sky-300">➕ 수동 회원 추가 (Firebase DB 즉시 등록)</div>
+          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+            <input id="newMemNick" type="text" maxlength="14" placeholder="닉네임 (필수)" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-amber-400" />
+            <input id="newMemPhone" type="tel" maxlength="11" placeholder="전화번호 (선택)" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-amber-400" />
+            <input id="newMemPwd" type="text" maxlength="32" placeholder="비밀번호 (기본 1234)" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-amber-400" />
+            <input id="newMemLevel" type="number" min="1" value="1" placeholder="레벨" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-sky-300 text-xs font-black text-center outline-none focus:border-amber-400" />
+            <input id="newMemCoins" type="number" min="0" value="10000" placeholder="루미코인" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-amber-300 text-xs font-black text-right outline-none focus:border-amber-400" />
+            <button id="btnAddManualMember" type="button" class="px-3 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-black shadow transition">회원 추가</button>
+          </div>
+        </div>
+
         <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2 flex-1 min-w-[220px]">
             <input id="inputMemberSearch" type="text" value="${esc(memberSearch)}" placeholder="닉네임 또는 전화번호 검색..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-amber-400" />
@@ -162,6 +175,23 @@
         </div>
       </div>
     `;
+
+    document.getElementById('btnAddManualMember')?.addEventListener('click', async () => {
+      const nickname = (document.getElementById('newMemNick')?.value || '').trim();
+      const phone = (document.getElementById('newMemPhone')?.value || '').replace(/[^0-9]/g, '');
+      const password = (document.getElementById('newMemPwd')?.value || '').trim();
+      const level = document.getElementById('newMemLevel')?.value;
+      const coins = document.getElementById('newMemCoins')?.value;
+      if (!nickname) return showToast('닉네임을 입력해 주세요.', true);
+      try {
+        const res = await api('/api/admin/members', {
+          method: 'POST',
+          body: JSON.stringify({ nickname, phone, password, level, coins }),
+        });
+        showToast(res.message || '회원이 추가되었습니다!');
+        loadAllData();
+      } catch (err) { showToast(err.message, true); }
+    });
 
     document.getElementById('inputMemberSearch')?.addEventListener('input', (e) => {
       memberSearch = e.target.value;
@@ -396,45 +426,78 @@
   // ==================== TAB 3: 4연승 챌린지 당첨자 ====================
   function renderChallengeTab(area) {
     area.innerHTML = `
-      <div class="rounded-2xl bg-[#0b2047] border border-emerald-400/40 overflow-x-auto">
-        <div class="px-4 py-3 bg-emerald-950/60 border-b border-emerald-400/30 flex items-center justify-between">
-          <span class="font-black text-sm text-emerald-300">☕ 스타벅스 4연승 챌린지 당첨자 명단 (${challengeWinners.length}건)</span>
-          <span class="text-[11px] text-emerald-100/80">통보 수신번호: 010-6526-9788</span>
+      <div class="space-y-4">
+        <!-- 수동 당첨자 추가 폼 -->
+        <div class="p-4 rounded-2xl bg-[#0b2047] border border-emerald-400/45 space-y-2.5">
+          <div class="font-black text-xs sm:text-sm text-emerald-300">➕ 4연승 챌린지 당첨자 수동 추가</div>
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <input id="newWinName" type="text" maxlength="20" placeholder="당첨자 닉네임 (필수)" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-emerald-400" />
+            <input id="newWinPhone" type="tel" maxlength="11" placeholder="휴대폰 11자리 (선택)" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-emerald-400" />
+            <input id="newWinReward" type="text" value="스타벅스 커피 기프티콘" placeholder="사은품명" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-emerald-200 text-xs font-bold outline-none focus:border-emerald-400" />
+            <select id="newWinRewarded" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-amber-200 text-xs font-bold outline-none">
+              <option value="0">⏳ 미지급</option>
+              <option value="1">✅ 지급완료</option>
+            </select>
+            <button id="btnAddManualWinner" type="button" class="px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black shadow transition">당첨자 추가</button>
+          </div>
         </div>
-        <table class="w-full text-xs text-left border-collapse">
-          <thead>
-            <tr class="bg-slate-950/70 text-blue-200 border-b border-blue-500/30">
-              <th class="p-3">달성일시</th>
-              <th class="p-3">닉네임</th>
-              <th class="p-3">당첨자 휴대폰</th>
-              <th class="p-3">사은품</th>
-              <th class="p-3 text-center">지급 상태</th>
-              <th class="p-3 text-right">관리</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-blue-900/50">
-            ${challengeWinners.length === 0
-              ? '<tr><td colspan="6" class="p-8 text-center text-blue-200/60">아직 4연승 당첨자가 없습니다.</td></tr>'
-              : challengeWinners.map((w) => `
-                <tr class="hover:bg-blue-950/40">
-                  <td class="p-3 text-blue-200">${w.createdAt ? new Date(w.createdAt).toLocaleString('ko-KR') : '-'}</td>
-                  <td class="p-3 font-black text-white">${esc(w.playerName)}</td>
-                  <td class="p-3 font-black text-amber-300 font-mono">${esc(fmtPhone(w.phone))}</td>
-                  <td class="p-3 text-emerald-200">${esc(w.reward || '스타벅스 커피')}</td>
-                  <td class="p-3 text-center">
-                    <button data-toggle-reward="${w.id}" data-cur="${w.rewarded ? '1' : '0'}" class="btn-c-reward px-2.5 py-1 rounded-full font-black text-[11px] ${
-                      w.rewarded ? 'bg-emerald-400 text-slate-950' : 'bg-amber-500/25 border border-amber-400 text-amber-200'
-                    }">${w.rewarded ? '✅ 지급완료' : '⏳ 미지급'}</button>
-                  </td>
-                  <td class="p-3 text-right">
-                    <button data-del-winner="${w.id}" class="btn-c-del px-2.5 py-1 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 font-bold">삭제</button>
-                  </td>
-                </tr>
-              `).join('')}
-          </tbody>
-        </table>
+
+        <div class="rounded-2xl bg-[#0b2047] border border-emerald-400/40 overflow-x-auto">
+          <div class="px-4 py-3 bg-emerald-950/60 border-b border-emerald-400/30 flex items-center justify-between">
+            <span class="font-black text-sm text-emerald-300">☕ 스타벅스 4연승 챌린지 당첨자 명단 (${challengeWinners.length}건)</span>
+            <span class="text-[11px] text-emerald-100/80">통보 수신번호: 010-6526-9788</span>
+          </div>
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-950/70 text-blue-200 border-b border-blue-500/30">
+                <th class="p-3">달성일시</th>
+                <th class="p-3">닉네임</th>
+                <th class="p-3">당첨자 휴대폰</th>
+                <th class="p-3">사은품</th>
+                <th class="p-3 text-center">지급 상태</th>
+                <th class="p-3 text-right">관리</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-blue-900/50">
+              ${challengeWinners.length === 0
+                ? '<tr><td colspan="6" class="p-8 text-center text-blue-200/60">아직 4연승 당첨자가 없습니다.</td></tr>'
+                : challengeWinners.map((w) => `
+                  <tr class="hover:bg-blue-950/40">
+                    <td class="p-3 text-blue-200">${w.createdAt ? new Date(w.createdAt).toLocaleString('ko-KR') : '-'}</td>
+                    <td class="p-3 font-black text-white">${esc(w.playerName)}</td>
+                    <td class="p-3 font-black text-amber-300 font-mono">${esc(fmtPhone(w.phone))}</td>
+                    <td class="p-3 text-emerald-200">${esc(w.reward || '스타벅스 커피')}</td>
+                    <td class="p-3 text-center">
+                      <button data-toggle-reward="${w.id}" data-cur="${w.rewarded ? '1' : '0'}" class="btn-c-reward px-2.5 py-1 rounded-full font-black text-[11px] ${
+                        w.rewarded ? 'bg-emerald-400 text-slate-950' : 'bg-amber-500/25 border border-amber-400 text-amber-200'
+                      }">${w.rewarded ? '✅ 지급완료' : '⏳ 미지급'}</button>
+                    </td>
+                    <td class="p-3 text-right">
+                      <button data-del-winner="${w.id}" class="btn-c-del px-2.5 py-1 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 font-bold">삭제</button>
+                    </td>
+                  </tr>
+                `).join('')}
+            </tbody>
+          </table>
+        </div>
       </div>
     `;
+
+    document.getElementById('btnAddManualWinner')?.addEventListener('click', async () => {
+      const playerName = (document.getElementById('newWinName')?.value || '').trim();
+      const phone = (document.getElementById('newWinPhone')?.value || '').replace(/[^0-9]/g, '');
+      const reward = (document.getElementById('newWinReward')?.value || '').trim();
+      const rewarded = document.getElementById('newWinRewarded')?.value === '1';
+      if (!playerName) return showToast('당첨자 닉네임을 입력해 주세요.', true);
+      try {
+        const res = await api('/api/admin/challenge/winners', {
+          method: 'POST',
+          body: JSON.stringify({ playerName, phone, reward, rewarded }),
+        });
+        showToast(res.message || '당첨자가 추가되었습니다!');
+        loadAllData();
+      } catch (err) { showToast(err.message, true); }
+    });
 
     area.querySelectorAll('.btn-c-reward').forEach((b) => b.addEventListener('click', async () => {
       const next = b.dataset.cur !== '1';

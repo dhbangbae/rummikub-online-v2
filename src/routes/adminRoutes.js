@@ -1,12 +1,20 @@
 'use strict';
 
+const crypto = require('crypto');
 const express = require('express');
 const db = require('../services/firebase');
+const solapi = require('../services/solapi');
 const {
   TOURNAMENT_ADMIN_PASSWORD,
   INITIAL_COINS,
   INITIAL_LEVEL,
 } = require('../config/constants');
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
 
 const { COLLECTIONS } = db;
 
@@ -46,6 +54,52 @@ function createAdminRouter() {
         }))
         .sort((a, b) => (b.coins - a.coins) || (b.level - a.level));
       res.json({ ok: true, members, dbStatus: db.getDbStatus() });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // 수동 회원 추가
+  router.post('/members', requireAdmin, async (req, res) => {
+    try {
+      const cleanNick = String(req.body?.nickname || '').trim().slice(0, 14);
+      const cleanPhone = solapi.normalizePhone(req.body?.phone || '');
+      const rawPwd = String(req.body?.password || '').trim() || '1234';
+      const level = Math.max(1, parseInt(req.body?.level, 10) || INITIAL_LEVEL);
+      const coins = Math.max(0, req.body?.coins !== undefined && req.body?.coins !== '' ? (parseInt(req.body.coins, 10) || 0) : INITIAL_COINS);
+      const wins = Math.max(0, parseInt(req.body?.wins, 10) || 0);
+      const gamesPlayed = Math.max(0, parseInt(req.body?.gamesPlayed, 10) || 0);
+
+      if (cleanNick.length < 2) {
+        return res.status(400).json({ error: '닉네임은 2~14자로 입력해 주세요.' });
+      }
+      const lower = cleanNick.toLowerCase();
+      const dupNick = await db.findOneByField(COLLECTIONS.MEMBERS, 'nicknameLower', lower);
+      if (dupNick) {
+        return res.status(409).json({ error: '이미 사용 중인 닉네임입니다.' });
+      }
+      if (cleanPhone) {
+        if (cleanPhone.length !== 11) {
+          return res.status(400).json({ error: '전화번호는 숫자 11자리로 입력해 주세요.' });
+        }
+        const dupPhone = await db.findOneByField(COLLECTIONS.MEMBERS, 'phone', cleanPhone);
+        if (dupPhone) {
+          return res.status(409).json({ error: '이미 등록된 전화번호입니다.' });
+        }
+      }
+
+      const created = await db.createDoc(COLLECTIONS.MEMBERS, {
+        nickname: cleanNick,
+        nicknameLower: lower,
+        phone: cleanPhone,
+        passwordHash: hashPassword(rawPwd),
+        level,
+        coins,
+        wins,
+        gamesPlayed,
+      });
+
+      res.status(201).json({ ok: true, member: created, message: `[${cleanNick}] 회원이 추가되었습니다.` });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -125,6 +179,37 @@ function createAdminRouter() {
       const list = await db.listDocs(COLLECTIONS.CHALLENGE_WINNERS);
       list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
       res.json({ ok: true, winners: list });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // 4연승 챌린지 당첨자 수동 추가
+  router.post('/challenge/winners', requireAdmin, async (req, res) => {
+    try {
+      const playerName = String(req.body?.playerName || '').trim().slice(0, 20);
+      const cleanPhone = solapi.normalizePhone(req.body?.phone || '');
+      const reward = String(req.body?.reward || '').trim() || '스타벅스 커피 기프티콘';
+      const rewarded = Boolean(req.body?.rewarded);
+
+      if (!playerName) {
+        return res.status(400).json({ error: '당첨자 닉네임을 입력해 주세요.' });
+      }
+      if (cleanPhone && cleanPhone.length !== 11) {
+        return res.status(400).json({ error: '전화번호는 숫자 11자리로 입력해 주세요.' });
+      }
+
+      const created = await db.createDoc(COLLECTIONS.CHALLENGE_WINNERS, {
+        playerName,
+        memberId: null,
+        phone: cleanPhone,
+        streak: 4,
+        reward,
+        rewarded,
+        isManual: true,
+      });
+
+      res.status(201).json({ ok: true, winner: created, message: `[${playerName}] 당첨자가 추가되었습니다.` });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
