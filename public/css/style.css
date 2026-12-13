@@ -254,5 +254,13 @@
   #lobbyUsersList span {
     font-size: clamp(0.78rem, 0.88vw, 0.9rem) !important;
     padding: 0.25rem 0.65rem !important;
+    font-weight: 400 !important;
   }
+}
+
+/* 대기실 전체 볼드체 제거 — 깔끔한 Apple SD 산돌고딕 레귤러/미디엄 톤 */
+#chatLobbyModal .font-black,
+#chatLobbyModal .font-extrabold,
+#chatLobbyModal .font-bold {
+  font-weight: 500 !important;
 }

@@ -319,23 +319,23 @@
       <div class="px-4 py-3 lg:px-6 lg:py-4 bg-gradient-to-b from-[#17468f] to-[#0d2e69] border-b border-blue-400/35 flex items-center justify-between gap-3 shrink-0 flex-wrap">
         <div class="min-w-0">
           <div class="flex items-center gap-2.5">
-            <h2 class="lobby-title text-base sm:text-lg font-black text-white truncate">💬 루미큐브 클럽</h2>
-            <span id="lobbyOnlineBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/55 text-emerald-200 text-[11px] lg:text-xs font-extrabold shrink-0">접속 1명</span>
+            <h2 class="lobby-title text-base sm:text-lg font-medium text-white truncate">💬 루미큐브 클럽</h2>
+            <span id="lobbyOnlineBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/55 text-emerald-200 text-[11px] lg:text-xs font-normal shrink-0">접속 1명</span>
           </div>
           <div class="lobby-sub-text flex items-center gap-2 text-[11px] text-blue-200/90 mt-1 flex-wrap">
-            <span id="lobbyMyLevelBadge" class="hidden px-2 py-0.5 rounded-full level-pill text-sky-200 font-black text-[10px] lg:text-xs">Lv.1</span>
-            <span><b id="lobbyMyName" class="text-amber-300">플레이어</b></span>
-            <span id="lobbyMyCoinBadge" class="hidden px-2.5 py-0.5 rounded-full coin-pill text-amber-200 font-black text-[10px] lg:text-xs tabular-nums">🪙 10,000</span>
-            <button id="btnChangeNickname" type="button" class="underline text-sky-300 hover:text-sky-200 font-bold">변경</button>
-            <button id="btnLogoutLobby" type="button" class="hidden underline text-rose-300 hover:text-rose-200 font-bold">로그아웃</button>
+            <span id="lobbyMyLevelBadge" class="hidden px-2 py-0.5 rounded-full level-pill text-sky-200 font-medium text-[10px] lg:text-xs">Lv.1</span>
+            <span><span id="lobbyMyName" class="text-amber-300 font-medium">플레이어</span></span>
+            <span id="lobbyMyCoinBadge" class="hidden px-2.5 py-0.5 rounded-full coin-pill text-amber-200 font-medium text-[10px] lg:text-xs tabular-nums">🪙 10,000</span>
+            <button id="btnChangeNickname" type="button" class="underline text-sky-300 hover:text-sky-200 font-normal">변경</button>
+            <button id="btnLogoutLobby" type="button" class="hidden underline text-rose-300 hover:text-rose-200 font-normal">로그아웃</button>
           </div>
         </div>
         <div class="flex items-center gap-1.5 lg:gap-2.5 shrink-0 flex-wrap">
-          <button id="btnOpenLeaderboard" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-blue-950/80 hover:bg-blue-900 border border-amber-400/45 text-amber-200 font-black text-xs shadow transition active:scale-95">🏅 랭킹</button>
+          <button id="btnOpenLeaderboard" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-blue-950/80 hover:bg-blue-900 border border-amber-400/45 text-amber-200 font-medium text-xs shadow transition active:scale-95">🏅 랭킹</button>
           <button id="btnOpenTournamentFromLobby" type="button" class="hidden">🏆 대회</button>
-          <button id="btnOpenChallengeFromLobby" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-gradient-to-r from-[#00704A] to-emerald-600 hover:from-[#008256] hover:to-emerald-500 border border-emerald-300/60 text-white font-black text-xs shadow transition active:scale-95">☕ 챌린지</button>
-          <button id="btnOpenGameMenu" type="button" class="lobby-action-btn px-3.5 py-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition active:scale-95 flex items-center gap-1.5">
-            <span>🎮</span><span>게임 메뉴</span><span id="openRoomsCountBadge" class="hidden px-1.5 py-0.5 rounded-full bg-slate-950/85 text-amber-300 text-[10px] font-black leading-none">0</span>
+          <button id="btnOpenChallengeFromLobby" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-gradient-to-r from-[#00704A] to-emerald-600 hover:from-[#008256] hover:to-emerald-500 border border-emerald-300/60 text-white font-medium text-xs shadow transition active:scale-95">☕ 챌린지</button>
+          <button id="btnOpenGameMenu" type="button" class="lobby-action-btn px-3.5 py-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-medium text-xs sm:text-sm shadow-lg transition active:scale-95 flex items-center gap-1.5">
+            <span>🎮</span><span>게임 메뉴</span><span id="openRoomsCountBadge" class="hidden px-1.5 py-0.5 rounded-full bg-slate-950/85 text-amber-300 text-[10px] font-medium leading-none">0</span>
           </button>
         </div>
       </div>
@@ -350,24 +350,24 @@
               <img src="/images/starbucks-latte.jpg" alt="스타벅스 커피" class="w-9 h-9 lg:w-16 lg:h-16 rounded-lg lg:rounded-xl object-cover border border-white/45 shadow shrink-0" />
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
-                  <span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-black text-[9px] lg:text-[10px] leading-none">EVENT</span>
-                  <span class="text-xs lg:text-sm font-black text-amber-200 truncate">스타벅스 4연승 챌린지!</span>
+                  <span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-medium text-[9px] lg:text-[10px] leading-none">EVENT</span>
+                  <span class="text-xs lg:text-sm font-medium text-amber-200 truncate">스타벅스 4연승 챌린지!</span>
                 </div>
-                <div class="text-[10px] lg:text-xs text-emerald-100/90 mt-0.5 leading-snug">AI 3명 연속 4승 시 <b class="text-white">스타벅스 커피</b> 증정</div>
+                <div class="text-[10px] lg:text-xs text-emerald-100/90 mt-0.5 leading-snug font-normal">AI 3명 연속 4승 시 <span class="text-white">스타벅스 커피</span> 증정</div>
               </div>
             </div>
-            <span class="px-2.5 py-1 lg:py-2 rounded-lg lg:rounded-xl bg-amber-400 text-slate-950 font-black text-[11px] lg:text-xs text-center shrink-0 shadow">🔥 지금 도전하기 →</span>
+            <span class="px-2.5 py-1 lg:py-2 rounded-lg lg:rounded-xl bg-amber-400 text-slate-950 font-medium text-[11px] lg:text-xs text-center shrink-0 shadow">🔥 지금 도전하기 →</span>
           </button>
 
           <!-- 접속자 목록 -->
           <div class="px-3.5 py-2 lg:p-3.5 bg-slate-950/35 lg:bg-slate-950/45 border-b lg:border border-blue-400/20 lg:rounded-2xl flex lg:flex-col items-center lg:items-stretch gap-1.5 lg:gap-2.5 overflow-x-auto lg:overflow-y-auto lg:flex-1 lg:min-h-0 custom-scroll shrink-0">
-            <span class="text-[11px] lg:text-xs font-extrabold text-blue-200/85 shrink-0">👥 접속자 목록</span>
+            <span class="text-[11px] lg:text-xs font-medium text-blue-200/85 shrink-0">👥 접속자 목록</span>
             <div id="lobbyUsersList" class="flex lg:flex-wrap items-center gap-1.5"></div>
           </div>
 
           <!-- PC 전용 하단 카톡방 링크 -->
           <div class="hidden lg:block shrink-0">
-            <a href="https://open.kakao.com/o/gZIi5bZg" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-4 rounded-xl bg-[#FEE500] hover:bg-[#f6dc00] text-[#191919] font-black text-xs flex items-center justify-center gap-2 shadow-lg transition">
+            <a href="https://open.kakao.com/o/gZIi5bZg" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-4 rounded-xl bg-[#FEE500] hover:bg-[#f6dc00] text-[#191919] font-medium text-xs flex items-center justify-center gap-2 shadow-lg transition">
               <span>💬</span><span>루미큐브 오픈 카톡방 바로가기</span>
             </a>
           </div>
@@ -378,11 +378,11 @@
           <div id="lobbyChatMessages" class="flex-1 min-h-0 overflow-y-auto custom-scroll p-3.5 sm:p-4 space-y-2.5 bg-slate-950/25"></div>
           <div class="p-3 lg:p-4 bg-[#091f4a] border-t border-blue-400/30 space-y-2 shrink-0">
             <form id="lobbyChatForm" class="flex items-center gap-2">
-              <input id="inputChatMessage" type="text" maxlength="200" autocomplete="off" placeholder="루미큐브 클럽에 메시지를 입력하세요..." class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white text-sm font-medium focus:outline-none focus:border-amber-400" />
-              <button id="btnSendChat" type="submit" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm shadow transition active:scale-95 shrink-0">전송</button>
+              <input id="inputChatMessage" type="text" maxlength="200" autocomplete="off" placeholder="루미큐브 클럽에 메시지를 입력하세요..." class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white text-sm font-normal focus:outline-none focus:border-amber-400" />
+              <button id="btnSendChat" type="submit" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-medium text-sm shadow transition active:scale-95 shrink-0">전송</button>
             </form>
             <div class="flex lg:hidden items-center justify-end gap-2 text-[11px]">
-              <a href="https://open.kakao.com/o/gZIi5bZg" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-[#FEE500] hover:bg-[#f6dc00] text-[#191919] font-black text-[11px] flex items-center gap-1 shadow"><span>💬</span><span>오픈 카톡방</span></a>
+              <a href="https://open.kakao.com/o/gZIi5bZg" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-[#FEE500] hover:bg-[#f6dc00] text-[#191919] font-medium text-[11px] flex items-center gap-1 shadow"><span>💬</span><span>오픈 카톡방</span></a>
             </div>
           </div>
         </div>
