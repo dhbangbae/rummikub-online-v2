@@ -1,0 +1,59 @@
+'use strict';
+
+const COLORS = ['black', 'red', 'blue', 'orange'];
+const COLOR_ORDER = { black: 0, red: 1, blue: 2, orange: 3 };
+const GRID_COLS = 22;
+const GRID_ROWS = 8;
+const TURN_SECONDS = 40;
+const REDEAL_DECISION_SECONDS = 15;
+const MAX_CONSECUTIVE_REDEALS = 15;
+const AI_NAMES = ['Congo', 'Daphne', 'Vera'];
+const AI_PERSONA_BY_NAME = {
+  Congo: 'tempo',
+  Daphne: 'balanced',
+  Vera: 'sniper',
+};
+const AI_STYLES = ['tempo', 'balanced', 'sniper'];
+const JOKER_TYPE = 52;
+const ROTATION_PATTERNS = [
+  { indices: [0, 1, 2, 3], label: '1·2·3·4' },
+  { indices: [0, 3, 2, 1], label: '1·4·3·2' },
+  { indices: [0, 2, 1, 3], label: '1·3·2·4' },
+  { indices: [0, 2, 3, 1], label: '1·3·4·2' },
+];
+
+const INITIAL_COINS = 10000;
+const INITIAL_LEVEL = 1;
+const LEVEL_COIN_STEP = 10000;
+
+const PORT = process.env.PORT || 3000;
+const AUTH_TOKEN_SECRET = process.env.AUTH_TOKEN_SECRET || 'rummikub-online-secret-change-in-production';
+const TOURNAMENT_ADMIN_PASSWORD = process.env.TOURNAMENT_ADMIN_PASSWORD || '2368';
+
+const SOLAPI_API_KEY = process.env.SOLAPI_API_KEY || '';
+const SOLAPI_API_SECRET = process.env.SOLAPI_API_SECRET || '';
+const SOLAPI_FROM_NUMBER = process.env.SOLAPI_FROM_NUMBER || '';
+
+module.exports = {
+  COLORS,
+  COLOR_ORDER,
+  GRID_COLS,
+  GRID_ROWS,
+  TURN_SECONDS,
+  REDEAL_DECISION_SECONDS,
+  MAX_CONSECUTIVE_REDEALS,
+  AI_NAMES,
+  AI_PERSONA_BY_NAME,
+  AI_STYLES,
+  JOKER_TYPE,
+  ROTATION_PATTERNS,
+  INITIAL_COINS,
+  INITIAL_LEVEL,
+  LEVEL_COIN_STEP,
+  PORT,
+  AUTH_TOKEN_SECRET,
+  TOURNAMENT_ADMIN_PASSWORD,
+  SOLAPI_API_KEY,
+  SOLAPI_API_SECRET,
+  SOLAPI_FROM_NUMBER,
+};
