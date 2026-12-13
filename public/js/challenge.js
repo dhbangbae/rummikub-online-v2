@@ -39,9 +39,22 @@ window.RummiChallenge = (() => {
     }
   }
 
+  function updateChallengeActionUI() {
+    const isMember = Boolean(window.RummiAuth && window.RummiAuth.isMember());
+    const btnStart = document.getElementById('btnStartChallengeNow');
+    const guestWarn = document.getElementById('challengeGuestWarning');
+    if (guestWarn) guestWarn.classList.toggle('hidden', isMember);
+    if (btnStart) {
+      btnStart.textContent = isMember
+        ? '🔥 지금 바로 4연승 챌린지 도전!'
+        : '✨ 회원가입(휴대폰 인증) 후 도전하기';
+    }
+  }
+
   function openModal() {
     const modal = document.getElementById('challengeModal');
     if (!modal) return;
+    updateChallengeActionUI();
     modal.classList.remove('hidden');
     loadRecentWinners();
   }
@@ -152,13 +165,41 @@ window.RummiChallenge = (() => {
   function wireEvents() {
     document.getElementById('btnOpenChallengeFromAuth')?.addEventListener('click', openModal);
     document.getElementById('btnOpenChallengeFromLobby')?.addEventListener('click', openModal);
+    document.getElementById('btnStarbucksBannerAuth')?.addEventListener('click', openModal);
+    document.getElementById('btnStarbucksBannerLobby')?.addEventListener('click', openModal);
     document.getElementById('btnCloseChallengeModal')?.addEventListener('click', closeModal);
+
+    document.getElementById('chkHideChallengeToday')?.addEventListener('change', (e) => {
+      if (e.target.checked) {
+        localStorage.setItem('hide_rummi_challenge_popup', new Date().toLocaleDateString());
+        closeModal();
+      }
+    });
+
     document.getElementById('btnStartChallengeNow')?.addEventListener('click', () => {
+      const isMember = Boolean(window.RummiAuth && window.RummiAuth.isMember());
+      if (!isMember) {
+        closeModal();
+        if (window.RummiGame && typeof window.RummiGame.returnToAuthScreen === 'function') {
+          window.RummiGame.returnToAuthScreen();
+        }
+        if (window.RummiAuth && typeof window.RummiAuth.setAuthTab === 'function') {
+          window.RummiAuth.setAuthTab('signup');
+        }
+        toast('4연승 챌린지는 휴대폰 인증 회원가입 후 참여할 수 있습니다!', 'info');
+        return;
+      }
       if (window.RummiGame && typeof window.RummiGame.startChallengeMode === 'function') {
         closeModal();
         window.RummiGame.startChallengeMode();
       }
     });
+
+    // 최초 접속 시 하루 1회 스타벅스 이벤트 팝업 자동 노출
+    const today = new Date().toLocaleDateString();
+    if (localStorage.getItem('hide_rummi_challenge_popup') !== today) {
+      setTimeout(() => { openModal(); }, 450);
+    }
   }
 
   return {
