@@ -1,0 +1,515 @@
+'use strict';
+
+(() => {
+  let adminPwd = sessionStorage.getItem('rummi_t_admin_pwd') || '';
+  let activeTab = 'members'; // members | tournament | challenge
+
+  let membersData = [];
+  let tournamentData = { settings: {}, applications: [], matches: [] };
+  let historyData = [];
+  let challengeWinners = [];
+  let memberSearch = '';
+
+  function esc(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtPhone(p) {
+    const d = String(p || '').replace(/[^0-9]/g, '');
+    return d.length === 11 ? d.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3') : (p || '-');
+  }
+
+  let toastTimer = null;
+  function showToast(msg, isErr = false) {
+    const el = document.getElementById('adminToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = isErr
+      ? 'fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-rose-950/95 border border-rose-400 text-rose-100 text-xs font-black shadow-2xl'
+      : 'fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-950/95 border border-emerald-400 text-emerald-200 text-xs font-black shadow-2xl';
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+  }
+
+  async function api(url, options = {}) {
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-password': adminPwd,
+        ...(options.headers || {}),
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `요청 실패 (${res.status})`);
+    return data;
+  }
+
+  function downloadBlob(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function updateTabStyles() {
+    ['members', 'tournament', 'challenge'].forEach((t) => {
+      const btn = document.getElementById(`aTab_${t}`);
+      if (!btn) return;
+      btn.className = t === activeTab
+        ? 'px-4 py-2 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap bg-amber-400 text-slate-950 shadow'
+        : 'px-4 py-2 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap bg-blue-950/70 text-blue-200 hover:bg-blue-900 border border-blue-500/30';
+    });
+  }
+
+  async function loadAllData() {
+    try {
+      const [mRes, tRes, hRes, cRes] = await Promise.all([
+        api('/api/admin/members'),
+        api('/api/tournament/state'),
+        api('/api/tournament/admin/history').catch(() => ({ history: [] })),
+        api('/api/admin/challenge/winners'),
+      ]);
+      membersData = mRes.members || [];
+      tournamentData = {
+        settings: tRes.settings || {},
+        applications: tRes.applications || [],
+        matches: tRes.matches || [],
+      };
+      historyData = hRes.history || [];
+      challengeWinners = cRes.winners || [];
+
+      const dbBadge = document.getElementById('adminDbBadge');
+      if (dbBadge && mRes.dbStatus) {
+        dbBadge.textContent = mRes.dbStatus.isFirebaseConnected
+          ? '🟢 Firebase Firestore 실시간 연결됨'
+          : '🟡 로컬 JSON 테스트 모드 (Firebase 미연결)';
+      }
+      renderTab();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // ==================== TAB 1: 회원 명단 & 랭킹 초기화 ====================
+  function renderMembersTab(area) {
+    const q = memberSearch.trim().toLowerCase();
+    const filtered = q
+      ? membersData.filter((m) =>
+          m.nickname.toLowerCase().includes(q) || String(m.phone || '').includes(q)
+        )
+      : membersData;
+
+    area.innerHTML = `
+      <div class="space-y-4">
+        <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-1 min-w-[220px]">
+            <input id="inputMemberSearch" type="text" value="${esc(memberSearch)}" placeholder="닉네임 또는 전화번호 검색..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-amber-400" />
+            <span class="text-xs font-black text-amber-300 shrink-0">총 ${membersData.length}명</span>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnExportMembersCsv" type="button" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-blue-400/40 text-blue-100 text-xs font-bold">📥 회원 CSV</button>
+            <button id="btnResetAllRanking" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow">🔄 전체 랭킹/코인 일괄 초기화</button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-[#0b2047] border border-blue-400/35 overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-950/70 text-blue-200 border-b border-blue-500/30">
+                <th class="p-3">#</th>
+                <th class="p-3">닉네임</th>
+                <th class="p-3">전화번호</th>
+                <th class="p-3">레벨</th>
+                <th class="p-3">루미코인</th>
+                <th class="p-3">승 / 전</th>
+                <th class="p-3 text-right">관리</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-blue-900/50">
+              ${filtered.length === 0
+                ? '<tr><td colspan="7" class="p-8 text-center text-blue-200/60">회원이 없습니다.</td></tr>'
+                : filtered.map((m, idx) => `
+                  <tr class="hover:bg-blue-950/40">
+                    <td class="p-3 font-black text-amber-300">${idx + 1}</td>
+                    <td class="p-2.5"><input type="text" data-mid="${m.id}" data-f="nickname" value="${esc(m.nickname)}" class="w-28 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-white font-bold" /></td>
+                    <td class="p-3 text-blue-200 font-mono">${esc(fmtPhone(m.phone))}</td>
+                    <td class="p-2.5"><input type="number" min="1" data-mid="${m.id}" data-f="level" value="${m.level}" class="w-16 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-sky-300 font-black text-center" /></td>
+                    <td class="p-2.5"><input type="number" min="0" data-mid="${m.id}" data-f="coins" value="${m.coins}" class="w-24 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-amber-300 font-black text-right" /></td>
+                    <td class="p-2.5 whitespace-nowrap">
+                      <input type="number" min="0" data-mid="${m.id}" data-f="wins" value="${m.wins}" class="w-12 px-1.5 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-emerald-300 font-bold text-center" />
+                      <span class="text-blue-300/60">/</span>
+                      <input type="number" min="0" data-mid="${m.id}" data-f="gamesPlayed" value="${m.gamesPlayed}" class="w-12 px-1.5 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-blue-200 font-bold text-center" />
+                    </td>
+                    <td class="p-2.5 text-right whitespace-nowrap space-x-1">
+                      <button data-save-member="${m.id}" class="btn-save-m px-2.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black">저장</button>
+                      <button data-del-member="${m.id}" data-del-nick="${esc(m.nickname)}" class="btn-del-m px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 font-bold">삭제</button>
+                    </td>
+                  </tr>
+                `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('inputMemberSearch')?.addEventListener('input', (e) => {
+      memberSearch = e.target.value;
+      renderMembersTab(area);
+    });
+
+    document.getElementById('btnExportMembersCsv')?.addEventListener('click', () => {
+      let csv = '\uFEFF순위,닉네임,전화번호,레벨,루미코인,승,전,가입일\n';
+      membersData.forEach((m, i) => {
+        csv += `"${i + 1}","${m.nickname}","${fmtPhone(m.phone)}","${m.level}","${m.coins}","${m.wins}","${m.gamesPlayed}","${m.createdAt || ''}"\n`;
+      });
+      downloadBlob('루미큐브_회원명단.csv', csv, 'text/csv;charset=utf-8;');
+    });
+
+    document.getElementById('btnResetAllRanking')?.addEventListener('click', async () => {
+      if (!confirm('경고: 모든 회원의 루미코인(10,000), 레벨(1), 승/전 기록을 일괄 초기화하시겠습니까?')) return;
+      try {
+        const res = await api('/api/admin/ranking/reset', { method: 'POST' });
+        showToast(res.message);
+        loadAllData();
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    area.querySelectorAll('.btn-save-m').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const id = b.dataset.saveMember;
+        const payload = {};
+        area.querySelectorAll(`input[data-mid="${id}"]`).forEach((inp) => {
+          payload[inp.dataset.f] = inp.value;
+        });
+        try {
+          await api(`/api/admin/members/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+          showToast('회원 정보가 Firebase DB에 저장되었습니다!');
+          loadAllData();
+        } catch (err) { showToast(err.message, true); }
+      });
+    });
+
+    area.querySelectorAll('.btn-del-m').forEach((b) => {
+      b.addEventListener('click', async () => {
+        if (!confirm(`[${b.dataset.delNick}] 회원을 Firebase DB에서 완전히 삭제하시겠습니까?`)) return;
+        try {
+          await api(`/api/admin/members/${b.dataset.delMember}`, { method: 'DELETE' });
+          showToast('회원이 삭제되었습니다.');
+          loadAllData();
+        } catch (err) { showToast(err.message, true); }
+      });
+    });
+  }
+
+  // ==================== TAB 2: 대회(토너먼트) 관리 ====================
+  function renderTournamentTab(area) {
+    const s = tournamentData.settings || {};
+    const apps = tournamentData.applications || [];
+    const matches = tournamentData.matches || [];
+    const pending = apps.filter((a) => a.status === 'pending');
+    const accepted = apps.filter((a) => a.status === 'accepted');
+
+    area.innerHTML = `
+      <div class="space-y-4 text-xs">
+        <div class="p-4 rounded-2xl ${s.tournamentActive ? 'bg-emerald-950/60 border-emerald-400/60' : 'bg-rose-950/45 border-rose-400/50'} border flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <div class="font-black text-sm ${s.tournamentActive ? 'text-emerald-300' : 'text-rose-200'}">
+              ${s.tournamentActive ? '🟢 토너먼트 활성화 상태' : '🔴 토너먼트 비활성화 상태'}
+            </div>
+            <div class="text-[11px] text-blue-100/80 mt-0.5">Firebase 토너먼트 설정 및 대진·방 생성을 관리합니다.</div>
+          </div>
+          <button id="btnAToggleTournament" class="px-4 py-2 rounded-xl font-black ${s.tournamentActive ? 'bg-rose-500 text-white' : 'bg-emerald-400 text-slate-950'}">
+            ${s.tournamentActive ? '대회 비활성화' : '🏆 대회 활성화'}
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- 수동 추가 & 신청자 관리 -->
+          <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 space-y-3">
+            <div class="font-black text-sm text-amber-300">👥 대회 참가자 관리 (확정 ${accepted.length} / 대기 ${pending.length})</div>
+            <div class="flex gap-2">
+              <input id="aManualName" type="text" placeholder="참가자 닉네임" class="flex-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold" />
+              <input id="aManualPhone" type="tel" placeholder="전화번호(선택)" maxlength="11" class="w-32 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold" />
+              <button id="btnAAddManual" class="px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-black">추가</button>
+            </div>
+            <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+              ${pending.map((a) => `
+                <div class="flex items-center justify-between p-2 rounded-xl bg-amber-500/10 border border-amber-400/35">
+                  <div><b class="text-white">${esc(a.name)}</b> <span class="text-amber-300">[대기]</span> <span class="text-blue-200/70">${esc(fmtPhone(a.phone))}</span></div>
+                  <div class="flex gap-1">
+                    <button data-approve="${a.id}" class="btn-a-approve px-2 py-1 rounded bg-emerald-400 text-slate-950 font-black">승인</button>
+                    <button data-delapp="${a.id}" class="btn-a-delapp px-2 py-1 rounded bg-rose-600 text-white font-bold">삭제</button>
+                  </div>
+                </div>
+              `).join('')}
+              ${accepted.map((a) => `
+                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-950/60 border border-emerald-500/30">
+                  <div><b class="text-white">${esc(a.name)}</b> <span class="text-emerald-300">[확정]</span> <span class="text-blue-200/70">${esc(fmtPhone(a.phone))}</span></div>
+                  <button data-delapp="${a.id}" class="btn-a-delapp px-2 py-1 rounded bg-rose-900/80 text-rose-100 font-bold">삭제</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- 대진 추첨 & 설정 -->
+          <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 space-y-3">
+            <div class="font-black text-sm text-amber-300">🎲 대진 추첨 & 게임방 자동 생성</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-draw="1" class="btn-a-draw py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black">1R 추첨</button>
+              <button data-draw="2" class="btn-a-draw py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black">2R 중복방지</button>
+              <button data-draw="3" class="btn-a-draw py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black">결승 TOP4</button>
+            </div>
+            <div class="grid grid-cols-4 gap-2 pt-2">
+              <div><label class="text-[10px] text-blue-200">정원</label><input id="aMaxP" type="number" value="${s.maxParticipants || 32}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-blue-500/40 text-white font-bold" /></div>
+              <div><label class="text-[10px] text-blue-200">1R 세트</label><input id="aR1" type="number" value="${s.round1Games || 4}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-blue-500/40 text-white font-bold" /></div>
+              <div><label class="text-[10px] text-blue-200">2R 세트</label><input id="aR2" type="number" value="${s.round2Games || 4}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-blue-500/40 text-white font-bold" /></div>
+              <div><label class="text-[10px] text-blue-200">결승 세트</label><input id="aFin" type="number" value="${s.finalGames || 1}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-blue-500/40 text-white font-bold" /></div>
+            </div>
+            <button id="btnASaveTSettings" class="w-full py-2 rounded-xl bg-sky-500 text-slate-950 font-black">대회 설정 저장</button>
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-blue-500/25">
+              <button id="btnABackup" class="py-2 rounded-xl bg-slate-900 border border-blue-400/40 text-blue-100 font-bold">💾 백업</button>
+              <button id="btnAResetMatches" class="py-2 rounded-xl bg-rose-900/70 text-rose-100 font-bold">대진 초기화</button>
+              <button id="btnAResetAll" class="py-2 rounded-xl bg-rose-600 text-white font-black">대회 전체초기화</button>
+            </div>
+          </div>
+        </div>
+
+        ${matches.length > 0 ? `
+          <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 space-y-2.5">
+            <div class="font-black text-sm text-emerald-300">✏️ 테이블별 결과 및 스코어 수동 수정</div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${matches.map((m) => `
+                <div class="p-3 rounded-xl bg-slate-950/60 border border-blue-500/30 space-y-1.5">
+                  <div class="flex justify-between font-black text-amber-300">
+                    <span>${m.round === 3 ? '결승' : `${m.round}R`} · 테이블 ${m.tableNumber}</span>
+                    <span>방 ${esc(m.roomCode || '-')}</span>
+                  </div>
+                  ${(m.players || []).map((p) => {
+                    const r = m.results?.[p.id] || { wins: '', score: '' };
+                    return `
+                      <div class="flex items-center gap-1.5">
+                        <span class="w-20 truncate font-bold text-white">${esc(p.name)}</span>
+                        <input type="number" data-em="${m.id}" data-ep="${p.id}" data-ef="wins" value="${r.wins ?? ''}" placeholder="승" class="w-12 px-1.5 py-1 rounded bg-slate-900 border border-blue-500/35 text-center text-white" />
+                        <input type="number" data-em="${m.id}" data-ep="${p.id}" data-ef="score" value="${r.score ?? ''}" placeholder="점수" class="flex-1 px-1.5 py-1 rounded bg-slate-900 border border-blue-500/35 text-center text-white" />
+                      </div>
+                    `;
+                  }).join('')}
+                  <button data-savem="${m.id}" class="btn-a-savem w-full py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-black">저장</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    document.getElementById('btnAToggleTournament')?.addEventListener('click', async () => {
+      try {
+        await api('/api/tournament/admin/settings', { method: 'PUT', body: JSON.stringify({ tournamentActive: !s.tournamentActive }) });
+        showToast(!s.tournamentActive ? '대회가 활성화되었습니다.' : '대회가 비활성화되었습니다.');
+        loadAllData();
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    document.getElementById('btnAAddManual')?.addEventListener('click', async () => {
+      const name = (document.getElementById('aManualName')?.value || '').trim();
+      const phone = (document.getElementById('aManualPhone')?.value || '').replace(/[^0-9]/g, '');
+      if (!name) return showToast('닉네임을 입력하세요.', true);
+      try {
+        const res = await api('/api/tournament/admin/applications/manual', { method: 'POST', body: JSON.stringify({ name, phone }) });
+        showToast(res.message);
+        loadAllData();
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    area.querySelectorAll('.btn-a-approve').forEach((b) => b.addEventListener('click', async () => {
+      try { await api(`/api/tournament/admin/applications/${b.dataset.approve}/approve`, { method: 'POST' }); showToast('승인 완료'); loadAllData(); }
+      catch (err) { showToast(err.message, true); }
+    }));
+
+    area.querySelectorAll('.btn-a-delapp').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('삭제하시겠습니까?')) return;
+      try { await api(`/api/tournament/admin/applications/${b.dataset.delapp}`, { method: 'DELETE' }); showToast('삭제 완료'); loadAllData(); }
+      catch (err) { showToast(err.message, true); }
+    }));
+
+    area.querySelectorAll('.btn-a-draw').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm(`${b.dataset.draw === '3' ? '결승전' : `${b.dataset.draw}라운드`} 대진을 추첨하시겠습니까?`)) return;
+      try { const res = await api(`/api/tournament/admin/draw/${b.dataset.draw}`, { method: 'POST' }); showToast(res.message); loadAllData(); }
+      catch (err) { showToast(err.message, true); }
+    }));
+
+    document.getElementById('btnASaveTSettings')?.addEventListener('click', async () => {
+      try {
+        await api('/api/tournament/admin/settings', {
+          method: 'PUT',
+          body: JSON.stringify({
+            maxParticipants: parseInt(document.getElementById('aMaxP')?.value, 10) || 32,
+            round1Games: parseInt(document.getElementById('aR1')?.value, 10) || 4,
+            round2Games: parseInt(document.getElementById('aR2')?.value, 10) || 4,
+            finalGames: parseInt(document.getElementById('aFin')?.value, 10) || 1,
+          }),
+        });
+        showToast('대회 설정 저장 완료!');
+        loadAllData();
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    document.getElementById('btnABackup')?.addEventListener('click', async () => {
+      try { await api('/api/tournament/admin/history/backup', { method: 'POST' }); showToast('백업 완료!'); loadAllData(); }
+      catch (err) { showToast(err.message, true); }
+    });
+    document.getElementById('btnAResetMatches')?.addEventListener('click', async () => {
+      if (!confirm('대진표를 모두 초기화하시겠습니까?')) return;
+      try { await api('/api/tournament/admin/reset/matches', { method: 'POST' }); showToast('대진표 초기화 완료'); loadAllData(); }
+      catch (err) { showToast(err.message, true); }
+    });
+    document.getElementById('btnAResetAll')?.addEventListener('click', async () => {
+      if (!confirm('대회 신청자와 대진표를 모두 삭제하시겠습니까?')) return;
+      try { await api('/api/tournament/admin/reset/all', { method: 'POST' }); showToast('대회 전체 초기화 완료'); loadAllData(); }
+      catch (err) { showToast(err.message, true); }
+    });
+
+    area.querySelectorAll('.btn-a-savem').forEach((b) => b.addEventListener('click', async () => {
+      const mid = b.dataset.savem;
+      const scores = {};
+      area.querySelectorAll(`input[data-em="${mid}"]`).forEach((inp) => {
+        if (!scores[inp.dataset.ep]) scores[inp.dataset.ep] = {};
+        scores[inp.dataset.ep][inp.dataset.ef] = inp.value;
+      });
+      try { await api(`/api/tournament/admin/matches/${mid}/scores`, { method: 'PUT', body: JSON.stringify({ scores }) }); showToast('스코어 저장 완료'); loadAllData(); }
+      catch (err) { showToast(err.message, true); }
+    }));
+  }
+
+  // ==================== TAB 3: 4연승 챌린지 당첨자 ====================
+  function renderChallengeTab(area) {
+    area.innerHTML = `
+      <div class="rounded-2xl bg-[#0b2047] border border-emerald-400/40 overflow-x-auto">
+        <div class="px-4 py-3 bg-emerald-950/60 border-b border-emerald-400/30 flex items-center justify-between">
+          <span class="font-black text-sm text-emerald-300">☕ 스타벅스 4연승 챌린지 당첨자 명단 (${challengeWinners.length}건)</span>
+          <span class="text-[11px] text-emerald-100/80">통보 수신번호: 010-6526-9788</span>
+        </div>
+        <table class="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-950/70 text-blue-200 border-b border-blue-500/30">
+              <th class="p-3">달성일시</th>
+              <th class="p-3">닉네임</th>
+              <th class="p-3">당첨자 휴대폰</th>
+              <th class="p-3">사은품</th>
+              <th class="p-3 text-center">지급 상태</th>
+              <th class="p-3 text-right">관리</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-blue-900/50">
+            ${challengeWinners.length === 0
+              ? '<tr><td colspan="6" class="p-8 text-center text-blue-200/60">아직 4연승 당첨자가 없습니다.</td></tr>'
+              : challengeWinners.map((w) => `
+                <tr class="hover:bg-blue-950/40">
+                  <td class="p-3 text-blue-200">${w.createdAt ? new Date(w.createdAt).toLocaleString('ko-KR') : '-'}</td>
+                  <td class="p-3 font-black text-white">${esc(w.playerName)}</td>
+                  <td class="p-3 font-black text-amber-300 font-mono">${esc(fmtPhone(w.phone))}</td>
+                  <td class="p-3 text-emerald-200">${esc(w.reward || '스타벅스 커피')}</td>
+                  <td class="p-3 text-center">
+                    <button data-toggle-reward="${w.id}" data-cur="${w.rewarded ? '1' : '0'}" class="btn-c-reward px-2.5 py-1 rounded-full font-black text-[11px] ${
+                      w.rewarded ? 'bg-emerald-400 text-slate-950' : 'bg-amber-500/25 border border-amber-400 text-amber-200'
+                    }">${w.rewarded ? '✅ 지급완료' : '⏳ 미지급'}</button>
+                  </td>
+                  <td class="p-3 text-right">
+                    <button data-del-winner="${w.id}" class="btn-c-del px-2.5 py-1 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 font-bold">삭제</button>
+                  </td>
+                </tr>
+              `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    area.querySelectorAll('.btn-c-reward').forEach((b) => b.addEventListener('click', async () => {
+      const next = b.dataset.cur !== '1';
+      try {
+        await api(`/api/admin/challenge/winners/${b.dataset.toggleReward}`, { method: 'PUT', body: JSON.stringify({ rewarded: next }) });
+        showToast(next ? '지급완료 처리되었습니다.' : '미지급으로 변경되었습니다.');
+        loadAllData();
+      } catch (err) { showToast(err.message, true); }
+    }));
+
+    area.querySelectorAll('.btn-c-del').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('당첨자 기록을 삭제하시겠습니까?')) return;
+      try {
+        await api(`/api/admin/challenge/winners/${b.dataset.delWinner}`, { method: 'DELETE' });
+        showToast('삭제되었습니다.');
+        loadAllData();
+      } catch (err) { showToast(err.message, true); }
+    }));
+  }
+
+  function renderTab() {
+    updateTabStyles();
+    const area = document.getElementById('adminContentArea');
+    if (!area) return;
+    if (activeTab === 'members') renderMembersTab(area);
+    else if (activeTab === 'tournament') renderTournamentTab(area);
+    else if (activeTab === 'challenge') renderChallengeTab(area);
+  }
+
+  async function tryEnterDashboard(pwd) {
+    adminPwd = pwd;
+    await api('/api/admin/verify', { method: 'POST', body: JSON.stringify({ password: pwd }) });
+    sessionStorage.setItem('rummi_t_admin_pwd', pwd);
+    document.getElementById('adminLoginView')?.classList.add('hidden');
+    document.getElementById('adminDashboardView')?.classList.remove('hidden');
+    document.getElementById('btnAdminLogout')?.classList.remove('hidden');
+    await loadAllData();
+  }
+
+  document.getElementById('adminLoginForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('adminLoginErr');
+    if (errEl) errEl.classList.add('hidden');
+    const pwd = document.getElementById('inputAdminPassword')?.value || '';
+    try {
+      await tryEnterDashboard(pwd);
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      }
+    }
+  });
+
+  document.getElementById('btnAdminLogout')?.addEventListener('click', () => {
+    adminPwd = '';
+    sessionStorage.removeItem('rummi_t_admin_pwd');
+    document.getElementById('adminDashboardView')?.classList.add('hidden');
+    document.getElementById('btnAdminLogout')?.classList.add('hidden');
+    document.getElementById('adminLoginView')?.classList.remove('hidden');
+  });
+
+  document.getElementById('btnAdminRefresh')?.addEventListener('click', loadAllData);
+  ['members', 'tournament', 'challenge'].forEach((t) => {
+    document.getElementById(`aTab_${t}`)?.addEventListener('click', () => {
+      activeTab = t;
+      renderTab();
+    });
+  });
+
+  // 저장된 세션 자동 복구
+  if (adminPwd) {
+    tryEnterDashboard(adminPwd).catch(() => {
+      adminPwd = '';
+      sessionStorage.removeItem('rummi_t_admin_pwd');
+    });
+  }
+})();

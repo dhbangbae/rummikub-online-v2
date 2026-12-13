@@ -24,6 +24,7 @@ const COLLECTIONS = {
   TOURNAMENT_MATCHES: 'rummi_tournament_matches',
   TOURNAMENT_SETTINGS: 'rummi_tournament_settings',
   TOURNAMENT_HISTORY: 'rummi_tournament_history',
+  CHALLENGE_WINNERS: 'rummi_challenge_winners',
 };
 
 let firestore = null;

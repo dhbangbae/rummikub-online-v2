@@ -12,6 +12,8 @@ const { getDbStatus } = require('./src/services/firebase');
 const { isSolapiConfigured } = require('./src/services/solapi');
 const createAuthRouter = require('./src/routes/authRoutes');
 const createTournamentRouter = require('./src/routes/tournamentRoutes');
+const { createChallengeRouter } = require('./src/routes/challengeRoutes');
+const createAdminRouter = require('./src/routes/adminRoutes');
 const { attachGameHandlers } = require('./src/game/roomManager');
 
 const app = express();
@@ -25,6 +27,11 @@ const io = new Server(server, {
 app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// 숨겨진 관리자 페이지 (/adin.html 및 /admin.html 별칭)
+app.get('/admin.html', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'adin.html'));
+});
+
 app.get('/health', (_req, res) => {
   res.status(200).json({
     ok: true,
@@ -33,12 +40,14 @@ app.get('/health', (_req, res) => {
   });
 });
 
+// Socket.IO Rummikub Multiplayer & AI Engine
+const gameManager = attachGameHandlers(io);
+
 // API Routes
 app.use('/api/auth', createAuthRouter());
-app.use('/api/tournament', createTournamentRouter(io));
-
-// Socket.IO Rummikub Multiplayer & AI Engine
-attachGameHandlers(io);
+app.use('/api/tournament', createTournamentRouter(io, gameManager));
+app.use('/api/challenge', createChallengeRouter());
+app.use('/api/admin', createAdminRouter());
 
 server.listen(PORT, () => {
   const dbStatus = getDbStatus();

@@ -2491,6 +2491,10 @@
         scoreTable.appendChild(nextBox);
       }
 
+      if (data.challengeData && data.challengeData.active && window.RummiChallenge) {
+        window.RummiChallenge.renderGameOverChallengeBox(scoreTable, data.challengeData);
+      }
+
       const isHost = state.hostSessionId === sessionId && !state.isSpectator;
       document.getElementById('btnPlayAgain').classList.toggle('hidden', !isHost);
       btnCloseRoomGameOver.classList.toggle('hidden', !isHost);
@@ -2542,6 +2546,17 @@
 
       state.code = payload.code; state.phase = payload.phase; state.maxPlayers = payload.maxPlayers;
       state.gameMode = payload.gameMode || 'practice';
+      state.isChallengeRoom = Boolean(payload.isChallengeRoom);
+      state.challengeStreak = Number(payload.challengeStreak || 0);
+      const challengeHudBadge = document.getElementById('challengeHudBadge');
+      if (challengeHudBadge) {
+        if (state.isChallengeRoom && state.phase !== 'lobby') {
+          challengeHudBadge.textContent = `☕ 챌린지 ${state.challengeStreak}/4연승`;
+          challengeHudBadge.classList.remove('hidden');
+        } else {
+          challengeHudBadge.classList.add('hidden');
+        }
+      }
       state.currentSetNumber = payload.currentSetNumber || 1;
       state.rotationInfo = payload.rotationInfo || null;
       state.hostSessionId = payload.hostSessionId; state.players = payload.players || [];
@@ -2790,12 +2805,26 @@
       socket.emit('room:start', { fillWithAI: true, gameMode: state.gameMode }, (res) => { if (res && res.error) showToast(res.error, 'error'); });
     });
 
+    function startChallengeMode() {
+      if (!socket) { showToast('서버 연결이 필요합니다.', 'error'); return; }
+      ensureAudio();
+      const authToken = window.RummiAuth ? window.RummiAuth.getToken() : '';
+      const playerName = getCleanPlayerName();
+      socket.emit('challenge:start', { name: playerName, sessionId, authToken }, (res) => {
+        if (res && res.error) { showToast(res.error, 'error'); return; }
+        nicknameModal.classList.add('hidden');
+        chatLobbyModal.classList.add('hidden');
+        gameMenuModal.classList.add('hidden');
+      });
+    }
+
     function leaveToLobby(emitLeave = true) {
       if (emitLeave && socket) socket.emit('room:leave');
       stopVictoryEffects(); pendingServerState = null; resyncInFlight = false; endTurnInFlight = false; redealDecisionInFlight = false;
       forceResetInteraction(); clearLifted();
       inGameChatLoadedCode = null; inGameChatUserMinimized = false; roomChatHistory = []; roomUnreadCount = 0; globalUnreadCount = 0;
-      state.code = null; state.phase = 'lobby'; state.gameMode = 'practice'; state.currentSetNumber = 1; state.rotationInfo = null;
+      state.code = null; state.phase = 'lobby'; state.gameMode = 'practice'; state.isChallengeRoom = false; state.challengeStreak = 0; state.currentSetNumber = 1; state.rotationInfo = null;
+      document.getElementById('challengeHudBadge')?.classList.add('hidden');
       state.redealInfo = null;
       state.isSpectator = false; state.spectatorViewingIdx = 0; state.spectatorCount = 0; state.spectators = [];
       state.prevRecentAITileIds = new Set(); state.newlyHighlightedAIIds = new Set();
@@ -2886,6 +2915,9 @@
       enterLobbyAsAuthenticated,
       returnToAuthScreen,
       showToast,
+      joinRoomByCode,
+      startChallengeMode,
+      getPlayerName: () => getCleanPlayerName(),
     };
 
     window.addEventListener('resize', handleViewportReflow);
@@ -2905,6 +2937,9 @@
       }
       if (window.RummiTournament) {
         window.RummiTournament.wireEvents();
+      }
+      if (window.RummiChallenge) {
+        window.RummiChallenge.wireEvents();
       }
     };
   })();

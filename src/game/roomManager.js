@@ -34,8 +34,109 @@ const {
 } = rules;
 const { createAIEngine } = require('./aiEngine');
 const authService = require('../services/authService');
+const { issueChallengeWinToken } = require('../routes/challengeRoutes');
 
-function attachGameHandlers(io) {
+function attachGameHandlers(io, options = {}) {
+  let onTournamentSetFinished = typeof options.onTournamentSetFinished === 'function'
+    ? options.onTournamentSetFinished
+    : null;
+
+  function setTournamentSetFinishedHandler(fn) {
+    onTournamentSetFinished = typeof fn === 'function' ? fn : null;
+  }
+
+  function matchTournamentPlayer(allowedPlayers, identity) {
+    if (!Array.isArray(allowedPlayers)) return null;
+    const cleanLower = String(identity?.name || '').trim().toLowerCase();
+    return allowedPlayers.find((ap) => {
+      if (identity?.memberId && ap.memberId && ap.memberId === identity.memberId) return true;
+      const apName = String(ap.name || '').trim().toLowerCase();
+      const apNick = String(ap.nickname || '').trim().toLowerCase();
+      return (cleanLower && (apName === cleanLower || (apNick && apNick === cleanLower)));
+    }) || null;
+  }
+
+  function createOrEnsureTournamentRoom(match, targetGames = 4) {
+    if (!match || !match.id) return null;
+    const desiredCode = String(match.roomCode || '').replace(/\D/g, '').slice(0, 4);
+    if (desiredCode && rooms.has(desiredCode)) {
+      const existing = rooms.get(desiredCode);
+      if (existing.tournamentMeta && existing.tournamentMeta.matchId === match.id) {
+        return existing;
+      }
+    }
+
+    const code = (desiredCode && desiredCode.length === 4 && !rooms.has(desiredCode))
+      ? desiredCode
+      : rules.generateRoomCode(rooms);
+
+    const roundLabel = match.round === 3 ? '결승전' : `${match.round}라운드`;
+    const allowedPlayers = (match.players || []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      nickname: p.nickname || '',
+      memberId: p.memberId || null,
+    }));
+
+    const room = {
+      code,
+      createdAt: Date.now(),
+      phase: 'waiting',
+      maxPlayers: Math.max(2, Math.min(4, allowedPlayers.length || 4)),
+      aiDifficulty: 'pro',
+      gameMode: 'tournament',
+      isTournamentRoom: true,
+      tournamentMeta: {
+        matchId: match.id,
+        round: match.round,
+        tableNumber: match.tableNumber,
+        roundLabel,
+        targetGames: Number(targetGames) || 4,
+        allowedPlayers,
+      },
+      hostSessionId: null,
+      players: [],
+      spectators: [],
+      pool: [],
+      board: createEmptyBoard(),
+      currentPlayerIndex: 0,
+      turnSnapshot: null,
+      playedFromRackIds: new Set(),
+      recentAITileIds: new Set(),
+      consecutivePasses: 0,
+      finalRoundJustTriggered: false,
+      finalRoundTurnsLeft: null,
+      finalRoundTriggerName: null,
+      finalRoundTriggerSessionId: null,
+      timeLeft: TURN_SECONDS,
+      timerInterval: null,
+      aiTimeout: null,
+      aiStepTimeouts: [],
+      redealState: null,
+      redealCount: 0,
+      redealInterval: null,
+      redealTimeout: null,
+      cleanupTimeout: null,
+      messages: [],
+      gameOverData: null,
+      setScoreHistory: [],
+      rotationState: null,
+      lastPlayerSessionIds: [],
+      lastWinnerSessionId: null,
+    };
+
+    rooms.set(code, room);
+    broadcastLobbyUpdate();
+    return room;
+  }
+
+  function removeTournamentRoomsForRound(roundNum = null) {
+    for (const [code, room] of rooms.entries()) {
+      if (room.isTournamentRoom && (roundNum === null || room.tournamentMeta?.round === roundNum)) {
+        closeRoomCompletely(room, '관리자가 대진표를 초기화하여 대회방이 종료되었습니다.');
+      }
+    }
+  }
 const rooms = new Map();
 const lobbyUsers = new Map();
 const lobbyMessages = [];
@@ -59,6 +160,7 @@ function getLobbyUsersList() {
 function getPublicRoomsList() {
   const list = [];
   for (const room of rooms.values()) {
+    if (room.isChallengeRoom) continue;
     const host = room.players.find((p) => p.sessionId === room.hostSessionId) || room.players[0];
     const spectatorCount = (room.spectators || []).filter((s) => s.connected).length;
     const rejoinablePlayers = room.players
@@ -71,7 +173,11 @@ function getPublicRoomsList() {
       code: room.code,
       phase: room.phase,
       gameMode: room.gameMode || 'practice',
-      hostName: host ? host.name : '방장',
+      isTournamentRoom: Boolean(room.isTournamentRoom),
+      tournamentLabel: room.tournamentMeta ? `${room.tournamentMeta.roundLabel} · 테이블 ${room.tournamentMeta.tableNumber}` : null,
+      hostName: room.isTournamentRoom && room.tournamentMeta
+        ? `🏆 ${room.tournamentMeta.roundLabel} 테이블 ${room.tournamentMeta.tableNumber}`
+        : (host ? host.name : '방장'),
       playerCount: room.players.length,
       maxPlayers: room.maxPlayers,
       spectatorCount,
@@ -141,6 +247,9 @@ function buildRoomPayloadFor(room, targetSessionId) {
     maxPlayers: room.maxPlayers,
     aiDifficulty: room.aiDifficulty || 'pro',
     gameMode: room.gameMode || 'practice',
+    isChallengeRoom: Boolean(room.isChallengeRoom),
+    challengeStreak: Number(room.challengeStreak || 0),
+    challengeTarget: 4,
     currentSetNumber: room.phase === 'playing' ? finishedSets + 1 : Math.max(1, finishedSets),
     rotationInfo: getRotationInfo(room),
     hostSessionId: room.hostSessionId,
@@ -1039,8 +1148,38 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
     }
   }
 
+  let challengeData = null;
+  if (room.isChallengeRoom) {
+    const humanPlayer = room.players.find((p) => !p.isAI);
+    const humanWon = Boolean(humanPlayer && result.winner.sessionId === humanPlayer.sessionId);
+    if (humanWon) {
+      room.challengeStreak = (room.challengeStreak || 0) + 1;
+    } else {
+      room.challengeStreak = 0;
+    }
+    const completed = room.challengeStreak >= 4;
+    let claimToken = null;
+    if (completed && humanPlayer) {
+      claimToken = issueChallengeWinToken({
+        playerName: humanPlayer.name,
+        memberId: humanPlayer.memberId || null,
+        streak: room.challengeStreak,
+      });
+    }
+    challengeData = {
+      active: true,
+      streak: room.challengeStreak,
+      target: 4,
+      wonThisSet: humanWon,
+      completed,
+      claimToken,
+    };
+  }
+
   room.gameOverData = {
     gameMode,
+    isChallengeRoom: Boolean(room.isChallengeRoom),
+    challengeData,
     winnerName: result.winner.name,
     winnerSessionId: result.winner.sessionId,
     subtitle,
@@ -1077,6 +1216,13 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
   settleMemberCoinsAndLevels(room, result).catch((err) => {
     console.error('[CoinSettlementError]', err);
   });
+
+  // 온라인 토너먼트 방인 경우 경기 결과 및 순위 자동 기록
+  if (room.isTournamentRoom && room.tournamentMeta && onTournamentSetFinished) {
+    Promise.resolve(onTournamentSetFinished(room, room.gameOverData)).catch((err) => {
+      console.error('[TournamentAutoScoreError]', err);
+    });
+  }
 }
 
 async function settleMemberCoinsAndLevels(room, result) {
@@ -1173,7 +1319,7 @@ function hasAnyConnectedHuman(room) {
 
 function cleanupRoomIfEmpty(code) {
   const room = rooms.get(code);
-  if (!room) return;
+  if (!room || room.isTournamentRoom) return;
   if (!hasAnyConnectedHuman(room)) {
     if (room.cleanupTimeout) clearTimeout(room.cleanupTimeout);
     room.cleanupTimeout = setTimeout(() => {
@@ -1211,6 +1357,11 @@ function leaveCurrentRoom(socket) {
   if (room.phase === 'waiting') {
     room.players = room.players.filter((p) => p.sessionId !== sid);
     if (room.players.length === 0) {
+      if (room.isTournamentRoom) {
+        room.hostSessionId = null;
+        broadcastLobbyUpdate();
+        return;
+      }
       clearRoomTimers(room);
       rooms.delete(code);
       pushLobbySystemMessage(`⛔ 게임방 [${code}]이 종료되었습니다.`);
@@ -1497,6 +1648,14 @@ io.on('connection', (socket) => {
     const cleanName = identity.name;
     const sid = String(sessionId || socket.id);
 
+    let matchedTournamentPlayer = null;
+    if (room.isTournamentRoom && room.tournamentMeta) {
+      matchedTournamentPlayer = matchTournamentPlayer(room.tournamentMeta.allowedPlayers, identity);
+      if (!matchedTournamentPlayer) {
+        return cb({ error: '이 방은 해당 테이블에 배정된 대회 참가자만 입장할 수 있습니다.' });
+      }
+    }
+
     let existing = room.players.find((p) => p.sessionId === sid);
     if (!existing && room.phase !== 'waiting') {
       const byName = room.players.find((p) => !p.isAI && (p.hasLeft || !p.connected) && p.name === cleanName);
@@ -1636,6 +1795,7 @@ io.on('connection', (socket) => {
       socketId: socket.id,
       name: cleanName,
       memberId: identity.memberId,
+      tournamentParticipantId: matchedTournamentPlayer ? matchedTournamentPlayer.id : null,
       level: identity.level,
       coins: identity.coins,
       isAI: false,
@@ -1646,6 +1806,9 @@ io.on('connection', (socket) => {
       recentPlayStreak: 0,
       rack: [],
     });
+    if (!room.hostSessionId) {
+      room.hostSessionId = sid;
+    }
 
     if (room.cleanupTimeout) {
       clearTimeout(room.cleanupTimeout);
@@ -1932,11 +2095,103 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('challenge:start', async ({ name, sessionId, authToken } = {}, cb = () => {}) => {
+    try {
+      const identity = await resolveIdentity(name, authToken);
+      const cleanName = identity.name;
+      const sid = String(sessionId || socket.id);
+
+      socket.data.sessionId = sid;
+      socket.data.playerName = cleanName;
+      if (socket.data.roomCode) leaveCurrentRoom(socket);
+
+      const code = rules.generateRoomCode(rooms);
+      const room = {
+        code,
+        createdAt: Date.now(),
+        phase: 'waiting',
+        maxPlayers: 4,
+        aiDifficulty: 'pro',
+        gameMode: 'practice',
+        isChallengeRoom: true,
+        challengeStreak: 0,
+        hostSessionId: sid,
+        players: [
+          {
+            sessionId: sid,
+            socketId: socket.id,
+            name: cleanName,
+            memberId: identity.memberId,
+            level: identity.level,
+            coins: identity.coins,
+            isAI: false,
+            connected: true,
+            hasLeft: false,
+            hasMelded: false,
+            holdTurns: 0,
+            recentPlayStreak: 0,
+            rack: [],
+          },
+        ],
+        spectators: [],
+        pool: [],
+        board: createEmptyBoard(),
+        currentPlayerIndex: 0,
+        turnSnapshot: null,
+        playedFromRackIds: new Set(),
+        recentAITileIds: new Set(),
+        consecutivePasses: 0,
+        finalRoundJustTriggered: false,
+        finalRoundTurnsLeft: null,
+        finalRoundTriggerName: null,
+        finalRoundTriggerSessionId: null,
+        timeLeft: TURN_SECONDS,
+        timerInterval: null,
+        aiTimeout: null,
+        aiStepTimeouts: [],
+        redealState: null,
+        redealCount: 0,
+        redealInterval: null,
+        redealTimeout: null,
+        cleanupTimeout: null,
+        messages: [],
+        gameOverData: null,
+        setScoreHistory: [],
+        rotationState: null,
+        lastPlayerSessionIds: [],
+        lastWinnerSessionId: null,
+      };
+
+      rooms.set(code, room);
+      socket.data.roomCode = code;
+      socket.join('lobby');
+      socket.join(code);
+
+      const res = startGameInRoom(room, true, false, 'practice');
+      if (res.error) {
+        rooms.delete(code);
+        return cb(res);
+      }
+
+      cb({ ok: true, code });
+      io.to(code).emit('room:toast', {
+        msg: '☕ 스타벅스 4연승 챌린지 시작! AI 3명을 상대로 4연승에 도전하세요!',
+        tone: 'success',
+      });
+    } catch (err) {
+      cb({ error: err.message || '챌린지 시작 중 오류가 발생했습니다.' });
+    }
+  });
+
   socket.on('game:playAgain', (_payload, cb = () => {}) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room) return cb({ error: '방을 찾을 수 없습니다.' });
     if (room.hostSessionId !== socket.data.sessionId) return cb({ error: '방장만 다시 시작할 수 있습니다.' });
     if (room.phase !== 'gameover') return cb({ error: '게임 종료 후에만 다시 시작할 수 있습니다.' });
+
+    if (room.isChallengeRoom && room.challengeStreak >= 4) {
+      room.challengeStreak = 0;
+    }
 
     const hadAI = room.players.some((p) => p.isAI);
     const res = startGameInRoom(room, hadAI, true, room.gameMode || 'practice');
@@ -1975,6 +2230,11 @@ io.on('connection', (socket) => {
       if (room.phase === 'waiting') {
         room.players = room.players.filter((x) => x.sessionId !== sid);
         if (room.players.length === 0) {
+          if (room.isTournamentRoom) {
+            room.hostSessionId = null;
+            broadcastLobbyUpdate();
+            return;
+          }
           clearRoomTimers(room);
           rooms.delete(code);
           pushLobbySystemMessage(`⛔ 게임방 [${code}]이 종료되었습니다.`);
@@ -2026,6 +2286,9 @@ io.on('connection', (socket) => {
     lobbyUsers,
     getPublicRoomsList,
     broadcastLobbyUpdate,
+    createOrEnsureTournamentRoom,
+    removeTournamentRoomsForRound,
+    setTournamentSetFinishedHandler,
   };
 }
 

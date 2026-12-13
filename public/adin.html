@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>루미큐브 통합 관리자</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <style>
+    body { font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, sans-serif; background: #06132b; color: #f8fafc; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="bg-slate-950/90 border-b border-blue-500/30 sticky top-0 z-30 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-2.5">
+        <span class="text-xl">🛡️</span>
+        <div>
+          <h1 class="text-base sm:text-lg font-black text-amber-300 leading-tight">루미큐브 통합 관리자</h1>
+          <div id="adminDbBadge" class="text-[11px] font-bold text-blue-200/75">Firebase DB 관리 콘솔</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/" class="px-3 py-1.5 rounded-xl bg-blue-950 hover:bg-blue-900 border border-blue-500/40 text-xs font-bold text-blue-100">🎮 게임으로</a>
+        <button id="btnAdminLogout" type="button" class="hidden px-3 py-1.5 rounded-xl bg-rose-900/80 hover:bg-rose-800 border border-rose-500/40 text-xs font-black text-rose-100">로그아웃</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6">
+    <!-- 로그인 화면 -->
+    <div id="adminLoginView" class="max-w-sm mx-auto mt-12 p-6 rounded-2xl bg-[#0b2047] border border-blue-400/40 shadow-2xl space-y-4 text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center text-2xl">🔐</div>
+      <div>
+        <h2 class="text-xl font-black text-white">관리자 인증</h2>
+        <p class="text-xs text-blue-200/75 mt-1">회원 · 대회 · 랭킹 · 챌린지 DB를 관리합니다.</p>
+      </div>
+      <form id="adminLoginForm" class="space-y-3">
+        <input id="inputAdminPassword" type="password" placeholder="관리자 비밀번호 입력" required class="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-blue-500/50 text-white font-black text-center tracking-widest outline-none focus:border-amber-400" />
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow-lg">접속하기</button>
+      </form>
+      <div id="adminLoginErr" class="hidden text-xs font-bold text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-lg px-3 py-2"></div>
+    </div>
+
+    <!-- 메인 대시보드 -->
+    <div id="adminDashboardView" class="hidden space-y-5">
+      <div class="flex items-center gap-2 overflow-x-auto pb-1">
+        <button id="aTab_members" type="button" class="px-4 py-2 rounded-xl font-black text-xs sm:text-sm whitespace-nowrap">👥 회원 명단 & 랭킹</button>
+        <button id="aTab_tournament" type="button" class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap">🏆 대회(토너먼트) 관리</button>
+        <button id="aTab_challenge" type="button" class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap">☕ 4연승 챌린지 당첨자</button>
+        <button id="btnAdminRefresh" type="button" class="ml-auto px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-blue-500/35 text-xs font-bold text-sky-200 whitespace-nowrap">↻ 새로고침</button>
+      </div>
+
+      <div id="adminToast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-950/95 border border-emerald-400/70 text-emerald-200 text-xs font-black shadow-2xl"></div>
+
+      <div id="adminContentArea"></div>
+    </div>
+  </main>
+
+  <script src="/js/admin.js"></script>
+</body>
+</html>
