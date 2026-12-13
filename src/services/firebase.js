@@ -4,11 +4,14 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-let admin = null;
+let firebaseAppMod = null;
+let firebaseFirestoreMod = null;
 try {
-  admin = require('firebase-admin');
+  firebaseAppMod = require('firebase-admin/app');
+  firebaseFirestoreMod = require('firebase-admin/firestore');
 } catch (_err) {
-  admin = null;
+  firebaseAppMod = null;
+  firebaseFirestoreMod = null;
 }
 
 const DATA_DIR = path.join(__dirname, '..', '..', 'data');
@@ -27,43 +30,43 @@ let firestore = null;
 let mode = 'local'; // 'firestore' | 'local'
 
 function initFirebase() {
-  if (!admin) {
+  if (!firebaseAppMod || !firebaseFirestoreMod) {
     console.warn('[DB] firebase-admin 미설치 -> 로컬 JSON 저장소(data/local-db.json) 모드로 동작합니다.');
     return;
   }
 
   try {
-    let credential = null;
+    let serviceAccount = null;
 
     if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
       const parsed = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
       if (parsed.private_key) {
         parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
       }
-      credential = admin.credential.cert(parsed);
+      serviceAccount = parsed;
     } else if (
       process.env.FIREBASE_PROJECT_ID &&
       process.env.FIREBASE_CLIENT_EMAIL &&
       process.env.FIREBASE_PRIVATE_KEY
     ) {
-      credential = admin.credential.cert({
+      serviceAccount = {
         projectId: process.env.FIREBASE_PROJECT_ID,
         clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
         privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-      });
+      };
     } else {
       const keyFilePath = path.join(__dirname, '..', '..', 'firebase-service-account.json');
       if (fs.existsSync(keyFilePath)) {
-        const parsed = JSON.parse(fs.readFileSync(keyFilePath, 'utf8'));
-        credential = admin.credential.cert(parsed);
+        serviceAccount = JSON.parse(fs.readFileSync(keyFilePath, 'utf8'));
       }
     }
 
-    if (credential) {
-      if (!admin.apps.length) {
-        admin.initializeApp({ credential });
-      }
-      firestore = admin.firestore();
+    if (serviceAccount) {
+      const credential = firebaseAppMod.cert(serviceAccount);
+      const app = firebaseAppMod.getApps().length
+        ? firebaseAppMod.getApp()
+        : firebaseAppMod.initializeApp({ credential });
+      firestore = firebaseFirestoreMod.getFirestore(app);
       mode = 'firestore';
       console.log('[DB] Firebase Firestore 연결 완료!');
     } else {
