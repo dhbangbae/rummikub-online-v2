@@ -364,9 +364,8 @@
       lobbyUsersList.innerHTML = '';
       lobbyUsersData.forEach((u) => {
         const isMe = u.sessionId === sessionId, pill = document.createElement('span');
-        pill.className = `px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 border ${isMe ? 'bg-amber-400/20 border-amber-300/70 text-amber-200' : 'bg-blue-900/70 border-blue-500/40 text-blue-100'}`;
-        const lvPrefix = u.isMember && u.level ? `Lv.${u.level} ` : '';
-        pill.textContent = isMe ? `${lvPrefix}${u.name} (나)` : `${lvPrefix}${u.name}`;
+        pill.className = `px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 border ${isMe ? 'bg-amber-400/20 border-amber-300/70 text-amber-200' : 'bg-blue-900/70 border-blue-500/40 text-blue-100'}`;
+        pill.textContent = u.name;
         lobbyUsersList.appendChild(pill);
       });
     }

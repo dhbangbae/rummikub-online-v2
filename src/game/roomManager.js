@@ -140,6 +140,7 @@ function attachGameHandlers(io, options = {}) {
 const rooms = new Map();
 const lobbyUsers = new Map();
 const activeMemberSockets = new Map(); // memberId -> { socketId, sessionId }
+const recentEnterLog = new Map(); // nicknameLower -> timestamp (중복 입장 메시지 방지)
 const lobbyMessages = [];
 const MAX_LOBBY_MESSAGES = 60;
 
@@ -1550,8 +1551,10 @@ io.on('connection', (socket) => {
       const prev = lobbyUsers.get(socket.id);
       const cleanLower = cleanName.toLowerCase();
       const alreadyPresentSameName = Array.from(lobbyUsers.values()).some(
-        (u) => u.socketId !== socket.id && String(u.name || '').trim().toLowerCase() === cleanLower
+        (u) => String(u.name || '').trim().toLowerCase() === cleanLower
       );
+      const lastEnterAt = recentEnterLog.get(cleanLower) || 0;
+      const recentlyAnnounced = Date.now() - lastEnterAt < 10000;
 
       socket.data.playerName = cleanName;
       socket.data.sessionId = sid;
@@ -1566,11 +1569,13 @@ io.on('connection', (socket) => {
       });
 
       if (!prev) {
-        if (!alreadyPresentSameName) {
+        if (!alreadyPresentSameName && !recentlyAnnounced) {
+          recentEnterLog.set(cleanLower, Date.now());
           const badge = identity.isMember ? `[Lv.${identity.level}] ` : '';
           pushLobbySystemMessage(`${badge}${withNimi(cleanName)} 루미큐브 클럽에 입장했습니다.`);
         }
       } else if (prev.name !== cleanName) {
+        recentEnterLog.set(cleanLower, Date.now());
         pushLobbySystemMessage(`${withNimi(prev.name)} 닉네임을 ${cleanName}(으)로 변경했습니다.`);
       }
 
