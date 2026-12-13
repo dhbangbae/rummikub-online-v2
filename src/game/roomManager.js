@@ -1548,6 +1548,10 @@ io.on('connection', (socket) => {
 
       const cleanName = identity.name;
       const prev = lobbyUsers.get(socket.id);
+      const cleanLower = cleanName.toLowerCase();
+      const alreadyPresentSameName = Array.from(lobbyUsers.values()).some(
+        (u) => u.socketId !== socket.id && String(u.name || '').trim().toLowerCase() === cleanLower
+      );
 
       socket.data.playerName = cleanName;
       socket.data.sessionId = sid;
@@ -1562,8 +1566,10 @@ io.on('connection', (socket) => {
       });
 
       if (!prev) {
-        const badge = identity.isMember ? `[Lv.${identity.level}] ` : '';
-        pushLobbySystemMessage(`${badge}${withNimi(cleanName)} 루미큐브 클럽에 입장했습니다.`);
+        if (!alreadyPresentSameName) {
+          const badge = identity.isMember ? `[Lv.${identity.level}] ` : '';
+          pushLobbySystemMessage(`${badge}${withNimi(cleanName)} 루미큐브 클럽에 입장했습니다.`);
+        }
       } else if (prev.name !== cleanName) {
         pushLobbySystemMessage(`${withNimi(prev.name)} 닉네임을 ${cleanName}(으)로 변경했습니다.`);
       }
@@ -1581,6 +1587,27 @@ io.on('connection', (socket) => {
       broadcastLobbyUpdate();
     } catch (err) {
       cb({ error: err.message || '입장 처리 중 오류가 발생했습니다.' });
+    }
+  });
+
+  socket.on('lobby:logout', () => {
+    const u = lobbyUsers.get(socket.id);
+    if (socket.data.memberId) {
+      const active = activeMemberSockets.get(socket.data.memberId);
+      if (active && active.socketId === socket.id) {
+        activeMemberSockets.delete(socket.data.memberId);
+      }
+    }
+    socket.data.memberId = null;
+    socket.data.isMember = false;
+    socket.data.level = null;
+    socket.data.coins = null;
+
+    if (u) {
+      lobbyUsers.delete(socket.id);
+      const badge = u.isMember && u.level ? `[Lv.${u.level}] ` : '';
+      pushLobbySystemMessage(`${badge}${withNimi(u.name)} 루미큐브 클럽에서 퇴장했습니다.`);
+      broadcastLobbyUpdate();
     }
   });
 

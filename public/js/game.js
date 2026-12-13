@@ -2627,6 +2627,18 @@
       socket.on('auth:profileUpdate', (payload) => {
         if (window.RummiAuth) window.RummiAuth.applyProfileUpdate(payload);
       });
+      socket.on('auth:kicked', ({ message } = {}) => {
+        const msg = message || '다른 기기에서 같은 아이디로 접속하여 로그아웃되었습니다.';
+        hasEnteredLobby = false;
+        if (window.RummiAuth) window.RummiAuth.logout();
+        closeConfirmModal();
+        if (state.phase !== 'lobby') {
+          leaveToLobby(false);
+        }
+        returnToAuthScreen();
+        if (window.RummiAuth) window.RummiAuth.showAuthError(msg);
+        showToast(msg, 'error');
+      });
       socket.on('tournament:update', () => {
         if (window.RummiTournament) window.RummiTournament.onSocketUpdate();
       });
@@ -2706,7 +2718,10 @@
       });
     }
 
-    function returnToAuthScreen() {
+    function returnToAuthScreen(emitLogout = false) {
+      if (emitLogout && socket && socket.connected && hasEnteredLobby) {
+        socket.emit('lobby:logout');
+      }
       hasEnteredLobby = false;
       chatLobbyModal.classList.add('hidden');
       gameMenuModal.classList.add('hidden');

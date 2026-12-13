@@ -430,7 +430,7 @@ window.RummiAuth = (() => {
     if (btnLogout) {
       btnLogout.addEventListener('click', () => {
         logout();
-        if (window.RummiGame) window.RummiGame.returnToAuthScreen();
+        if (window.RummiGame) window.RummiGame.returnToAuthScreen(true);
       });
     }
 
