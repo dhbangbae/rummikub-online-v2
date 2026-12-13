@@ -13,10 +13,16 @@ const {
   cloneBoard,
   cloneRack,
   getRackTiles,
+  ensureRackCapacity,
+  addTileToRack,
   drawTileFromPool,
   validateSet,
   getBoardGroups,
+  evaluateTurnState,
   tileToType,
+  canMakeInitialMeld30,
+  calcRackPenalty,
+  verifyBoardAndRackMove,
 } = require('./rules');
 
 function createAIEngine({ broadcastRoom, advanceToNextPlayer, triggerGameOver }) {
