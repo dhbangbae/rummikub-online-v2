@@ -139,6 +139,7 @@ function attachGameHandlers(io, options = {}) {
   }
 const rooms = new Map();
 const lobbyUsers = new Map();
+const activeMemberSockets = new Map(); // memberId -> { socketId, sessionId }
 const lobbyMessages = [];
 const MAX_LOBBY_MESSAGES = 60;
 
@@ -199,6 +200,16 @@ function broadcastLobbyUpdate() {
     users: getLobbyUsersList(),
     rooms: getPublicRoomsList(),
   });
+}
+
+function withNimi(name) {
+  const s = String(name || '').trim();
+  return s.endsWith('님') ? `${s}이` : `${s}님이`;
+}
+
+function withBracketNimi(name) {
+  const s = String(name || '').trim();
+  return s.endsWith('님') ? `[${s}]이` : `[${s}]님이`;
 }
 
 function pushLobbyMessage(entry) {
@@ -695,8 +706,8 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
     }
     const orderStr = room.players.map((p, i) => `${i + 1}.${p.name}`).join(' → ');
     startOrderToastMsg = sameParticipants
-      ? `🏆 [대회모드] 전판 승자 [${room.players[0].name}]님이 선으로 시작합니다! (${orderStr})`
-      : `🏆 [대회모드] 무작위 추첨 결과 [${room.players[0].name}]님이 1번(선)으로 배정되었습니다! (${orderStr})`;
+      ? `🏆 [대회모드] 전판 승자 ${withBracketNimi(room.players[0].name)} 선으로 시작합니다! (${orderStr})`
+      : `🏆 [대회모드] 무작위 추첨 결과 ${withBracketNimi(room.players[0].name)} 1번(선)으로 배정되었습니다! (${orderStr})`;
   }
 
   room.lastPlayerSessionIds = room.players.map((p) => p.sessionId);
@@ -939,11 +950,11 @@ function confirmTurnSuccess(room, toast = null) {
   room.recentAITileIds = new Set();
 
   if (getRackTiles(player).length === 0) {
-    triggerGameOver(room, player, `${player.name}님이 모든 타일을 가장 먼저 내려놓았습니다!`);
+    triggerGameOver(room, player, `${withNimi(player.name)} 모든 타일을 가장 먼저 내려놓았습니다!`);
     return;
   }
 
-  advanceToNextPlayer(room, toast || { msg: `${player.name}님이 턴을 완료했습니다.`, tone: 'success' });
+  advanceToNextPlayer(room, toast || { msg: `${withNimi(player.name)} 턴을 완료했습니다.`, tone: 'success' });
 }
 
 function advanceToNextPlayer(room, toast = null) {
@@ -1205,7 +1216,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
     type: 'system',
     senderName: '시스템',
     sessionId: null,
-    text: `🏆 ${modePrefix} [${result.winner.name}]님이 ${setNumber}세트에서 승리했습니다!${gainText}`,
+    text: `🏆 ${modePrefix} ${withBracketNimi(result.winner.name)} ${setNumber}세트에서 승리했습니다!${gainText}`,
     timestamp: Date.now(),
   };
   if (!Array.isArray(room.messages)) room.messages = [];
@@ -1215,7 +1226,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
   }
   io.to(room.code).emit('room:chatMessage', winEntry);
 
-  pushLobbySystemMessage(`🏆 게임방 [${room.code}] ${modePrefix} ${setNumber}세트 종료! [${result.winner.name}]님이 승리했습니다!${gainText}`);
+  pushLobbySystemMessage(`🏆 게임방 [${room.code}] ${modePrefix} ${setNumber}세트 종료! ${withBracketNimi(result.winner.name)} 승리했습니다!${gainText}`);
   broadcastRoom(room);
 
   // 회원 루미코인 및 레벨 자동 정산 (0 이하 하락 방지, 1만 단위 레벨업, 최고 레벨 유지)
@@ -1354,7 +1365,7 @@ function leaveCurrentRoom(socket) {
   if (specIdx !== -1) {
     const spec = room.spectators[specIdx];
     room.spectators.splice(specIdx, 1);
-    broadcastRoom(room, { msg: `👀 ${spec.name}님이 관전을 종료했습니다.`, tone: 'info' });
+    broadcastRoom(room, { msg: `👀 ${withNimi(spec.name)} 관전을 종료했습니다.`, tone: 'info' });
     broadcastLobbyUpdate();
     cleanupRoomIfEmpty(code);
     return;
@@ -1441,7 +1452,7 @@ function leaveCurrentRoom(socket) {
         p.rack = cloneRack(room.turnSnapshot.rack);
       }
       clearRoomTimers(room);
-      broadcastRoom(room, { msg: `${p.name}님이 방을 떠나 🤖 컴퓨터가 이어서 플레이합니다.`, tone: 'info' });
+      broadcastRoom(room, { msg: `${withNimi(p.name)} 방을 떠나 🤖 컴퓨터가 이어서 플레이합니다.`, tone: 'info' });
       room.aiTimeout = setTimeout(() => {
         try {
           if (room.phase === 'playing' && room.players[room.currentPlayerIndex] === p) {
@@ -1452,17 +1463,18 @@ function leaveCurrentRoom(socket) {
         }
       }, 600);
     } else {
-      broadcastRoom(room, { msg: `${p.name}님이 방을 떠났습니다. (차례 시 🤖 컴퓨터가 이어서 플레이합니다)`, tone: 'info' });
+      broadcastRoom(room, { msg: `${withNimi(p.name)} 방을 떠났습니다. (차례 시 🤖 컴퓨터가 이어서 플레이합니다)`, tone: 'info' });
     }
     broadcastLobbyUpdate();
   }
 }
 
 io.on('connection', (socket) => {
-  async function resolveIdentity(rawName, authToken) {
+  async function resolveIdentity(rawName, authToken, sid = null) {
     if (authToken) {
       const member = await authService.getMemberFromToken(authToken);
       if (member) {
+        enforceSingleMemberSession(member.id, socket, sid || socket.data.sessionId || socket.id);
         socket.data.memberId = member.id;
         socket.data.isMember = true;
         socket.data.level = member.level;
@@ -1479,6 +1491,7 @@ io.on('connection', (socket) => {
     if (socket.data.memberId && !authToken) {
       const member = await authService.getMemberById(socket.data.memberId);
       if (member) {
+        enforceSingleMemberSession(member.id, socket, sid || socket.data.sessionId || socket.id);
         socket.data.level = member.level;
         socket.data.coins = member.coins;
         return {
@@ -1498,9 +1511,34 @@ io.on('connection', (socket) => {
     return { name: cleanName, memberId: null, isMember: false, level: null, coins: null };
   }
 
+  function enforceSingleMemberSession(memberId, currentSocket, currentSid) {
+    if (!memberId || !currentSocket) return;
+    const prev = activeMemberSockets.get(memberId);
+    if (prev && prev.socketId !== currentSocket.id) {
+      const oldSock = io.sockets.sockets.get(prev.socketId);
+      if (oldSock && oldSock.connected) {
+        // 같은 브라우저 탭의 단순 소켓 재연결(sessionId 동일)이 아닌 다른 세션 접속 시 이전 접속 강제 종료
+        if (!prev.sessionId || prev.sessionId !== currentSid) {
+          oldSock.data.kickedByDuplicate = true;
+          oldSock.emit('auth:kicked', {
+            message: '다른 기기 또는 창에서 같은 아이디로 접속하여 현재 접속이 종료되었습니다.',
+          });
+          setTimeout(() => {
+            try { oldSock.disconnect(true); } catch (_e) {}
+          }, 150);
+        }
+      }
+    }
+    activeMemberSockets.set(memberId, {
+      socketId: currentSocket.id,
+      sessionId: currentSid,
+    });
+  }
+
   socket.on('lobby:enter', async ({ name, sessionId, authToken } = {}, cb = () => {}) => {
     try {
-      const identity = await resolveIdentity(name, authToken);
+      const sid = String(sessionId || socket.id);
+      const identity = await resolveIdentity(name, authToken, sid);
       if (!identity.isMember) {
         const taken = await authService.isNicknameTaken(identity.name);
         if (taken) {
@@ -1509,7 +1547,6 @@ io.on('connection', (socket) => {
       }
 
       const cleanName = identity.name;
-      const sid = String(sessionId || socket.id);
       const prev = lobbyUsers.get(socket.id);
 
       socket.data.playerName = cleanName;
@@ -1526,9 +1563,9 @@ io.on('connection', (socket) => {
 
       if (!prev) {
         const badge = identity.isMember ? `[Lv.${identity.level}] ` : '';
-        pushLobbySystemMessage(`${badge}${cleanName}님이 루미큐브 클럽에 입장했습니다.`);
+        pushLobbySystemMessage(`${badge}${withNimi(cleanName)} 루미큐브 클럽에 입장했습니다.`);
       } else if (prev.name !== cleanName) {
-        pushLobbySystemMessage(`${prev.name}님이 닉네임을 ${cleanName}(으)로 변경했습니다.`);
+        pushLobbySystemMessage(`${withNimi(prev.name)} 닉네임을 ${cleanName}(으)로 변경했습니다.`);
       }
 
       cb({
@@ -1641,7 +1678,7 @@ io.on('connection', (socket) => {
 
     cb({ ok: true, code });
     broadcastRoom(room);
-    pushLobbySystemMessage(`${cleanName}님이 새 게임방 [${code}] (${maxP}인)을 만들었습니다!`, code);
+    pushLobbySystemMessage(`${withNimi(cleanName)} 새 게임방 [${code}] (${maxP}인)을 만들었습니다!`, code);
     broadcastLobbyUpdate();
   });
 
@@ -1764,7 +1801,7 @@ io.on('connection', (socket) => {
 
       cb({ ok: true, code: cleanCode, reconnected: true, isSpectator: false });
       broadcastRoom(room, {
-        msg: wasAway ? `${existing.name}님이 돌아와 자신의 게임을 이어서 진행합니다!` : `${existing.name}님이 다시 접속했습니다.`,
+        msg: wasAway ? `${withNimi(existing.name)} 돌아와 자신의 게임을 이어서 진행합니다!` : `${withNimi(existing.name)} 다시 접속했습니다.`,
         tone: 'success',
       });
       broadcastLobbyUpdate();
@@ -1791,7 +1828,7 @@ io.on('connection', (socket) => {
       socket.join(cleanCode);
 
       cb({ ok: true, code: cleanCode, isSpectator: true });
-      broadcastRoom(room, { msg: `👀 ${cleanName}님이 관전자로 입장했습니다.`, tone: 'info' });
+      broadcastRoom(room, { msg: `👀 ${withNimi(cleanName)} 관전자로 입장했습니다.`, tone: 'info' });
       broadcastLobbyUpdate();
       return;
     }
@@ -1825,7 +1862,7 @@ io.on('connection', (socket) => {
     socket.join(cleanCode);
 
     cb({ ok: true, code: cleanCode, isSpectator: false });
-    broadcastRoom(room, { msg: `${cleanName}님이 입장했습니다!`, tone: 'success' });
+    broadcastRoom(room, { msg: `${withNimi(cleanName)} 입장했습니다!`, tone: 'success' });
     broadcastLobbyUpdate();
   });
 
@@ -2038,11 +2075,11 @@ io.on('connection', (socket) => {
         drawTileFromPool(room, curr);
         room.consecutivePasses++;
         cb({ ok: true, action: 'draw' });
-        advanceToNextPlayer(room, { msg: `${curr.name}님이 타일 1장을 뽑았습니다.`, tone: 'info' });
+        advanceToNextPlayer(room, { msg: `${withNimi(curr.name)} 타일 1장을 뽑았습니다.`, tone: 'info' });
       } else {
         room.consecutivePasses++;
         cb({ ok: true, action: 'pass' });
-        advanceToNextPlayer(room, { msg: `${curr.name}님이 패스했습니다.`, tone: 'info' });
+        advanceToNextPlayer(room, { msg: `${withNimi(curr.name)} 패스했습니다.`, tone: 'info' });
       }
       return;
     }
@@ -2081,7 +2118,7 @@ io.on('connection', (socket) => {
       room.redealCount = (room.redealCount || 0) + 1;
       startInitialDealFlow(room, [
         {
-          msg: `🔄 ${player ? player.name : '플레이어'}님이 동일 색상·숫자 ${pairCount}쌍으로 재시작을 요청했습니다! 패를 다시 배분합니다.`,
+          msg: `🔄 ${withNimi(player ? player.name : '플레이어')} 동일 색상·숫자 ${pairCount}쌍으로 재시작을 요청했습니다! 패를 다시 배분합니다.`,
           tone: 'info',
         },
       ]);
@@ -2215,6 +2252,12 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    if (socket.data.memberId) {
+      const active = activeMemberSockets.get(socket.data.memberId);
+      if (active && active.socketId === socket.id) {
+        activeMemberSockets.delete(socket.data.memberId);
+      }
+    }
     const wasInLobby = lobbyUsers.delete(socket.id);
     if (wasInLobby) broadcastLobbyUpdate();
 
