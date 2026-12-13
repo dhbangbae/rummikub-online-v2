@@ -13,13 +13,13 @@
   <meta property="og:site_name" content="루미큐브클럽 온라인 게임" />
   <meta property="og:title" content="루미큐브클럽 온라인 게임" />
   <meta property="og:description" content="친구들과 실시간으로 즐기는 클래식 온라인 루미큐브! (by 달님,별님)" />
-  <meta property="og:image" content="https://placehold.co/1200x630/103978/fde047.png?text=The+Original+Rummikub%0AONLINE+CLUB" />
+  <meta property="og:image" content="https://rummikub-online-v2.onrender.com/images/og-rummikub.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="루미큐브클럽 온라인 게임" />
   <meta name="twitter:description" content="친구들과 실시간으로 즐기는 클래식 온라인 루미큐브! (by 달님,별님)" />
-  <meta name="twitter:image" content="https://placehold.co/1200x630/103978/fde047.png?text=The+Original+Rummikub%0AONLINE+CLUB" />
+  <meta name="twitter:image" content="https://rummikub-online-v2.onrender.com/images/og-rummikub.jpg" />
 
   <script src="/js/boot.js"></script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -64,7 +64,7 @@
       </div>
     </div>
 
-    <div class="flex items-center gap-1 pointer-events-auto shrink-0">
+    <div id="topRightControls" class="flex items-center gap-1 pointer-events-auto shrink-0">
       <button id="btnLeaveRoom" type="button" class="hidden rk-pill-capsule px-2 sm:px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold text-amber-200 hover:brightness-110 transition items-center gap-1" title="방 떠나기">
         <span>🚪</span><span class="hidden sm:inline">방 떠나기</span><span class="sm:hidden">나가기</span>
       </button>
@@ -330,6 +330,7 @@
           </div>
         </div>
         <div class="flex items-center gap-1.5 lg:gap-2.5 shrink-0 flex-wrap">
+          <a id="btnOpenRules" href="/rule.html" target="_blank" rel="noopener noreferrer" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-blue-950/80 hover:bg-blue-900 border border-sky-400/45 text-sky-200 font-medium text-xs shadow transition active:scale-95">📖 게임규칙</a>
           <button id="btnOpenLeaderboard" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-blue-950/80 hover:bg-blue-900 border border-amber-400/45 text-amber-200 font-medium text-xs shadow transition active:scale-95">🏅 랭킹</button>
           <button id="btnOpenTournamentFromLobby" type="button" class="hidden">🏆 대회</button>
           <button id="btnOpenChallengeFromLobby" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-gradient-to-r from-[#00704A] to-emerald-600 hover:from-[#008256] hover:to-emerald-500 border border-emerald-300/60 text-white font-medium text-xs shadow transition active:scale-95">☕ 챌린지</button>

@@ -53,16 +53,44 @@
 
     #tableRoot.spectator-active { grid-template-areas: "players board board" "players rack rack"; }
 
+    body.layout-compact-portrait #topUtilityBar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 2px;
+      padding: 2px 6px 1px 6px;
+    }
+    body.layout-compact-portrait #topRightControls {
+      order: -1;
+      width: 100%;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+    body.layout-compact-portrait #topRightControls button {
+      padding: 2px 7px;
+      font-size: 10px;
+      line-height: 1.2;
+    }
+    body.layout-compact-portrait #topLeftHudBadges {
+      width: 100%;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+    body.layout-compact-portrait #topLeftHudBadges > div {
+      padding: 1px 6px;
+      font-size: 10px;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
     body.layout-compact-portrait #tableRoot {
       grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto;
       grid-template-areas: "players players" "board board" "rack controls";
-      gap: 3px 5px; padding: 0 5px 4px 5px;
+      gap: 2px 4px; padding: 0 4px 3px 4px;
     }
     body.layout-compact-portrait #tableRoot.spectator-active {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: "players" "board" "rack";
     }
-    body.layout-compact-portrait #playersBar { flex-direction: row; align-items: center; justify-content: space-around; width: 100%; padding: 2px 2px; gap: 4px; }
+    body.layout-compact-portrait #playersBar { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; padding: 0 1px; gap: 3px; }
     body.layout-compact-portrait #rightControlsAside { width: 54px; gap: 4px; padding-bottom: 0; justify-content: flex-end; align-self: stretch; }
     body.layout-compact-portrait #rightControlsAside .rk-pill-capsule { border-radius: 14px; }
     body.layout-compact-portrait #rightControlsAside .rk-sort-btn { padding-top: 4px; padding-bottom: 4px; font-size: 13px; line-height: 1.05; }
