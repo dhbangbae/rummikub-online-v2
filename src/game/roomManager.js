@@ -1117,7 +1117,41 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
   const gameMode = room.gameMode || 'practice';
   const rotationInfo = getRotationInfo(room);
 
-  if (gameMode === 'practice') {
+  let challengeData = null;
+  if (room.isChallengeRoom) {
+    const humanPlayer = room.players.find((p) => !p.isAI);
+    const humanWon = Boolean(humanPlayer && result.winner.sessionId === humanPlayer.sessionId);
+    if (humanWon) {
+      room.challengeStreak = (room.challengeStreak || 0) + 1;
+    } else {
+      room.challengeStreak = 0;
+    }
+    const completed = room.challengeStreak >= 4;
+    let claimToken = null;
+    if (completed && humanPlayer) {
+      claimToken = issueChallengeWinToken({
+        playerName: humanPlayer.name,
+        memberId: humanPlayer.memberId || null,
+        streak: room.challengeStreak,
+      });
+    }
+    challengeData = {
+      active: true,
+      streak: room.challengeStreak,
+      target: 4,
+      wonThisSet: humanWon,
+      completed,
+      claimToken,
+    };
+    nextOrderPreview = {
+      isChallenge: true,
+      challengeText: completed
+        ? '☕ [4연승 챌린지] 최종 우승! 다시 도전하면 1승부터 새로 시작합니다.'
+        : humanWon
+          ? `☕ [4연승 챌린지] 현재 ${room.challengeStreak}연승! 다음 판 승리 시 ${room.challengeStreak + 1}/4연승을 달성합니다.`
+          : '☕ [4연승 챌린지] 연승이 초기화되었습니다. 다시 도전하면 1세트(0/4연승)부터 새로 시작합니다!',
+    };
+  } else if (gameMode === 'practice') {
     nextOrderPreview = { isPractice: true, nextSet: setNumber + 1 };
   } else if (rotationInfo && room.players.length === 4 && room.rotationState?.baseOrder?.length === 4) {
     const bySid = new Map(room.players.map((p) => [p.sessionId, p.name]));
@@ -1148,34 +1182,6 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
     }
   }
 
-  let challengeData = null;
-  if (room.isChallengeRoom) {
-    const humanPlayer = room.players.find((p) => !p.isAI);
-    const humanWon = Boolean(humanPlayer && result.winner.sessionId === humanPlayer.sessionId);
-    if (humanWon) {
-      room.challengeStreak = (room.challengeStreak || 0) + 1;
-    } else {
-      room.challengeStreak = 0;
-    }
-    const completed = room.challengeStreak >= 4;
-    let claimToken = null;
-    if (completed && humanPlayer) {
-      claimToken = issueChallengeWinToken({
-        playerName: humanPlayer.name,
-        memberId: humanPlayer.memberId || null,
-        streak: room.challengeStreak,
-      });
-    }
-    challengeData = {
-      active: true,
-      streak: room.challengeStreak,
-      target: 4,
-      wonThisSet: humanWon,
-      completed,
-      claimToken,
-    };
-  }
-
   room.gameOverData = {
     gameMode,
     isChallengeRoom: Boolean(room.isChallengeRoom),
@@ -1193,7 +1199,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
   };
 
   const gainText = result.totalLoserPenalty > 0 ? ` (+${result.totalLoserPenalty}점)` : '';
-  const modePrefix = gameMode === 'tournament' ? '[대회]' : '[연습]';
+  const modePrefix = room.isChallengeRoom ? '[챌린지]' : (gameMode === 'tournament' ? '[대회]' : '[연습]');
   const winEntry = {
     id: `rmsg-win-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     type: 'system',
@@ -2098,6 +2104,9 @@ io.on('connection', (socket) => {
   socket.on('challenge:start', async ({ name, sessionId, authToken } = {}, cb = () => {}) => {
     try {
       const identity = await resolveIdentity(name, authToken);
+      if (!identity.isMember || !identity.memberId) {
+        return cb({ error: '4연승 챌린지는 휴대폰 인증 회원가입 및 로그인 후에만 참여할 수 있습니다.' });
+      }
       const cleanName = identity.name;
       const sid = String(sessionId || socket.id);
 
@@ -2189,8 +2198,9 @@ io.on('connection', (socket) => {
     if (room.hostSessionId !== socket.data.sessionId) return cb({ error: '방장만 다시 시작할 수 있습니다.' });
     if (room.phase !== 'gameover') return cb({ error: '게임 종료 후에만 다시 시작할 수 있습니다.' });
 
-    if (room.isChallengeRoom && room.challengeStreak >= 4) {
+    if (room.isChallengeRoom && (room.challengeStreak === 0 || room.challengeStreak >= 4)) {
       room.challengeStreak = 0;
+      room.setScoreHistory = [];
     }
 
     const hadAI = room.players.some((p) => p.isAI);

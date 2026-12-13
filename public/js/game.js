@@ -2453,7 +2453,7 @@
       detailBox.className = 'rounded-xl bg-blue-950/65 border border-blue-700/50 px-3 py-2 space-y-1 text-[11px]';
       const detailTitle = document.createElement('div');
       detailTitle.className = 'font-extrabold text-blue-200/90 flex items-center justify-between';
-      detailTitle.innerHTML = `<span>📋 ${isTournament ? '대회모드' : '연습모드'} · ${data.setCount || 1}세트 상세</span>${
+      detailTitle.innerHTML = `<span>📋 ${data.isChallengeRoom ? '☕ 4연승 챌린지' : (isTournament ? '대회모드' : '연습모드')} · ${data.setCount || 1}세트 상세</span>${
         data.rotationInfo ? `<span class="text-sky-300 font-bold">진행 순서: ${escapeHtml(data.rotationInfo.patternLabel)}</span>` : ''
       }`;
       detailBox.appendChild(detailTitle);
@@ -2480,7 +2480,9 @@
       if (data.nextOrderPreview) {
         const nextBox = document.createElement('div');
         nextBox.className = 'rounded-xl bg-sky-950/65 border border-sky-400/45 px-3 py-2 text-[11px] font-bold text-sky-100 text-center';
-        if (data.nextOrderPreview.isPractice) {
+        if (data.nextOrderPreview.isChallenge) {
+          nextBox.textContent = data.nextOrderPreview.challengeText;
+        } else if (data.nextOrderPreview.isPractice) {
           nextBox.textContent = `🎲 [연습모드] 다음 ${data.nextOrderPreview.nextSet}세트도 매 판 무작위로 순서를 정합니다.`;
         } else if (data.nextOrderPreview.isReshuffle) {
           nextBox.textContent = `🎲 [대회모드] 4세트 완료! 다음 ${data.nextOrderPreview.cycle}회차 1세트는 기본 순서를 다시 추첨해 새로 집계합니다.`;
@@ -2496,7 +2498,15 @@
       }
 
       const isHost = state.hostSessionId === sessionId && !state.isSpectator;
-      document.getElementById('btnPlayAgain').classList.toggle('hidden', !isHost);
+      const playAgainBtn = document.getElementById('btnPlayAgain');
+      playAgainBtn.classList.toggle('hidden', !isHost);
+      if (data.challengeData && data.challengeData.active) {
+        playAgainBtn.textContent = data.challengeData.wonThisSet && !data.challengeData.completed
+          ? `🔥 다음 연승 도전 (${data.challengeData.streak + 1}/4승)`
+          : '🔄 1승부터 다시 도전하기';
+      } else {
+        playAgainBtn.textContent = '다시 하기';
+      }
       btnCloseRoomGameOver.classList.toggle('hidden', !isHost);
       gameOverModal.classList.remove('hidden');
       if (isMyWin) playVictoryFanfare(); else playSuccessChord();
