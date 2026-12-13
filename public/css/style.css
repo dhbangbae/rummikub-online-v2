@@ -7,7 +7,7 @@
     input, textarea { -webkit-user-select: text; user-select: text; touch-action: auto; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh; overflow: hidden;
-      font-family: 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, 'Pretendard Variable', Pretendard, system-ui, 'Malgun Gothic', sans-serif;
+      font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Malgun Gothic', sans-serif;
       background: #071b42; color: #f8fafc; overscroll-behavior: none; touch-action: none;
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
