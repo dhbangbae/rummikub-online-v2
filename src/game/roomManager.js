@@ -1247,14 +1247,20 @@ async function settleMemberCoinsAndLevels(room, result) {
   if (!room || !result || !Array.isArray(result.rows)) return;
   const settlementBySid = new Map();
   let anySettled = false;
+  const winnerIsAI = Boolean(result.winner && result.winner.isAI);
 
   for (const row of result.rows) {
     const player = room.players.find((p) => p.sessionId === row.sessionId);
     if (!player || player.isAI || !player.memberId) continue;
 
+    // AI에게 패배한 경우 점수(루미코인) 차감 0 처리, 정상 유저에게 패배한 경우 정상 차감
+    const effectiveDelta = (winnerIsAI && !row.isWinner && row.adjustedScore < 0)
+      ? 0
+      : row.adjustedScore;
+
     const settled = await authService.applyGamePointsToMember(
       player.memberId,
-      row.adjustedScore,
+      effectiveDelta,
       row.isWinner
     );
     if (!settled) continue;
