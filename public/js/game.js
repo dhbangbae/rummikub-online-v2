@@ -2311,7 +2311,7 @@
           : 'mode-opt py-2 rounded-lg font-extrabold text-xs border transition bg-blue-950/80 border-blue-700 text-blue-200 hover:bg-blue-900';
       });
       const modeDesc = document.getElementById('gameModeDesc');
-      if (modeDesc) modeDesc.textContent = isTournament ? '4세트 로테이션 · 승자 선' : '매 세트 무작위 순서';
+      if (modeDesc) modeDesc.textContent = isTournament ? '4세트 로테이션 · 승자 선' : '연속 플레이 시 승자 1번(선)';
       guestWaitMsg.textContent = `방장이 게임을 시작할 때까지 기다려 주세요... (진행 방식: ${isTournament ? '대회모드 · 4세트' : '연습모드'})`;
 
       hostStartControls.classList.toggle('hidden', !isHost);
@@ -2482,7 +2482,9 @@
         if (data.nextOrderPreview.isChallenge) {
           nextBox.textContent = data.nextOrderPreview.challengeText;
         } else if (data.nextOrderPreview.isPractice) {
-          nextBox.textContent = `🎲 [연습모드] 다음 ${data.nextOrderPreview.nextSet}세트도 매 판 무작위로 순서를 정합니다.`;
+          nextBox.textContent = data.nextOrderPreview.winnerName
+            ? `🎲 [연습모드] 다음 ${data.nextOrderPreview.nextSet}세트는 전판 승자 ${data.nextOrderPreview.winnerName}님이 1번(선)으로 시작합니다.`
+            : `🎲 [연습모드] 다음 ${data.nextOrderPreview.nextSet}세트는 전판 승자가 1번(선)으로 시작합니다.`;
         } else if (data.nextOrderPreview.isReshuffle) {
           nextBox.textContent = `🎲 [대회모드] 4세트 완료! 다음 ${data.nextOrderPreview.cycle}회차 1세트는 기본 순서를 다시 추첨해 새로 집계합니다.`;
         } else {
