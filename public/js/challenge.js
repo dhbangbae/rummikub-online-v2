@@ -169,13 +169,6 @@ window.RummiChallenge = (() => {
     document.getElementById('btnStarbucksBannerLobby')?.addEventListener('click', openModal);
     document.getElementById('btnCloseChallengeModal')?.addEventListener('click', closeModal);
 
-    document.getElementById('chkHideChallengeToday')?.addEventListener('change', (e) => {
-      if (e.target.checked) {
-        localStorage.setItem('hide_rummi_challenge_popup', new Date().toLocaleDateString());
-        closeModal();
-      }
-    });
-
     document.getElementById('btnStartChallengeNow')?.addEventListener('click', () => {
       const isMember = Boolean(window.RummiAuth && window.RummiAuth.isMember());
       if (!isMember) {
@@ -194,12 +187,6 @@ window.RummiChallenge = (() => {
         window.RummiGame.startChallengeMode();
       }
     });
-
-    // 최초 접속 시 하루 1회 스타벅스 이벤트 팝업 자동 노출
-    const today = new Date().toLocaleDateString();
-    if (localStorage.getItem('hide_rummi_challenge_popup') !== today) {
-      setTimeout(() => { openModal(); }, 450);
-    }
   }
 
   return {
