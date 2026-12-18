@@ -41,193 +41,7 @@
       playSuccessChord,
       playVictoryFanfare,
       playErrorBuzz,
-      playTileDrawSound,
     } = window.RummiAudio;
-
-    // ==================== OFFICIAL STYLE TILE DRAW FX ====================
-    let tileDrawFxLayerEl = null;
-    function ensureTileDrawFxLayer() {
-      if (tileDrawFxLayerEl && document.body.contains(tileDrawFxLayerEl)) return tileDrawFxLayerEl;
-      tileDrawFxLayerEl = document.createElement('div');
-      tileDrawFxLayerEl.id = 'tileDrawFxLayer';
-      document.body.appendChild(tileDrawFxLayerEl);
-      return tileDrawFxLayerEl;
-    }
-
-    function clearTileDrawFx() {
-      if (tileDrawFxLayerEl) tileDrawFxLayerEl.innerHTML = '';
-      document.querySelectorAll('#woodRack .rk-tile[data-draw-hidden="1"]').forEach((el) => {
-        el.style.opacity = '';
-        delete el.dataset.drawHidden;
-      });
-    }
-
-    function getDrawOriginPoint() {
-      if (btnEndTurn && !btnEndTurn.closest('.hidden')) {
-        const r = btnEndTurn.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) {
-          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-        }
-      }
-      if (boardViewport) {
-        const r = boardViewport.getBoundingClientRect();
-        return { x: r.right - 36, y: r.bottom - 36 };
-      }
-      return { x: window.innerWidth - 44, y: window.innerHeight - 80 };
-    }
-
-    function getPlayerSeatCenter(sid) {
-      const seats = playersBar ? playersBar.querySelectorAll('[data-player-sid]') : [];
-      for (const el of seats) {
-        if (el.dataset.playerSid === sid) {
-          const r = el.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0) {
-            return { x: r.left + r.width / 2, y: r.top + r.height / 2, el };
-          }
-        }
-      }
-      return null;
-    }
-
-    function flyDrawnTile({ fromX, fromY, toX, toY, w, h, duration, tile, fadeOutOnEnd = false, onLand = null }) {
-      const layer = ensureTileDrawFxLayer();
-      const wrap = document.createElement('div');
-      wrap.className = 'fx-draw-tile';
-      wrap.style.width = `${w}px`;
-      wrap.style.height = `${h}px`;
-
-      let inner;
-      if (tile) {
-        inner = createTileElement(tile, w, h);
-      } else {
-        inner = document.createElement('div');
-        inner.className = 'rk-tile-ivory-back';
-        inner.style.width = `${w}px`;
-        inner.style.height = `${h}px`;
-      }
-      inner.style.pointerEvents = 'none';
-      wrap.appendChild(inner);
-      layer.appendChild(wrap);
-
-      const sx = fromX - w / 2;
-      const sy = fromY - h / 2;
-      const ex = toX - w / 2;
-      const ey = toY - h / 2;
-      const mx = (sx + ex) / 2;
-      const my = Math.min(sy, ey) - 32;
-
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        wrap.remove();
-        if (typeof onLand === 'function') onLand();
-      };
-
-      if (typeof wrap.animate === 'function') {
-        const anim = wrap.animate(
-          [
-            { transform: `translate3d(${sx}px, ${sy}px, 0) scale(0.76)`, opacity: 0.92 },
-            { transform: `translate3d(${mx}px, ${my}px, 0) scale(1.06)`, opacity: 1, offset: 0.5 },
-            { transform: `translate3d(${ex}px, ${ey}px, 0) scale(${fadeOutOnEnd ? 0.68 : 1})`, opacity: fadeOutOnEnd ? 0.2 : 1 },
-          ],
-          { duration, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)', fill: 'forwards' }
-        );
-        anim.onfinish = finish;
-        anim.oncancel = finish;
-        setTimeout(finish, duration + 120);
-      } else {
-        wrap.style.transform = `translate3d(${ex}px, ${ey}px, 0)`;
-        setTimeout(finish, 50);
-      }
-    }
-
-    function playTileDrawAnimation(playerSid, drawnTiles = []) {
-      if (state.phase !== 'playing') return;
-      const origin = getDrawOriginPoint();
-      const myPlayer = !state.isSpectator && state.myPlayerIndex >= 0 ? state.players[state.myPlayerIndex] : null;
-      const isMine = Boolean(myPlayer && myPlayer.sessionId === playerSid);
-
-      if (btnEndTurn && !btnEndTurn.closest('.hidden')) {
-        btnEndTurn.classList.remove('pool-draw-bounce');
-        void btnEndTurn.offsetWidth;
-        btnEndTurn.classList.add('pool-draw-bounce');
-      }
-
-      playTileDrawSound(isMine);
-
-      const baseW = Math.max(26, Math.min(40, Math.round((state.rackW || 36) * 0.92)));
-      const baseH = Math.round(baseW * 1.38);
-
-      if (isMine && Array.isArray(drawnTiles) && drawnTiles.length > 0) {
-        drawnTiles.forEach((tile, idx) => {
-          const targetEl = tile ? document.querySelector(`#woodRack .rk-tile[data-tile-id="${tile.id}"]`) : null;
-          let toX = window.innerWidth * 0.5;
-          let toY = window.innerHeight * 0.85;
-          let flyW = baseW;
-          let flyH = baseH;
-
-          if (targetEl) {
-            const r = targetEl.getBoundingClientRect();
-            toX = r.left + r.width / 2;
-            toY = r.top + r.height / 2;
-            flyW = Math.max(24, Math.round(r.width));
-            flyH = Math.max(34, Math.round(r.height));
-            targetEl.style.opacity = '0';
-            targetEl.dataset.drawHidden = '1';
-          }
-
-          setTimeout(() => {
-            flyDrawnTile({
-              fromX: origin.x,
-              fromY: origin.y,
-              toX,
-              toY,
-              w: flyW,
-              h: flyH,
-              duration: 240,
-              tile,
-              fadeOutOnEnd: false,
-              onLand: () => {
-                if (targetEl && document.body.contains(targetEl)) {
-                  targetEl.style.opacity = '';
-                  delete targetEl.dataset.drawHidden;
-                  targetEl.classList.remove('newly-drawn-highlight');
-                  void targetEl.offsetWidth;
-                  targetEl.classList.add('newly-drawn-highlight');
-                }
-              },
-            });
-          }, idx * 80);
-        });
-      } else {
-        const seat = getPlayerSeatCenter(playerSid);
-        if (!seat) return;
-        const count = Math.max(1, Math.min(3, drawnTiles.length || 1));
-        for (let i = 0; i < count; i++) {
-          setTimeout(() => {
-            flyDrawnTile({
-              fromX: origin.x,
-              fromY: origin.y,
-              toX: seat.x,
-              toY: seat.y,
-              w: baseW,
-              h: baseH,
-              duration: 260,
-              tile: null,
-              fadeOutOnEnd: true,
-              onLand: () => {
-                if (seat.el && document.body.contains(seat.el)) {
-                  seat.el.classList.remove('seat-receive-pop');
-                  void seat.el.offsetWidth;
-                  seat.el.classList.add('seat-receive-pop');
-                }
-              },
-            });
-          }, i * 80);
-        }
-      }
-    }
 
     // ==================== VICTORY CONFETTI ====================
     const victoryFxCanvas = document.getElementById('victoryFxCanvas');
@@ -1810,7 +1624,6 @@
         const count = isMe ? getMyRackTiles().length : (typeof p.tileCount === 'number' ? p.tileCount : 0);
         const av = AVATAR_STYLES[idx % AVATAR_STYLES.length], isAITakeover = Boolean(p.hasLeft || p.aiTakeover);
         const seat = document.createElement('div');
-        seat.dataset.playerSid = p.sessionId;
         if (state.isSpectator) { seat.title = `${p.name}님의 패 보기`; seat.addEventListener('click', () => { state.spectatorViewingIdx = idx; renderPlayersSidebar(); renderPoolAndStatus(); renderRack(); }); }
 
         if (isTopStrip) {
@@ -2738,10 +2551,6 @@
       }
 
       const prevPhase = state.phase;
-      const prevCode = state.code;
-      const prevPoolCount = state.poolCount;
-      const prevPlayerCounts = new Map((state.players || []).map((p) => [p.sessionId, typeof p.tileCount === 'number' ? p.tileCount : 0]));
-      const prevMyRackIds = new Set((state.myRack || []).filter(Boolean).map((t) => t.id));
       if (payload.phase === 'waiting' || (payload.phase === 'playing' && prevPhase !== 'playing')) {
         state.peakViewCols = 0; state.peakViewRows = 0; state.lockedMaxCellW = Infinity; state.lastLayoutAvailW = 0; state.lastLayoutAvailH = 0;
       }
@@ -2797,37 +2606,14 @@
       }
 
       if (state.phase === 'waiting') {
-        clearTileDrawFx(); stopVictoryEffects(); applySpectatorLayoutVisibility(); renderRedealOverlay();
+        stopVictoryEffects(); applySpectatorLayoutVisibility(); renderRedealOverlay();
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); gameMenuModal.classList.add('hidden'); gameOverModal.classList.add('hidden');
         waitingModal.classList.remove('hidden'); renderWaitingRoom(); ensurePersistentChatVisibleForRoom(payload, prevPhase);
       } else if (state.phase === 'playing') {
         stopVictoryEffects(); lastTimerTickAt = Date.now();
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); gameMenuModal.classList.add('hidden'); waitingModal.classList.add('hidden'); gameOverModal.classList.add('hidden');
         ensurePersistentChatVisibleForRoom(payload, prevPhase); renderAll();
-
-        if (
-          prevPhase === 'playing' &&
-          prevCode === state.code &&
-          typeof prevPoolCount === 'number' &&
-          state.poolCount < prevPoolCount
-        ) {
-          const curMyRackTiles = state.myRack.filter(Boolean);
-          const mySid = !state.isSpectator && state.myPlayerIndex >= 0 ? state.players[state.myPlayerIndex]?.sessionId : null;
-          state.players.forEach((p) => {
-            const oldCnt = prevPlayerCounts.get(p.sessionId);
-            if (typeof oldCnt === 'number' && typeof p.tileCount === 'number' && p.tileCount > oldCnt) {
-              if (mySid && p.sessionId === mySid) {
-                const drawnTiles = curMyRackTiles.filter((t) => !prevMyRackIds.has(t.id));
-                requestAnimationFrame(() => playTileDrawAnimation(p.sessionId, drawnTiles));
-              } else {
-                const diff = Math.min(3, p.tileCount - oldCnt);
-                requestAnimationFrame(() => playTileDrawAnimation(p.sessionId, Array(diff).fill(null)));
-              }
-            }
-          });
-        }
       } else if (state.phase === 'gameover') {
-        clearTileDrawFx();
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); gameMenuModal.classList.add('hidden'); waitingModal.classList.add('hidden');
         ensurePersistentChatVisibleForRoom(payload, prevPhase); renderAll(); renderGameOver(state.gameOverData);
       }
@@ -3060,7 +2846,7 @@
 
     function leaveToLobby(emitLeave = true) {
       if (emitLeave && socket) socket.emit('room:leave');
-      clearTileDrawFx(); stopVictoryEffects(); pendingServerState = null; resyncInFlight = false; endTurnInFlight = false; redealDecisionInFlight = false;
+      stopVictoryEffects(); pendingServerState = null; resyncInFlight = false; endTurnInFlight = false; redealDecisionInFlight = false;
       forceResetInteraction(); clearLifted();
       inGameChatLoadedCode = null; inGameChatUserMinimized = false; roomChatHistory = []; roomUnreadCount = 0; globalUnreadCount = 0;
       state.code = null; state.phase = 'lobby'; state.gameMode = 'practice'; state.isChallengeRoom = false; state.challengeStreak = 0; state.currentSetNumber = 1; state.rotationInfo = null;
@@ -3129,7 +2915,7 @@
         clearTimeout(unlockTimer); endTurnInFlight = false;
         if (res && res.error) { playErrorBuzz(); showToast(res.error, 'error'); }
         else {
-          if (res && res.action === 'confirm') playSuccessChord(); else if (!res || res.action !== 'draw') playClack(false);
+          if (res && res.action === 'confirm') playSuccessChord(); else playClack(false);
           setTimeout(() => { if (state.phase === 'playing' && state.currentPlayerIndex === turnAtEmit) requestRoomResync(); }, 600);
         }
       });
