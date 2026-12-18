@@ -82,10 +82,52 @@ window.RummiAudio = (() => {
     g.gain.setValueAtTime(0.1, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
     osc.connect(g); g.connect(ctx.destination); osc.start(now); osc.stop(now + 0.19);
   }
+  function triggerBakeliteClick(ctx, time, freq = 2250, vol = 0.22, bodyFreq = 420) {
+    const len = Math.floor(ctx.sampleRate * 0.018);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.18));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(freq, time);
+    bp.Q.value = 3.2;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(vol, time);
+    ng.gain.exponentialRampToValueAtTime(0.001, time + 0.022);
+    noise.connect(bp); bp.connect(ng); ng.connect(ctx.destination);
+    noise.start(time);
+
+    const osc = ctx.createOscillator();
+    const og = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(bodyFreq, time);
+    osc.frequency.exponentialRampToValueAtTime(bodyFreq * 0.42, time + 0.028);
+    og.gain.setValueAtTime(vol * 0.48, time);
+    og.gain.exponentialRampToValueAtTime(0.001, time + 0.032);
+    osc.connect(og); og.connect(ctx.destination);
+    osc.start(time); osc.stop(time + 0.036);
+  }
+  function playTileDrawSound(isMine = true) {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const now = ctx.currentTime;
+    if (isMine) {
+      // 더미에서 타일 집는 경쾌한 아크릴 "딸깍" + 받침대 착지 "탁"
+      triggerBakeliteClick(ctx, now, 2550, 0.2, 520);
+      triggerBakeliteClick(ctx, now + 0.21, 1450, 0.26, 330);
+    } else {
+      // 상대/AI 뽑기: 부드럽고 간결한 타일 "톡"
+      triggerBakeliteClick(ctx, now + 0.04, 1950, 0.13, 390);
+    }
+  }
 
   return {
     isEnabled, setEnabled, toggle, ensureAudio,
     playClack, playHoldStage, playTick, playMyTurnAlert,
     playSuccessChord, playVictoryFanfare, playErrorBuzz,
+    playTileDrawSound,
   };
 })();

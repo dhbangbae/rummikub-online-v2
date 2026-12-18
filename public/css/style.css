@@ -292,3 +292,66 @@
 #chatLobbyModal .font-bold {
   font-weight: 500 !important;
 }
+
+/* ==================== OFFICIAL RUMMIKUB DRAW TILE ANIMATION ==================== */
+#tileDrawFxLayer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9500;
+  overflow: hidden;
+}
+
+.fx-draw-tile {
+  position: fixed;
+  left: 0;
+  top: 0;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.rk-tile-ivory-back {
+  position: relative;
+  border-radius: 5px;
+  background: linear-gradient(180deg, var(--tile-top) 0%, #f3eee2 68%, var(--tile-bot) 100%);
+  border: 1px solid #d5cebe;
+  box-shadow: 0 2px 0 var(--tile-bevel), 0 6px 14px rgba(4, 14, 38, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.rk-tile-ivory-back::after {
+  content: 'Rummikub';
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  font-size: 6px;
+  letter-spacing: -0.02em;
+  color: rgba(130, 121, 104, 0.38);
+}
+
+@keyframes seatReceivePop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.06); box-shadow: 0 0 14px rgba(253, 224, 71, 0.55); }
+  100% { transform: scale(1); }
+}
+.seat-receive-pop {
+  animation: seatReceivePop 0.24s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+@keyframes poolDrawBounce {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.93); }
+  100% { transform: scale(1); }
+}
+.pool-draw-bounce {
+  animation: poolDrawBounce 0.2s ease-out;
+}
+
+@keyframes newlyDrawnGlow {
+  0% { box-shadow: 0 2px 0 #ca8a04, 0 0 16px rgba(250, 204, 21, 0.9), 0 0 0 2px #fde047; }
+  100% { box-shadow: 0 2px 0 var(--tile-bevel), 0 3px 6px rgba(4, 14, 38, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.98); }
+}
+.rk-tile.newly-drawn-highlight {
+  animation: snapPop 0.2s cubic-bezier(0.2, 1.35, 0.4, 1), newlyDrawnGlow 1.15s ease-out;
+}
