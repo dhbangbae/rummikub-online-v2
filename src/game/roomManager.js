@@ -597,7 +597,8 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
     const usedNames = new Set(room.players.map((p) => p.name));
     let aiIdx = 0;
 
-    const shuffledAINames = shuffleArray([...AI_NAMES]);
+    const shuffledAINames = [...AI_NAMES];
+    shuffleArray(shuffledAINames);
     while (room.players.length < room.maxPlayers) {
       if (reusedAIs.length > 0) {
         const aiPlayer = reusedAIs.shift();
