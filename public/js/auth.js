@@ -275,24 +275,24 @@ window.RummiAuth = (() => {
         const winScore = typeof u.winScore === 'number' ? u.winScore.toFixed(1) : '0.0';
         const pointScore = typeof u.pointScore === 'number' ? u.pointScore.toFixed(1) : '0.0';
         return `
-          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border transition hover:border-sky-400/70 ${
+          <button type="button" data-rank-member-id="${escapeHtml(u.id)}" data-rank-member-nick="${escapeHtml(u.nickname)}" class="rank-member-row w-full text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border transition cursor-pointer hover:border-sky-400/75 hover:bg-blue-900/65 active:scale-[0.99] ${
             isMe ? 'bg-amber-400/15 border-amber-400/60' : 'bg-blue-950/60 border-blue-700/40'
-          }" title="승수 ${winScore} + 포인트 ${pointScore} · 닉네임 클릭 시 전체기록 보기">
+          }" title="승수 ${winScore} + 포인트 ${pointScore} · 클릭 시 전체 경기 기록 보기">
             <div class="flex items-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
               <span class="w-5 text-center font-medium text-xs shrink-0 ${idx < 3 ? 'text-amber-300' : 'text-blue-200/70'}">${badge}</span>
               <span class="px-1 py-0.5 rounded bg-sky-500/20 border border-sky-400/45 text-sky-200 text-[10px] leading-none shrink-0">Lv.${u.level}</span>
-              <button type="button" data-rank-member-id="${escapeHtml(u.id)}" data-rank-member-nick="${escapeHtml(u.nickname)}" class="rank-member-btn text-xs text-white hover:text-amber-300 underline decoration-blue-400/40 underline-offset-2 truncate text-left cursor-pointer">${escapeHtml(u.nickname)}</button>
+              <span class="text-xs text-white truncate">${escapeHtml(u.nickname)}</span>
               <span class="text-[11px] text-blue-200/85 tabular-nums shrink-0">${u.wins}승 ${losses}패, ${formatCoins(u.coins)} P</span>
             </div>
             <span class="text-xs text-amber-300 tabular-nums shrink-0">${rankScore}점</span>
-          </div>
+          </button>
         `;
       }).join('');
 
-      listEl.querySelectorAll('.rank-member-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const mid = btn.dataset.rankMemberId;
-          const mnick = btn.dataset.rankMemberNick || '';
+      listEl.querySelectorAll('.rank-member-row').forEach((rowBtn) => {
+        rowBtn.addEventListener('click', () => {
+          const mid = rowBtn.dataset.rankMemberId;
+          const mnick = rowBtn.dataset.rankMemberNick || '';
           if (!mid) return;
           historyTargetMember = { id: mid, nickname: mnick };
           historyFilterMode = 'all';
