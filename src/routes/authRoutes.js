@@ -105,15 +105,16 @@ function createAuthRouter() {
     }
   });
 
-  // 전체 / 내 게임 결과 및 점수 기록 조회 (챌린지 · 연습 · 대회)
+  // 전체 / 내 / 특정 회원 게임 결과 및 점수 기록 조회 (챌린지 · 연습 · 대회)
   router.get('/history', async (req, res) => {
     try {
       const mode = String(req.query.mode || 'all');
       const scope = String(req.query.scope || 'all');
+      const queryMemberId = req.query.memberId ? String(req.query.memberId).trim() : '';
       const limit = Number(req.query.limit || 50);
-      let memberId = null;
+      let memberId = queryMemberId || null;
 
-      if (scope === 'mine') {
+      if (!memberId && scope === 'mine') {
         const header = req.headers.authorization || '';
         const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
         const member = await authService.getMemberFromToken(token);

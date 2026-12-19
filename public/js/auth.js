@@ -190,6 +190,7 @@ window.RummiAuth = (() => {
   let rankModalActiveTab = 'leaderboard'; // 'leaderboard' | 'history'
   let historyFilterMode = 'all'; // 'all' | 'challenge' | 'practice' | 'tournament'
   let historyFilterScope = 'all'; // 'all' | 'mine'
+  let historyTargetMember = null; // { id, nickname } | null
 
   function formatHistoryDate(iso) {
     try {
@@ -244,12 +245,12 @@ window.RummiAuth = (() => {
     const btnAll = document.getElementById('btnHistoryScopeAll');
     const btnMine = document.getElementById('btnHistoryScopeMine');
     if (btnAll) {
-      btnAll.className = historyFilterScope === 'all'
+      btnAll.className = (!historyTargetMember && historyFilterScope === 'all')
         ? 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-400 text-slate-950 shadow'
         : 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-blue-950/80 text-blue-200 border border-blue-500/35 hover:bg-blue-900';
     }
     if (btnMine) {
-      btnMine.className = historyFilterScope === 'mine'
+      btnMine.className = (!historyTargetMember && historyFilterScope === 'mine')
         ? 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-400 text-slate-950 shadow'
         : 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-blue-950/80 text-blue-200 border border-blue-500/35 hover:bg-blue-900';
     }
@@ -274,19 +275,30 @@ window.RummiAuth = (() => {
         const winScore = typeof u.winScore === 'number' ? u.winScore.toFixed(1) : '0.0';
         const pointScore = typeof u.pointScore === 'number' ? u.pointScore.toFixed(1) : '0.0';
         return `
-          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border ${
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border transition hover:border-sky-400/70 ${
             isMe ? 'bg-amber-400/15 border-amber-400/60' : 'bg-blue-950/60 border-blue-700/40'
-          }" title="승수 ${winScore} + 포인트 ${pointScore}">
+          }" title="승수 ${winScore} + 포인트 ${pointScore} · 닉네임 클릭 시 전체기록 보기">
             <div class="flex items-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
               <span class="w-5 text-center font-medium text-xs shrink-0 ${idx < 3 ? 'text-amber-300' : 'text-blue-200/70'}">${badge}</span>
               <span class="px-1 py-0.5 rounded bg-sky-500/20 border border-sky-400/45 text-sky-200 text-[10px] leading-none shrink-0">Lv.${u.level}</span>
-              <span class="text-xs text-white truncate">${escapeHtml(u.nickname)}</span>
+              <button type="button" data-rank-member-id="${escapeHtml(u.id)}" data-rank-member-nick="${escapeHtml(u.nickname)}" class="rank-member-btn text-xs text-white hover:text-amber-300 underline decoration-blue-400/40 underline-offset-2 truncate text-left cursor-pointer">${escapeHtml(u.nickname)}</button>
               <span class="text-[11px] text-blue-200/85 tabular-nums shrink-0">${u.wins}승 ${losses}패, ${formatCoins(u.coins)} P</span>
             </div>
             <span class="text-xs text-amber-300 tabular-nums shrink-0">${rankScore}점</span>
           </div>
         `;
       }).join('');
+
+      listEl.querySelectorAll('.rank-member-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mid = btn.dataset.rankMemberId;
+          const mnick = btn.dataset.rankMemberNick || '';
+          if (!mid) return;
+          historyTargetMember = { id: mid, nickname: mnick };
+          historyFilterMode = 'all';
+          setRankModalTab('history');
+        });
+      });
     } catch (err) {
       listEl.innerHTML = `<div class="text-center text-xs text-rose-300 py-8">${escapeHtml(err.message)}</div>`;
     }
@@ -298,9 +310,19 @@ window.RummiAuth = (() => {
     updateHistoryFilterButtons(null);
     listEl.innerHTML = '<div class="text-center text-xs text-blue-200/70 py-8">경기 기록을 불러오는 중...</div>';
     try {
-      const qs = `?mode=${encodeURIComponent(historyFilterMode)}&scope=${encodeURIComponent(historyFilterScope)}&limit=50`;
+      const targetParam = historyTargetMember && historyTargetMember.id
+        ? `&memberId=${encodeURIComponent(historyTargetMember.id)}`
+        : '';
+      const qs = `?mode=${encodeURIComponent(historyFilterMode)}&scope=${encodeURIComponent(historyFilterScope)}${targetParam}&limit=50`;
       const data = await apiFetch(`/api/auth/history${qs}`);
       updateHistoryFilterButtons(data.counts || null);
+
+      const targetBannerHtml = historyTargetMember
+        ? `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-400/15 border border-amber-400/55 text-xs text-amber-200">
+             <span>👤 <b>${escapeHtml(historyTargetMember.nickname)}</b>님의 전체 경기 기록</span>
+             <button id="btnClearTargetMemberHistory" type="button" class="px-2 py-0.5 rounded-lg bg-blue-950/85 hover:bg-blue-900 border border-blue-400/40 text-[11px] text-blue-100">✕ 전체 보기</button>
+           </div>`
+        : '';
 
       if (data.requiresLogin) {
         listEl.innerHTML = '<div class="text-center text-xs text-amber-200/90 py-8">회원 로그인 후 [내 기록]을 확인할 수 있습니다.</div>';
@@ -309,11 +331,18 @@ window.RummiAuth = (() => {
 
       const records = data.records || [];
       if (records.length === 0) {
-        listEl.innerHTML = '<div class="text-center text-xs text-blue-200/70 py-8">아직 기록된 게임 결과가 없습니다.</div>';
+        listEl.innerHTML = `${targetBannerHtml}<div class="text-center text-xs text-blue-200/70 py-8">아직 기록된 게임 결과가 없습니다.</div>`;
+        document.getElementById('btnClearTargetMemberHistory')?.addEventListener('click', () => {
+          historyTargetMember = null;
+          historyFilterScope = 'all';
+          loadGameHistoryList();
+        });
         return;
       }
 
-      listEl.innerHTML = records.map((rec) => {
+      const highlightMemberId = historyTargetMember ? historyTargetMember.id : (currentMember ? currentMember.id : null);
+
+      listEl.innerHTML = targetBannerHtml + records.map((rec) => {
         const modeMeta = rec.gameMode === 'challenge'
           ? { label: '☕ 챌린지', cls: 'bg-emerald-950/85 border-emerald-400/50 text-emerald-200' }
           : rec.gameMode === 'tournament'
@@ -326,7 +355,7 @@ window.RummiAuth = (() => {
         const gainText = rec.totalWinnerGain > 0 ? ` (+${rec.totalWinnerGain}점)` : '';
 
         const rowsHtml = (rec.rows || []).map((r) => {
-          const isMe = currentMember && r.memberId && r.memberId === currentMember.id;
+          const isHighlighted = highlightMemberId && r.memberId && r.memberId === highlightMemberId;
           const scoreSign = r.adjustedScore > 0 ? '+' : '';
           const scoreCls = r.adjustedScore > 0 ? 'text-emerald-300' : (r.adjustedScore < 0 ? 'text-rose-300' : 'text-blue-200');
           let coinPart = '';
@@ -336,7 +365,7 @@ window.RummiAuth = (() => {
             coinPart = ` <span class="${cCls}">🪙${cSign}${Number(r.coinDelta).toLocaleString('ko-KR')}</span>`;
           }
           return `
-            <div class="flex items-center justify-between gap-2 text-[11px] py-0.5 ${isMe ? 'text-amber-200' : 'text-blue-100/85'}">
+            <div class="flex items-center justify-between gap-2 text-[11px] py-0.5 ${isHighlighted ? 'text-amber-200' : 'text-blue-100/85'}">
               <span class="truncate">${r.isAI ? '🤖' : '👤'} ${escapeHtml(r.name)}${r.isWinner ? ' 👑' : ''} <span class="text-blue-300/65">(남은 패 ${r.leftCount}장)</span></span>
               <span class="shrink-0 tabular-nums"><span class="${scoreCls}">${scoreSign}${r.adjustedScore}점</span>${coinPart}</span>
             </div>
@@ -357,6 +386,12 @@ window.RummiAuth = (() => {
           </div>
         `;
       }).join('');
+
+      document.getElementById('btnClearTargetMemberHistory')?.addEventListener('click', () => {
+        historyTargetMember = null;
+        historyFilterScope = 'all';
+        loadGameHistoryList();
+      });
     } catch (err) {
       listEl.innerHTML = `<div class="text-center text-xs text-rose-300 py-8">${escapeHtml(err.message)}</div>`;
     }
@@ -588,10 +623,12 @@ window.RummiAuth = (() => {
       });
     });
     document.getElementById('btnHistoryScopeAll')?.addEventListener('click', () => {
+      historyTargetMember = null;
       historyFilterScope = 'all';
       loadGameHistoryList();
     });
     document.getElementById('btnHistoryScopeMine')?.addEventListener('click', () => {
+      historyTargetMember = null;
       historyFilterScope = 'mine';
       loadGameHistoryList();
     });
