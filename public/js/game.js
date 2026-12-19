@@ -338,11 +338,7 @@
     }
 
     let myTurnAlertTimer = null;
-    let lastMyTurnAlertAt = 0;
     function showMyTurnBanner() {
-      const now = Date.now();
-      if (now - lastMyTurnAlertAt < 1200) return;
-      lastMyTurnAlertAt = now;
       playMyTurnAlert(); myTurnAlertEl.classList.remove('hidden');
       if (myTurnAlertTimer) clearTimeout(myTurnAlertTimer);
       myTurnAlertTimer = setTimeout(() => myTurnAlertEl.classList.add('hidden'), 1000);
@@ -773,18 +769,16 @@
     }
     function sortRackByRun() {
       if (state.phase !== 'playing' || state.isSpectator) return;
-      playClack(true);
       clearLifted(); const runPass = extractMadeRuns(getMyRackTiles());
       placeSortedGroupsOnMyRack(runPass.made, [...runPass.remaining].sort(compareByRun));
-      renderRack(); syncRackOrderToServer();
+      playClack(true); renderRack(); syncRackOrderToServer();
       showToast(runPass.made.length > 0 ? `789 연속 정렬 (연속 메이드 ${runPass.made.length}세트 앞쪽 배치)` : '789 연속 정렬 완료');
     }
     function sortRackByGroup() {
       if (state.phase !== 'playing' || state.isSpectator) return;
-      playClack(true);
       clearLifted(); const grpPass = extractMadeGroups(getMyRackTiles());
       placeSortedGroupsOnMyRack(grpPass.made, [...grpPass.remaining].sort(compareByGroup));
-      renderRack(); syncRackOrderToServer();
+      playClack(true); renderRack(); syncRackOrderToServer();
       showToast(grpPass.made.length > 0 ? `777 숫자 정렬 (숫자 메이드 ${grpPass.made.length}세트 앞쪽 배치)` : '777 숫자 정렬 완료');
     }
 
@@ -2562,7 +2556,6 @@
       }
 
       const prevPhase = state.phase;
-      const wasMyTurn = isMyTurn();
       if (payload.phase === 'waiting' || (payload.phase === 'playing' && prevPhase !== 'playing')) {
         state.peakViewCols = 0; state.peakViewRows = 0; state.lockedMaxCellW = Infinity; state.lastLayoutAvailW = 0; state.lastLayoutAvailH = 0;
       }
@@ -2623,9 +2616,6 @@
         waitingModal.classList.remove('hidden'); renderWaitingRoom(); ensurePersistentChatVisibleForRoom(payload, prevPhase);
       } else if (state.phase === 'playing') {
         stopVictoryEffects(); lastTimerTickAt = Date.now();
-        if (!wasMyTurn && isMyTurn() && !(state.redealInfo && state.redealInfo.active)) {
-          showMyTurnBanner();
-        }
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); gameMenuModal.classList.add('hidden'); waitingModal.classList.add('hidden'); gameOverModal.classList.add('hidden');
         ensurePersistentChatVisibleForRoom(payload, prevPhase); renderAll();
       } else if (state.phase === 'gameover') {
@@ -2915,70 +2905,22 @@
       document.getElementById('soundIcon').textContent = enabled ? '🔊' : '🔇';
     });
 
-    let lastSortPointerAt = 0;
-    btnSortRun.addEventListener('pointerdown', () => {
-      if (state.phase !== 'playing' || state.isSpectator) return;
-      lastSortPointerAt = Date.now();
-      sortRackByRun();
-    }, { passive: true });
-    btnSortRun.addEventListener('click', () => {
-      if (Date.now() - lastSortPointerAt < 450) return;
-      sortRackByRun();
-    });
-
-    btnSortGroup.addEventListener('pointerdown', () => {
-      if (state.phase !== 'playing' || state.isSpectator) return;
-      lastSortPointerAt = Date.now();
-      sortRackByGroup();
-    }, { passive: true });
-    btnSortGroup.addEventListener('click', () => {
-      if (Date.now() - lastSortPointerAt < 450) return;
-      sortRackByGroup();
-    });
+    btnSortRun.addEventListener('click', sortRackByRun);
+    btnSortGroup.addEventListener('click', sortRackByGroup);
     btnCancelLifted.addEventListener('click', clearLifted);
-
-    let lastEndTurnPointerSoundAt = 0;
-    btnEndTurn.addEventListener('pointerdown', () => {
-      if (!socket || !isMyTurn() || endTurnInFlight) return;
-      ensureAudio();
-      const evalRes = state.evalState;
-      if (evalRes && evalRes.playedCount === 0 && evalRes.allValid) {
-        playClack(false);
-        lastEndTurnPointerSoundAt = Date.now();
-      } else if (evalRes && evalRes.canConfirm) {
-        playSuccessChord();
-        lastEndTurnPointerSoundAt = Date.now();
-      }
-    }, { passive: true });
 
     btnEndTurn.addEventListener('click', () => {
       if (!socket || !isMyTurn() || endTurnInFlight) return;
       ensureAudio();
       if (interact.active) forceResetInteraction();
       endTurnInFlight = true;
-
-      // pointerdown에서 이미 재생되지 않은 경우(키보드 등) 즉시 재생
-      const evalRes = state.evalState;
-      let optimisticSoundPlayed = (Date.now() - lastEndTurnPointerSoundAt) < 500;
-      if (!optimisticSoundPlayed) {
-        if (evalRes && evalRes.playedCount === 0 && evalRes.allValid) {
-          playClack(false);
-          optimisticSoundPlayed = true;
-        } else if (evalRes && evalRes.canConfirm) {
-          playSuccessChord();
-          optimisticSoundPlayed = true;
-        }
-      }
-
       const turnAtEmit = state.currentPlayerIndex;
       const unlockTimer = setTimeout(() => { endTurnInFlight = false; }, 3000);
       socket.emit('game:endTurn', {}, (res) => {
         clearTimeout(unlockTimer); endTurnInFlight = false;
         if (res && res.error) { playErrorBuzz(); showToast(res.error, 'error'); }
         else {
-          if (!optimisticSoundPlayed) {
-            if (res && res.action === 'confirm') playSuccessChord(); else playClack(false);
-          }
+          if (res && res.action === 'confirm') playSuccessChord(); else playClack(false);
           setTimeout(() => { if (state.phase === 'playing' && state.currentPlayerIndex === turnAtEmit) requestRoomResync(); }, 600);
         }
       });
