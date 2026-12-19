@@ -2459,18 +2459,23 @@
 
       (data.rows || []).forEach((r) => {
         const adjustNote = !r.isWinner && data.minSum > 0 ? ` (-${r.rawSum}+${data.minSum})` : '';
+        let ratingBadge = '';
+        if (typeof r.ratingDelta === 'number') {
+          const rSign = r.ratingDelta > 0 ? '+' : '';
+          const rCls = r.ratingDelta > 0 ? 'text-sky-300' : (r.ratingDelta < 0 ? 'text-rose-300' : 'text-blue-200');
+          ratingBadge = ` <span class="ml-1 ${rCls} font-black">⭐${rSign}${r.ratingDelta}</span>`;
+        }
         let coinBadge = '';
         if (r.isMember && typeof r.coinDelta === 'number') {
           const cSign = r.coinDelta > 0 ? '+' : '';
           const cCls = r.coinDelta > 0 ? 'text-amber-300' : (r.coinDelta < 0 ? 'text-rose-300' : 'text-blue-200');
-          const lvTag = r.leveledUp ? ` <span class="px-1 py-0.5 rounded bg-emerald-400 text-slate-950 text-[9px] font-black">LV UP! Lv.${r.newLevel}</span>` : '';
-          coinBadge = ` <span class="ml-1 ${cCls} font-black">🪙${cSign}${Number(r.coinDelta).toLocaleString('ko-KR')}</span>${lvTag}`;
+          coinBadge = ` <span class="ml-1 ${cCls} font-black">🪙${cSign}${Number(r.coinDelta).toLocaleString('ko-KR')}</span>`;
         }
         const line = document.createElement('div');
         line.className = 'flex items-center justify-between gap-2 text-blue-100/85';
         line.innerHTML = `
           <span class="truncate">${r.isAI ? '🤖' : '👤'} <b>${escapeHtml(r.name)}</b>${r.isWinner ? ' 👑' : ''} · 남은 패 ${r.leftCount}장 (합계 ${r.rawSum}점${adjustNote})</span>
-          <span class="font-black shrink-0 ${scoreColorCls(r.adjustedScore)}">${fmtScore(r.adjustedScore)}점${coinBadge}</span>
+          <span class="font-black shrink-0 ${scoreColorCls(r.adjustedScore)}">${fmtScore(r.adjustedScore)}점${ratingBadge}${coinBadge}</span>
         `;
         detailBox.appendChild(line);
       });

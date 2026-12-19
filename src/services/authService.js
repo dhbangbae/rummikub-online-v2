@@ -2,9 +2,12 @@
 
 const crypto = require('crypto');
 const {
+  AI_NAMES,
   INITIAL_COINS,
   INITIAL_LEVEL,
   LEVEL_COIN_STEP,
+  INITIAL_RATING,
+  ELO_K_FACTOR,
   AUTH_TOKEN_SECRET,
 } = require('../config/constants');
 const db = require('./firebase');
@@ -69,14 +72,45 @@ function verifyAuthToken(token) {
   }
 }
 
+function getAIMemberId(aiName) {
+  const clean = String(aiName || '').trim().toLowerCase().replace(/[^a-z0-9가-힣_-]/g, '');
+  return clean ? `ai_${clean}` : null;
+}
+
+async function ensureAIProfiles() {
+  for (const name of AI_NAMES) {
+    const id = getAIMemberId(name);
+    if (!id) continue;
+    const existing = await db.getDocById(COLLECTIONS.MEMBERS, id);
+    if (!existing) {
+      await db.setDocMerge(COLLECTIONS.MEMBERS, id, {
+        nickname: name,
+        nicknameLower: nicknameKey(name),
+        isAI: true,
+        rating: INITIAL_RATING,
+        coins: 0,
+        wins: 0,
+        gamesPlayed: 0,
+        createdAt: new Date().toISOString(),
+      });
+    } else if (existing.rating === undefined || existing.rating === null || !existing.isAI) {
+      await db.updateDocById(COLLECTIONS.MEMBERS, id, {
+        isAI: true,
+        rating: Math.round(Number(existing.rating ?? INITIAL_RATING)),
+      });
+    }
+  }
+}
+
 function toPublicMember(member) {
   if (!member) return null;
   return {
     id: member.id,
     nickname: member.nickname,
+    isAI: Boolean(member.isAI),
     phoneMasked: member.phone ? member.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1-****-$2') : '',
     phone: member.phone || '',
-    level: Number(member.level || INITIAL_LEVEL),
+    rating: Math.round(Number(member.rating ?? INITIAL_RATING)),
     coins: Math.max(0, Number(member.coins ?? INITIAL_COINS)),
     wins: Number(member.wins || 0),
     gamesPlayed: Number(member.gamesPlayed || 0),
@@ -134,7 +168,8 @@ async function registerMember({ nickname, phone, password }) {
     nicknameLower: nicknameKey(cleanNick),
     phone: cleanPhone,
     passwordHash: hashPassword(cleanPwd),
-    level: INITIAL_LEVEL,
+    isAI: false,
+    rating: INITIAL_RATING,
     coins: INITIAL_COINS,
     wins: 0,
     gamesPlayed: 0,
@@ -165,7 +200,7 @@ async function loginMember({ identifier, password }) {
     member = await db.findOneByField(COLLECTIONS.MEMBERS, 'nicknameLower', nicknameKey(raw));
   }
 
-  if (!member || !verifyPassword(cleanPwd, member.passwordHash)) {
+  if (!member || member.isAI || !verifyPassword(cleanPwd, member.passwordHash)) {
     throw new Error('닉네임(전화번호) 또는 비밀번호가 일치하지 않습니다.');
   }
 
@@ -228,41 +263,126 @@ async function applyGamePointsToMember(memberId, deltaPoints, isWinner = false) 
 }
 
 /**
- * 종합 랭킹 계산 (승수 50% + 포인트(루미코인) 50% = 100점 만점 정규화)
- * - 최다 승수 기준 (wins / maxWins) * 50
- * - 최다 포인트 기준 (coins / maxCoins) * 50
+ * 다인전 쌍대(Pairwise) 엘로(Elo) 레이팅 변동량 계산
+ * - 한 판에 참가한 각 플레이어(유저 + AI) 쌍 (i, j) 간의 승/무/패 결과만 반영
+ * - E_ij = 1 / (1 + 10^((R_j - R_i) / 400))
+ * - Delta_i = round((K / (N - 1)) * sum_{j != i}(S_ij - E_ij))
  */
-async function getLeaderboard(limit = 30) {
+function computeMultiplayerEloDeltas(participants) {
+  const n = participants.length;
+  const deltaByKey = new Map();
+  if (n < 2) {
+    participants.forEach((p) => deltaByKey.set(p.key, 0));
+    return deltaByKey;
+  }
+
+  const kPerOpponent = ELO_K_FACTOR / (n - 1);
+  for (let i = 0; i < n; i++) {
+    const pi = participants[i];
+    let sumDiff = 0;
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      const pj = participants[j];
+      const expected = 1 / (1 + Math.pow(10, (pj.rating - pi.rating) / 400));
+      let actual = 0.5;
+      if (pi.isWinner && !pj.isWinner) actual = 1;
+      else if (!pi.isWinner && pj.isWinner) actual = 0;
+      else if (pi.adjustedScore > pj.adjustedScore) actual = 1;
+      else if (pi.adjustedScore < pj.adjustedScore) actual = 0;
+      sumDiff += (actual - expected);
+    }
+    deltaByKey.set(pi.key, Math.round(kPerOpponent * sumDiff));
+  }
+  return deltaByKey;
+}
+
+/**
+ * 게임 종료 시 모든 참가자(회원 + 3명 AI)의 엘로 레이팅, 승/전적, 루미코인 일괄 정산
+ */
+async function settleMatchRatingsAndCoins(entries) {
+  if (!Array.isArray(entries) || entries.length === 0) return new Map();
+  await ensureAIProfiles();
+
+  const resolved = [];
+  for (const e of entries) {
+    const docId = e.isAI ? getAIMemberId(e.name) : (e.memberId || null);
+    let doc = null;
+    if (docId) {
+      doc = await db.getDocById(COLLECTIONS.MEMBERS, docId);
+    }
+    const prevRating = doc ? Math.round(Number(doc.rating ?? INITIAL_RATING)) : INITIAL_RATING;
+    resolved.push({
+      ...e,
+      key: e.sessionId,
+      docId,
+      doc,
+      rating: prevRating,
+    });
+  }
+
+  const eloDeltas = computeMultiplayerEloDeltas(resolved);
+  const settlementBySid = new Map();
+
+  for (const item of resolved) {
+    const ratingDelta = eloDeltas.get(item.key) || 0;
+    const prevRating = item.rating;
+    const nextRating = Math.max(100, prevRating + ratingDelta);
+    const actualRatingDelta = nextRating - prevRating;
+
+    if (!item.docId || !item.doc) continue;
+
+    const prevCoins = item.isAI ? 0 : Math.max(0, Number(item.doc.coins ?? INITIAL_COINS));
+    const coinReq = item.isAI ? 0 : Math.round(Number(item.coinDelta) || 0);
+    const nextCoins = item.isAI ? 0 : Math.max(0, prevCoins + coinReq);
+    const actualCoinDelta = item.isAI ? 0 : (nextCoins - prevCoins);
+
+    const nextWins = Number(item.doc.wins || 0) + (item.isWinner ? 1 : 0);
+    const nextGames = Number(item.doc.gamesPlayed || 0) + 1;
+
+    const updated = await db.updateDocById(COLLECTIONS.MEMBERS, item.docId, {
+      rating: nextRating,
+      coins: nextCoins,
+      wins: nextWins,
+      gamesPlayed: nextGames,
+    });
+
+    settlementBySid.set(item.sessionId, {
+      docId: item.docId,
+      isAI: Boolean(item.isAI),
+      member: toPublicMember(updated || { ...item.doc, rating: nextRating, coins: nextCoins, wins: nextWins, gamesPlayed: nextGames }),
+      prevRating,
+      nextRating,
+      ratingDelta: actualRatingDelta,
+      prevCoins,
+      nextCoins,
+      requestedDelta: coinReq,
+      actualDelta: actualCoinDelta,
+    });
+  }
+
+  return settlementBySid;
+}
+
+/**
+ * 엘로(Elo) 레이팅 통합 랭킹 (모든 회원 + AI 3명 동일 기준)
+ */
+async function getLeaderboard(limit = 50) {
+  await ensureAIProfiles();
   const members = await db.listDocs(COLLECTIONS.MEMBERS);
-  const normalized = members.map((m) => ({
-    id: m.id,
-    nickname: m.nickname,
-    level: Number(m.level || INITIAL_LEVEL),
-    coins: Math.max(0, Number(m.coins ?? INITIAL_COINS)),
-    wins: Math.max(0, Number(m.wins || 0)),
-    gamesPlayed: Math.max(0, Number(m.gamesPlayed || 0)),
-  }));
-
-  const maxWins = Math.max(1, ...normalized.map((m) => m.wins));
-  const maxCoins = Math.max(1, ...normalized.map((m) => m.coins));
-
-  return normalized
-    .map((m) => {
-      const winScore = Number(((m.wins / maxWins) * 50).toFixed(1));
-      const pointScore = Number(((m.coins / maxCoins) * 50).toFixed(1));
-      const rankScore = Number((winScore + pointScore).toFixed(1));
-      return {
-        ...m,
-        winScore,
-        pointScore,
-        rankScore,
-      };
-    })
+  return members
+    .map((m) => ({
+      id: m.id,
+      nickname: m.nickname,
+      isAI: Boolean(m.isAI),
+      rating: Math.round(Number(m.rating ?? INITIAL_RATING)),
+      coins: m.isAI ? 0 : Math.max(0, Number(m.coins ?? INITIAL_COINS)),
+      wins: Math.max(0, Number(m.wins || 0)),
+      gamesPlayed: Math.max(0, Number(m.gamesPlayed || 0)),
+    }))
     .sort((a, b) => {
-      if (b.rankScore !== a.rankScore) return b.rankScore - a.rankScore;
+      if (b.rating !== a.rating) return b.rating - a.rating;
       if (b.wins !== a.wins) return b.wins - a.wins;
-      if (b.coins !== a.coins) return b.coins - a.coins;
-      return b.level - a.level;
+      return b.coins - a.coins;
     })
     .slice(0, limit);
 }
@@ -329,7 +449,11 @@ async function getGameHistory({ mode = 'all', memberId = null, limit = 50 } = {}
 module.exports = {
   normalizeNickname,
   nicknameKey,
+  getAIMemberId,
+  ensureAIProfiles,
   calculateNextLevel,
+  computeMultiplayerEloDeltas,
+  settleMatchRatingsAndCoins,
   isNicknameTaken,
   registerMember,
   loginMember,

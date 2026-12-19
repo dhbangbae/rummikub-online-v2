@@ -61,32 +61,36 @@ window.RummiAuth = (() => {
     currentMember = payload.member;
     updateProfileUI();
     if (window.RummiGame && typeof window.RummiGame.showToast === 'function') {
-      if (payload.leveledUp) {
+      const parts = [];
+      if (typeof payload.ratingDelta === 'number') {
+        const rSign = payload.ratingDelta > 0 ? '+' : '';
+        parts.push(`⭐ 레이팅 ${rSign}${payload.ratingDelta} (현재 ${formatCoins(currentMember.rating ?? 1000)})`);
+      }
+      if (typeof payload.coinDelta === 'number' && payload.coinDelta !== 0) {
+        const cSign = payload.coinDelta > 0 ? '+' : '';
+        parts.push(`🪙 ${cSign}${formatCoins(payload.coinDelta)}`);
+      }
+      if (parts.length > 0) {
         window.RummiGame.showToast(
-          `🎉 레벨 업! Lv.${payload.prevLevel} → Lv.${payload.nextLevel} (🪙 ${formatCoins(currentMember.coins)})`,
-          'success'
-        );
-      } else if (typeof payload.coinDelta === 'number' && payload.coinDelta !== 0) {
-        const sign = payload.coinDelta > 0 ? '+' : '';
-        window.RummiGame.showToast(
-          `🪙 루미코인 ${sign}${formatCoins(payload.coinDelta)} (보유: ${formatCoins(currentMember.coins)})`,
-          payload.coinDelta > 0 ? 'success' : 'info'
+          parts.join(' · '),
+          (payload.ratingDelta || 0) >= 0 ? 'success' : 'info'
         );
       }
     }
   }
 
   function updateProfileUI() {
-    const lobbyLevelBadge = document.getElementById('lobbyMyLevelBadge');
+    const lobbyRatingBadge = document.getElementById('lobbyMyLevelBadge');
     const lobbyCoinBadge = document.getElementById('lobbyMyCoinBadge');
     const btnChangeNick = document.getElementById('btnChangeNickname');
     const btnLogoutLobby = document.getElementById('btnLogoutLobby');
     const hudProfileBadge = document.getElementById('hudProfileBadge');
 
     if (currentMember) {
-      if (lobbyLevelBadge) {
-        lobbyLevelBadge.textContent = `Lv.${currentMember.level}`;
-        lobbyLevelBadge.classList.remove('hidden');
+      const myRating = Math.round(Number(currentMember.rating ?? 1000));
+      if (lobbyRatingBadge) {
+        lobbyRatingBadge.textContent = `⭐ ${formatCoins(myRating)}`;
+        lobbyRatingBadge.classList.remove('hidden');
       }
       if (lobbyCoinBadge) {
         lobbyCoinBadge.textContent = `🪙 ${formatCoins(currentMember.coins)}`;
@@ -95,11 +99,11 @@ window.RummiAuth = (() => {
       if (btnChangeNick) btnChangeNick.classList.add('hidden');
       if (btnLogoutLobby) btnLogoutLobby.classList.remove('hidden');
       if (hudProfileBadge) {
-        hudProfileBadge.textContent = `Lv.${currentMember.level} · 🪙 ${formatCoins(currentMember.coins)}`;
+        hudProfileBadge.textContent = `⭐ ${formatCoins(myRating)} · 🪙 ${formatCoins(currentMember.coins)}`;
         hudProfileBadge.classList.remove('hidden');
       }
     } else {
-      if (lobbyLevelBadge) lobbyLevelBadge.classList.add('hidden');
+      if (lobbyRatingBadge) lobbyRatingBadge.classList.add('hidden');
       if (lobbyCoinBadge) lobbyCoinBadge.classList.add('hidden');
       if (btnChangeNick) btnChangeNick.classList.remove('hidden');
       if (btnLogoutLobby) btnLogoutLobby.classList.add('hidden');
@@ -271,20 +275,22 @@ window.RummiAuth = (() => {
         const isMe = currentMember && currentMember.id === u.id;
         const badge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
         const losses = Math.max(0, Number(u.gamesPlayed || 0) - Number(u.wins || 0));
-        const rankScore = typeof u.rankScore === 'number' ? u.rankScore.toFixed(1) : '0.0';
-        const winScore = typeof u.winScore === 'number' ? u.winScore.toFixed(1) : '0.0';
-        const pointScore = typeof u.pointScore === 'number' ? u.pointScore.toFixed(1) : '0.0';
+        const rating = Math.round(Number(u.rating ?? 1000));
+        const aiTag = u.isAI ? '<span class="px-1 py-0.5 rounded bg-violet-500/25 border border-violet-400/50 text-violet-200 text-[10px] leading-none shrink-0">🤖 AI</span>' : '';
+        const statText = u.isAI
+          ? `${u.wins}승 ${losses}패`
+          : `${u.wins}승 ${losses}패, ${formatCoins(u.coins)} P`;
         return `
           <button type="button" data-rank-member-id="${escapeHtml(u.id)}" data-rank-member-nick="${escapeHtml(u.nickname)}" class="rank-member-row w-full text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border transition cursor-pointer hover:border-sky-400/75 hover:bg-blue-900/65 active:scale-[0.99] ${
-            isMe ? 'bg-amber-400/15 border-amber-400/60' : 'bg-blue-950/60 border-blue-700/40'
-          }" title="승수 ${winScore} + 포인트 ${pointScore} · 클릭 시 전체 경기 기록 보기">
+            isMe ? 'bg-amber-400/15 border-amber-400/60' : u.isAI ? 'bg-indigo-950/55 border-violet-500/35' : 'bg-blue-950/60 border-blue-700/40'
+          }" title="엘로(Elo) 레이팅 ${rating}점 · 클릭 시 전체 경기 기록 보기">
             <div class="flex items-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
               <span class="w-5 text-center font-medium text-xs shrink-0 ${idx < 3 ? 'text-amber-300' : 'text-blue-200/70'}">${badge}</span>
-              <span class="px-1 py-0.5 rounded bg-sky-500/20 border border-sky-400/45 text-sky-200 text-[10px] leading-none shrink-0">Lv.${u.level}</span>
+              ${aiTag}
               <span class="text-xs text-white truncate">${escapeHtml(u.nickname)}</span>
-              <span class="text-[11px] text-blue-200/85 tabular-nums shrink-0">${u.wins}승 ${losses}패, ${formatCoins(u.coins)} P</span>
+              <span class="text-[11px] text-blue-200/85 tabular-nums shrink-0">${statText}</span>
             </div>
-            <span class="text-xs text-amber-300 tabular-nums shrink-0">${rankScore}점</span>
+            <span class="text-xs text-amber-300 tabular-nums shrink-0">⭐ ${formatCoins(rating)}</span>
           </button>
         `;
       }).join('');
@@ -358,6 +364,12 @@ window.RummiAuth = (() => {
           const isHighlighted = highlightMemberId && r.memberId && r.memberId === highlightMemberId;
           const scoreSign = r.adjustedScore > 0 ? '+' : '';
           const scoreCls = r.adjustedScore > 0 ? 'text-emerald-300' : (r.adjustedScore < 0 ? 'text-rose-300' : 'text-blue-200');
+          let ratingPart = '';
+          if (typeof r.ratingDelta === 'number') {
+            const rSign = r.ratingDelta > 0 ? '+' : '';
+            const rCls = r.ratingDelta > 0 ? 'text-sky-300' : (r.ratingDelta < 0 ? 'text-rose-300' : 'text-blue-300/75');
+            ratingPart = ` <span class="${rCls}">⭐${rSign}${r.ratingDelta}</span>`;
+          }
           let coinPart = '';
           if (typeof r.coinDelta === 'number') {
             const cSign = r.coinDelta > 0 ? '+' : '';
@@ -367,7 +379,7 @@ window.RummiAuth = (() => {
           return `
             <div class="flex items-center justify-between gap-2 text-[11px] py-0.5 ${isHighlighted ? 'text-amber-200' : 'text-blue-100/85'}">
               <span class="truncate">${r.isAI ? '🤖' : '👤'} ${escapeHtml(r.name)}${r.isWinner ? ' 👑' : ''} <span class="text-blue-300/65">(남은 패 ${r.leftCount}장)</span></span>
-              <span class="shrink-0 tabular-nums"><span class="${scoreCls}">${scoreSign}${r.adjustedScore}점</span>${coinPart}</span>
+              <span class="shrink-0 tabular-nums"><span class="${scoreCls}">${scoreSign}${r.adjustedScore}점</span>${ratingPart}${coinPart}</span>
             </div>
           `;
         }).join('');
@@ -590,7 +602,7 @@ window.RummiAuth = (() => {
           saveSession(data.token, data.member);
           if (window.RummiGame) {
             window.RummiGame.enterLobbyAsAuthenticated(data.member);
-            window.RummiGame.showToast(`🎉 가입 축하합니다! Lv.1 · 🪙 10,000 루미코인이 지급되었습니다!`, 'success');
+            window.RummiGame.showToast(`🎉 가입 축하합니다! ⭐ 레이팅 1000 · 🪙 10,000 루미코인이 지급되었습니다!`, 'success');
           }
         } catch (err) {
           showAuthError(err.message);

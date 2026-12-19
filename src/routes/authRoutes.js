@@ -91,14 +91,14 @@ function createAuthRouter() {
     }
   });
 
-  // 종합 랭킹 (승수 50% + 포인트 50%)
+  // 엘로(Elo) 레이팅 통합 랭킹 (회원 + AI 3명)
   router.get('/leaderboard', async (_req, res) => {
     try {
-      const list = await authService.getLeaderboard(30);
+      const list = await authService.getLeaderboard(50);
       res.json({
         ok: true,
         leaderboard: list,
-        formula: '승수 50% + 포인트(루미코인) 50% (100점 만점 환산)',
+        formula: '엘로(Elo) 레이팅 · 기본 1000점 (유저 및 AI 3명 통합)',
       });
     } catch (err) {
       res.status(500).json({ error: err.message });

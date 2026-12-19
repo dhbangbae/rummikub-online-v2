@@ -1260,54 +1260,58 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
 
 async function settleMemberCoinsAndLevels(room, result) {
   if (!room || !result || !Array.isArray(result.rows)) return;
-  const settlementBySid = new Map();
-  let anySettled = false;
   const winnerIsAI = Boolean(result.winner && result.winner.isAI);
 
-  for (const row of result.rows) {
+  const matchEntries = result.rows.map((row) => {
     const player = room.players.find((p) => p.sessionId === row.sessionId);
-    if (!player || player.isAI || !player.memberId) continue;
-
-    // AI에게 패배한 경우 점수(루미코인) 차감 0 처리, 정상 유저에게 패배한 경우 정상 차감
-    const effectiveDelta = (winnerIsAI && !row.isWinner && row.adjustedScore < 0)
+    const isAI = Boolean(player ? player.isAI : row.isAI);
+    const effectiveCoinDelta = (!isAI && winnerIsAI && !row.isWinner && row.adjustedScore < 0)
       ? 0
       : row.adjustedScore;
+    return {
+      sessionId: row.sessionId,
+      name: player ? player.name : row.name,
+      isAI,
+      memberId: !isAI && player ? (player.memberId || null) : null,
+      isWinner: Boolean(row.isWinner),
+      adjustedScore: Number(row.adjustedScore || 0),
+      coinDelta: effectiveCoinDelta,
+    };
+  });
 
-    const settled = await authService.applyGamePointsToMember(
-      player.memberId,
-      effectiveDelta,
-      row.isWinner
-    );
-    if (!settled) continue;
-    anySettled = true;
+  const settlementBySid = await authService.settleMatchRatingsAndCoins(matchEntries);
+  const anySettled = settlementBySid.size > 0;
+
+  for (const [sid, settled] of settlementBySid.entries()) {
+    const player = room.players.find((p) => p.sessionId === sid);
+    if (!player || player.isAI) continue;
 
     player.coins = settled.nextCoins;
-    player.level = settled.nextLevel;
-    settlementBySid.set(row.sessionId, settled);
+    player.rating = settled.nextRating;
 
     if (player.socketId) {
       const sock = io.sockets.sockets.get(player.socketId);
       if (sock) {
         sock.data.coins = settled.nextCoins;
-        sock.data.level = settled.nextLevel;
+        sock.data.rating = settled.nextRating;
         const lu = lobbyUsers.get(sock.id);
         if (lu) {
           lu.coins = settled.nextCoins;
-          lu.level = settled.nextLevel;
+          lu.rating = settled.nextRating;
         }
         sock.emit('auth:profileUpdate', {
           member: settled.member,
           coinDelta: settled.actualDelta,
           requestedDelta: settled.requestedDelta,
-          leveledUp: settled.leveledUp,
-          prevLevel: settled.prevLevel,
-          nextLevel: settled.nextLevel,
+          prevRating: settled.prevRating,
+          nextRating: settled.nextRating,
+          ratingDelta: settled.ratingDelta,
         });
       }
     }
   }
 
-  // 모든 게임(챌린지, 연습모드, 대회모드) 결과 및 점수 영구 기록
+  // 모든 게임(챌린지, 연습모드, 대회모드) 결과, 점수 및 엘로 레이팅 변동 영구 기록
   try {
     const modeKey = room.isChallengeRoom
       ? 'challenge'
@@ -1315,19 +1319,25 @@ async function settleMemberCoinsAndLevels(room, result) {
     const historyRows = (result.rows || []).map((r) => {
       const p = room.players.find((pl) => pl.sessionId === r.sessionId);
       const s = settlementBySid.get(r.sessionId);
+      const docId = s
+        ? s.docId
+        : (r.isAI ? authService.getAIMemberId(r.name) : (p ? (p.memberId || null) : null));
       return {
         name: r.name,
-        memberId: p && !p.isAI ? (p.memberId || null) : null,
+        memberId: docId || null,
         isAI: Boolean(r.isAI),
         isWinner: Boolean(r.isWinner),
         rank: Number(r.rank || 1),
         adjustedScore: Number(r.adjustedScore || 0),
         rawSum: Number(r.rawSum || 0),
         leftCount: Number(r.leftCount || 0),
-        coinDelta: s ? Number(s.actualDelta || 0) : null,
+        coinDelta: s && !s.isAI ? Number(s.actualDelta || 0) : null,
+        ratingDelta: s ? Number(s.ratingDelta || 0) : null,
+        newRating: s ? Number(s.nextRating || 1000) : null,
       };
     });
     const winnerPlayer = room.players.find((pl) => pl.sessionId === result.winner?.sessionId);
+    const winnerSettlement = result.winner ? settlementBySid.get(result.winner.sessionId) : null;
     const participantMemberIds = Array.from(
       new Set(historyRows.map((hr) => hr.memberId).filter(Boolean))
     );
@@ -1336,7 +1346,9 @@ async function settleMemberCoinsAndLevels(room, result) {
       gameMode: modeKey,
       setNumber: Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 1,
       winnerName: result.winner ? result.winner.name : '',
-      winnerMemberId: winnerPlayer && !winnerPlayer.isAI ? (winnerPlayer.memberId || null) : null,
+      winnerMemberId: winnerSettlement
+        ? winnerSettlement.docId
+        : (winnerPlayer && !winnerPlayer.isAI ? (winnerPlayer.memberId || null) : authService.getAIMemberId(result.winner?.name)),
       winnerIsAI: Boolean(result.winner && result.winner.isAI),
       totalWinnerGain: Number(result.totalLoserPenalty || 0),
       challengeStreak: room.isChallengeRoom ? Number(room.challengeStreak || 0) : null,
@@ -1354,11 +1366,11 @@ async function settleMemberCoinsAndLevels(room, result) {
     if (!s) return r;
     return {
       ...r,
-      isMember: true,
-      coinDelta: s.actualDelta,
-      newCoins: s.nextCoins,
-      newLevel: s.nextLevel,
-      leveledUp: s.leveledUp,
+      isMember: !s.isAI,
+      coinDelta: s.isAI ? null : s.actualDelta,
+      newCoins: s.isAI ? null : s.nextCoins,
+      ratingDelta: s.ratingDelta,
+      newRating: s.nextRating,
     };
   });
 
@@ -1367,11 +1379,11 @@ async function settleMemberCoinsAndLevels(room, result) {
     if (!s) return st;
     return {
       ...st,
-      isMember: true,
-      coinDelta: s.actualDelta,
-      newCoins: s.nextCoins,
-      newLevel: s.nextLevel,
-      leveledUp: s.leveledUp,
+      isMember: !s.isAI,
+      coinDelta: s.isAI ? null : s.actualDelta,
+      newCoins: s.isAI ? null : s.nextCoins,
+      ratingDelta: s.ratingDelta,
+      newRating: s.nextRating,
     };
   });
 
@@ -1632,8 +1644,7 @@ io.on('connection', (socket) => {
       if (!prev) {
         if (!alreadyPresentSameName && !recentlyAnnounced) {
           recentEnterLog.set(cleanLower, Date.now());
-          const badge = identity.isMember ? `[Lv.${identity.level}] ` : '';
-          pushLobbySystemMessage(`${badge}${withNimi(cleanName)} 루미큐브 클럽에 입장했습니다.`);
+          pushLobbySystemMessage(`${withNimi(cleanName)} 루미큐브 클럽에 입장했습니다.`);
         }
       } else if (prev.name !== cleanName) {
         recentEnterLog.set(cleanLower, Date.now());
@@ -1671,8 +1682,7 @@ io.on('connection', (socket) => {
 
     if (u) {
       lobbyUsers.delete(socket.id);
-      const badge = u.isMember && u.level ? `[Lv.${u.level}] ` : '';
-      pushLobbySystemMessage(`${badge}${withNimi(u.name)} 루미큐브 클럽에서 퇴장했습니다.`);
+      pushLobbySystemMessage(`${withNimi(u.name)} 루미큐브 클럽에서 퇴장했습니다.`);
       broadcastLobbyUpdate();
     }
   });

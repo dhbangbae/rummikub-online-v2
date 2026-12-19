@@ -25,6 +25,8 @@ const ROTATION_PATTERNS = [
 const INITIAL_COINS = 10000;
 const INITIAL_LEVEL = 1;
 const LEVEL_COIN_STEP = 10000;
+const INITIAL_RATING = 1000;
+const ELO_K_FACTOR = 32;
 
 const PORT = process.env.PORT || 3000;
 const AUTH_TOKEN_SECRET = process.env.AUTH_TOKEN_SECRET || 'rummikub-online-secret-change-in-production';
@@ -50,6 +52,8 @@ module.exports = {
   INITIAL_COINS,
   INITIAL_LEVEL,
   LEVEL_COIN_STEP,
+  INITIAL_RATING,
+  ELO_K_FACTOR,
   PORT,
   AUTH_TOKEN_SECRET,
   TOURNAMENT_ADMIN_PASSWORD,
