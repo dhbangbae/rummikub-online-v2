@@ -269,28 +269,21 @@ window.RummiAuth = (() => {
       listEl.innerHTML = rows.map((u, idx) => {
         const isMe = currentMember && currentMember.id === u.id;
         const badge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+        const losses = Math.max(0, Number(u.gamesPlayed || 0) - Number(u.wins || 0));
         const rankScore = typeof u.rankScore === 'number' ? u.rankScore.toFixed(1) : '0.0';
         const winScore = typeof u.winScore === 'number' ? u.winScore.toFixed(1) : '0.0';
         const pointScore = typeof u.pointScore === 'number' ? u.pointScore.toFixed(1) : '0.0';
         return `
-          <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border ${
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border ${
             isMe ? 'bg-amber-400/15 border-amber-400/60' : 'bg-blue-950/60 border-blue-700/40'
-          }">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <span class="w-6 text-center font-medium text-sm ${idx < 3 ? 'text-amber-300' : 'text-blue-200/70'}">${badge}</span>
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="px-1.5 py-0.5 rounded bg-sky-500/25 border border-sky-400/50 text-sky-200 text-[10px]">Lv.${u.level}</span>
-                  <span class="text-xs sm:text-sm text-white truncate">${escapeHtml(u.nickname)}</span>
-                  ${isMe ? '<span class="text-[10px] text-amber-300">(나)</span>' : ''}
-                </div>
-                <div class="text-[10px] text-blue-200/75 mt-0.5 tabular-nums">${u.wins}승 / ${u.gamesPlayed}전 · 🪙 ${formatCoins(u.coins)}</div>
-              </div>
+          }" title="승수 ${winScore} + 포인트 ${pointScore}">
+            <div class="flex items-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
+              <span class="w-5 text-center font-medium text-xs shrink-0 ${idx < 3 ? 'text-amber-300' : 'text-blue-200/70'}">${badge}</span>
+              <span class="px-1 py-0.5 rounded bg-sky-500/20 border border-sky-400/45 text-sky-200 text-[10px] leading-none shrink-0">Lv.${u.level}</span>
+              <span class="text-xs text-white truncate">${escapeHtml(u.nickname)}</span>
+              <span class="text-[11px] text-blue-200/85 tabular-nums shrink-0">${u.wins}승 ${losses}패, ${formatCoins(u.coins)} P</span>
             </div>
-            <div class="text-right shrink-0">
-              <div class="text-xs sm:text-sm text-amber-300 tabular-nums">${rankScore}점</div>
-              <div class="text-[10px] text-sky-200/80 tabular-nums">승 ${winScore} + 포 ${pointScore}</div>
-            </div>
+            <span class="text-xs text-amber-300 tabular-nums shrink-0">${rankScore}점</span>
           </div>
         `;
       }).join('');
