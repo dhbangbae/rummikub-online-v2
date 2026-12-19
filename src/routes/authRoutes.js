@@ -91,11 +91,45 @@ function createAuthRouter() {
     }
   });
 
-  // 루미코인 / 레벨 랭킹
+  // 종합 랭킹 (승수 50% + 포인트 50%)
   router.get('/leaderboard', async (_req, res) => {
     try {
-      const list = await authService.getLeaderboard(20);
-      res.json({ ok: true, leaderboard: list });
+      const list = await authService.getLeaderboard(30);
+      res.json({
+        ok: true,
+        leaderboard: list,
+        formula: '승수 50% + 포인트(루미코인) 50% (100점 만점 환산)',
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // 전체 / 내 게임 결과 및 점수 기록 조회 (챌린지 · 연습 · 대회)
+  router.get('/history', async (req, res) => {
+    try {
+      const mode = String(req.query.mode || 'all');
+      const scope = String(req.query.scope || 'all');
+      const limit = Number(req.query.limit || 50);
+      let memberId = null;
+
+      if (scope === 'mine') {
+        const header = req.headers.authorization || '';
+        const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+        const member = await authService.getMemberFromToken(token);
+        if (!member) {
+          return res.json({
+            ok: true,
+            records: [],
+            counts: { all: 0, challenge: 0, practice: 0, tournament: 0 },
+            requiresLogin: true,
+          });
+        }
+        memberId = member.id;
+      }
+
+      const data = await authService.getGameHistory({ mode, memberId, limit });
+      res.json({ ok: true, ...data });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

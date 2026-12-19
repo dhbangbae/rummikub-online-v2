@@ -1307,6 +1307,46 @@ async function settleMemberCoinsAndLevels(room, result) {
     }
   }
 
+  // 모든 게임(챌린지, 연습모드, 대회모드) 결과 및 점수 영구 기록
+  try {
+    const modeKey = room.isChallengeRoom
+      ? 'challenge'
+      : (room.gameMode === 'tournament' ? 'tournament' : 'practice');
+    const historyRows = (result.rows || []).map((r) => {
+      const p = room.players.find((pl) => pl.sessionId === r.sessionId);
+      const s = settlementBySid.get(r.sessionId);
+      return {
+        name: r.name,
+        memberId: p && !p.isAI ? (p.memberId || null) : null,
+        isAI: Boolean(r.isAI),
+        isWinner: Boolean(r.isWinner),
+        rank: Number(r.rank || 1),
+        adjustedScore: Number(r.adjustedScore || 0),
+        rawSum: Number(r.rawSum || 0),
+        leftCount: Number(r.leftCount || 0),
+        coinDelta: s ? Number(s.actualDelta || 0) : null,
+      };
+    });
+    const winnerPlayer = room.players.find((pl) => pl.sessionId === result.winner?.sessionId);
+    const participantMemberIds = Array.from(
+      new Set(historyRows.map((hr) => hr.memberId).filter(Boolean))
+    );
+    await authService.recordGameHistory({
+      roomCode: room.code,
+      gameMode: modeKey,
+      setNumber: Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 1,
+      winnerName: result.winner ? result.winner.name : '',
+      winnerMemberId: winnerPlayer && !winnerPlayer.isAI ? (winnerPlayer.memberId || null) : null,
+      winnerIsAI: Boolean(result.winner && result.winner.isAI),
+      totalWinnerGain: Number(result.totalLoserPenalty || 0),
+      challengeStreak: room.isChallengeRoom ? Number(room.challengeStreak || 0) : null,
+      participantMemberIds,
+      rows: historyRows,
+    });
+  } catch (histErr) {
+    console.error('[GameHistorySaveError]', histErr);
+  }
+
   if (!anySettled || !room.gameOverData) return;
 
   room.gameOverData.rows = (room.gameOverData.rows || []).map((r) => {

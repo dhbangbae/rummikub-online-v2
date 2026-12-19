@@ -227,19 +227,103 @@ async function applyGamePointsToMember(memberId, deltaPoints, isWinner = false) 
   };
 }
 
-async function getLeaderboard(limit = 20) {
+/**
+ * 종합 랭킹 계산 (승수 50% + 포인트(루미코인) 50% = 100점 만점 정규화)
+ * - 최다 승수 기준 (wins / maxWins) * 50
+ * - 최다 포인트 기준 (coins / maxCoins) * 50
+ */
+async function getLeaderboard(limit = 30) {
   const members = await db.listDocs(COLLECTIONS.MEMBERS);
-  return members
-    .map((m) => ({
-      id: m.id,
-      nickname: m.nickname,
-      level: Number(m.level || INITIAL_LEVEL),
-      coins: Math.max(0, Number(m.coins ?? INITIAL_COINS)),
-      wins: Number(m.wins || 0),
-      gamesPlayed: Number(m.gamesPlayed || 0),
-    }))
-    .sort((a, b) => (b.coins !== a.coins ? b.coins - a.coins : b.level - a.level || b.wins - a.wins))
+  const normalized = members.map((m) => ({
+    id: m.id,
+    nickname: m.nickname,
+    level: Number(m.level || INITIAL_LEVEL),
+    coins: Math.max(0, Number(m.coins ?? INITIAL_COINS)),
+    wins: Math.max(0, Number(m.wins || 0)),
+    gamesPlayed: Math.max(0, Number(m.gamesPlayed || 0)),
+  }));
+
+  const maxWins = Math.max(1, ...normalized.map((m) => m.wins));
+  const maxCoins = Math.max(1, ...normalized.map((m) => m.coins));
+
+  return normalized
+    .map((m) => {
+      const winScore = Number(((m.wins / maxWins) * 50).toFixed(1));
+      const pointScore = Number(((m.coins / maxCoins) * 50).toFixed(1));
+      const rankScore = Number((winScore + pointScore).toFixed(1));
+      return {
+        ...m,
+        winScore,
+        pointScore,
+        rankScore,
+      };
+    })
+    .sort((a, b) => {
+      if (b.rankScore !== a.rankScore) return b.rankScore - a.rankScore;
+      if (b.wins !== a.wins) return b.wins - a.wins;
+      if (b.coins !== a.coins) return b.coins - a.coins;
+      return b.level - a.level;
+    })
     .slice(0, limit);
+}
+
+/**
+ * 모든 게임(챌린지, 연습모드, 대회모드) 결과 및 점수 기록 저장
+ */
+async function recordGameHistory(entry) {
+  if (!entry) return null;
+  const now = new Date();
+  const payload = {
+    roomCode: String(entry.roomCode || '----'),
+    gameMode: entry.gameMode || 'practice', // 'challenge' | 'practice' | 'tournament'
+    setNumber: Number(entry.setNumber || 1),
+    playedAt: now.toISOString(),
+    playedAtMs: now.getTime(),
+    winnerName: String(entry.winnerName || ''),
+    winnerMemberId: entry.winnerMemberId || null,
+    winnerIsAI: Boolean(entry.winnerIsAI),
+    totalWinnerGain: Number(entry.totalWinnerGain || 0),
+    challengeStreak: entry.gameMode === 'challenge' ? Number(entry.challengeStreak || 0) : null,
+    participantMemberIds: Array.isArray(entry.participantMemberIds) ? entry.participantMemberIds : [],
+    rows: Array.isArray(entry.rows) ? entry.rows : [],
+  };
+  return db.createDoc(COLLECTIONS.GAME_HISTORY, payload);
+}
+
+/**
+ * 게임 결과 및 점수 기록 조회
+ */
+async function getGameHistory({ mode = 'all', memberId = null, limit = 50 } = {}) {
+  const allDocs = await db.listDocs(COLLECTIONS.GAME_HISTORY);
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
+
+  const sorted = allDocs
+    .map((d) => ({
+      ...d,
+      playedAtMs: Number(d.playedAtMs || (d.playedAt ? Date.parse(d.playedAt) : 0) || 0),
+    }))
+    .sort((a, b) => b.playedAtMs - a.playedAtMs);
+
+  const byMode = { all: 0, challenge: 0, practice: 0, tournament: 0 };
+  const scoped = memberId
+    ? sorted.filter((d) => Array.isArray(d.participantMemberIds) && d.participantMemberIds.includes(memberId))
+    : sorted;
+
+  for (const d of scoped) {
+    byMode.all += 1;
+    if (d.gameMode === 'challenge') byMode.challenge += 1;
+    else if (d.gameMode === 'tournament') byMode.tournament += 1;
+    else byMode.practice += 1;
+  }
+
+  const filtered = mode && mode !== 'all'
+    ? scoped.filter((d) => d.gameMode === mode)
+    : scoped;
+
+  return {
+    records: filtered.slice(0, safeLimit),
+    counts: byMode,
+  };
 }
 
 module.exports = {
@@ -254,4 +338,6 @@ module.exports = {
   verifyAuthToken,
   applyGamePointsToMember,
   getLeaderboard,
+  recordGameHistory,
+  getGameHistory,
 };
