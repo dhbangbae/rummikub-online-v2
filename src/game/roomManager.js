@@ -597,8 +597,6 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
     const usedNames = new Set(room.players.map((p) => p.name));
     let aiIdx = 0;
 
-    const shuffledAINames = [...AI_NAMES];
-    shuffleArray(shuffledAINames);
     while (room.players.length < room.maxPlayers) {
       if (reusedAIs.length > 0) {
         const aiPlayer = reusedAIs.shift();
@@ -611,9 +609,9 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
         usedNames.add(aiPlayer.name);
         room.players.push(aiPlayer);
       } else {
-        let aiName = shuffledAINames[aiIdx % shuffledAINames.length];
+        let aiName = AI_NAMES[aiIdx % AI_NAMES.length];
         if (usedNames.has(aiName)) {
-          aiName = shuffledAINames.find((n) => !usedNames.has(n)) || `AI-${aiIdx + 1}`;
+          aiName = AI_NAMES.find((n) => !usedNames.has(n)) || `AI-${aiIdx + 1}`;
         }
         usedNames.add(aiName);
         room.players.push({

@@ -7,15 +7,13 @@ const GRID_ROWS = 8;
 const TURN_SECONDS = 40;
 const REDEAL_DECISION_SECONDS = 15;
 const MAX_CONSECUTIVE_REDEALS = 15;
-const AI_NAMES = ['Congo', 'Daphne', 'Vera', 'Atlas', 'Nova'];
+const AI_NAMES = ['Congo', 'Daphne', 'Vera'];
 const AI_PERSONA_BY_NAME = {
   Congo: 'tempo',
   Daphne: 'balanced',
   Vera: 'sniper',
-  Atlas: 'architect',
-  Nova: 'predator',
 };
-const AI_STYLES = ['tempo', 'balanced', 'sniper', 'architect', 'predator'];
+const AI_STYLES = ['tempo', 'balanced', 'sniper'];
 const JOKER_TYPE = 52;
 const ROTATION_PATTERNS = [
   { indices: [0, 1, 2, 3], label: '1·2·3·4' },

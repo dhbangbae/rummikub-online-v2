@@ -93,7 +93,6 @@ function shuffleArray(arr) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
-  return arr;
 }
 
 function rotatePlayersToWinner(players, winnerSessionId) {
@@ -104,7 +103,7 @@ function rotatePlayersToWinner(players, winnerSessionId) {
 }
 
 function pickAIPersona(player) {
-  if (player.isAI && AI_PERSONA_BY_NAME[player.name] && Math.random() < 0.9) {
+  if (player.isAI && AI_PERSONA_BY_NAME[player.name] && Math.random() < 0.75) {
     return AI_PERSONA_BY_NAME[player.name];
   }
   return AI_STYLES[Math.floor(Math.random() * AI_STYLES.length)];

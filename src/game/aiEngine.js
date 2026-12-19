@@ -3175,14 +3175,9 @@ function executeAITurn(room) {
     } else if (threat.poolCount > 1 && threat.poolCount <= 5) {
       finalPlay = findSafeSingleTileBuyTurnMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat, true);
     } else {
-      const minOppTiles = Math.min(
-        ...room.players.filter((p) => p.sessionId !== ai.sessionId).map((p) => getRackTiles(p).length)
-      );
-      const predatorTriggered = aiStyle === 'predator' && (minOppTiles <= 7 || rackTiles.length <= 8);
-
       let basePlayProb;
       let maxUseNormal;
-      let maxPureNormal = 1;
+      const maxPureNormal = 1;
 
       if (aiStyle === 'tempo') {
         basePlayProb = rackTiles.length >= 9 ? 0.72 : rackTiles.length >= 6 ? 0.58 : 0.42;
@@ -3190,37 +3185,20 @@ function executeAITurn(room) {
       } else if (aiStyle === 'balanced') {
         basePlayProb = rackTiles.length >= 10 ? 0.54 : rackTiles.length >= 7 ? 0.42 : 0.28;
         maxUseNormal = rackTiles.length >= 9 ? 4 : 3;
-      } else if (aiStyle === 'architect') {
-        // Atlas (설계자 고수): 보드 재조합과 다중 세트 전개에 강하며 고점 타일을 효율적으로 정리
-        basePlayProb = rackTiles.length >= 8 ? 0.80 : 0.64;
-        maxUseNormal = rackTiles.length >= 8 ? 6 : 5;
-        maxPureNormal = 2;
-      } else if (aiStyle === 'predator') {
-        // Nova (종반 킬러 고수): 초반엔 보드를 잠그고 패를 비축하다가 상대 7장 이하/내 패 8장 이하 시 폭발 전개
-        if (predatorTriggered) {
-          basePlayProb = 0.92;
-          maxUseNormal = 7;
-          maxPureNormal = 2;
-        } else {
-          basePlayProb = rackTiles.length >= 14 ? 0.45 : 0.24;
-          maxUseNormal = 3;
-          maxPureNormal = 1;
-        }
       } else {
         basePlayProb = rackTiles.length >= 13 ? 0.32 : 0.20;
         maxUseNormal = 3;
       }
 
-      const playProb = Math.min(0.95, basePlayProb + (ai.holdTurns || 0) * 0.09);
+      const playProb = Math.min(0.88, basePlayProb + (ai.holdTurns || 0) * 0.09);
 
       if (Math.random() < playProb) {
         let normalMove = null;
-        if ((aiStyle === 'sniper' && Math.random() < 0.60) || (aiStyle === 'predator' && !predatorTriggered && Math.random() < 0.55)) {
+        if (aiStyle === 'sniper' && Math.random() < 0.60) {
           normalMove = findSafeSingleTileBuyTurnMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat, true);
         }
         if (!normalMove) {
-          const allowJokerBurst = predatorTriggered && rackTiles.length <= 6 && hasRackJoker;
-          const candNormal = solveRecombinationPro(boardGroups, rackTiles, allowJokerBurst, {
+          normalMove = solveRecombinationPro(boardGroups, rackTiles, false, {
             maxPureSets: maxPureNormal,
             maxUseCount: maxUseNormal,
             allowFreeJokerDump: false,
@@ -3229,22 +3207,6 @@ function executeAITurn(room) {
             seenCounts,
             computeDeadline,
           });
-          if (aiStyle === 'architect' && candNormal && isMoveSafe(candNormal)) {
-            // 설계자 고수: 단일 수보다 벌점 절감 효율이 더 높은 재조합 수를 우선 채택
-            const singleAlt = findSafeSingleTileBuyTurnMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat, true);
-            if (
-              singleAlt &&
-              isMoveSafe(singleAlt) &&
-              candNormal.usedCount === 1 &&
-              calcRemainingPenaltyForMove(rackTiles, singleAlt.usedRackIds) < calcRemainingPenaltyForMove(rackTiles, candNormal.usedRackIds)
-            ) {
-              normalMove = singleAlt;
-            } else {
-              normalMove = candNormal;
-            }
-          } else {
-            normalMove = candNormal;
-          }
         }
         if (isMoveSafe(normalMove)) {
           finalPlay = normalMove;
