@@ -103,7 +103,7 @@ function rotatePlayersToWinner(players, winnerSessionId) {
 }
 
 function pickAIPersona(player) {
-  if (player.isAI && AI_PERSONA_BY_NAME[player.name] && Math.random() < 0.75) {
+  if (player.isAI && AI_PERSONA_BY_NAME[player.name] && Math.random() < 0.9) {
     return AI_PERSONA_BY_NAME[player.name];
   }
   return AI_STYLES[Math.floor(Math.random() * AI_STYLES.length)];

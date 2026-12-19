@@ -91,14 +91,14 @@ function createAuthRouter() {
     }
   });
 
-  // 엘로(Elo) 레이팅 통합 랭킹 (회원 + AI 3명)
+  // 엘로(Elo) 레이팅 통합 랭킹 (회원 + AI 5명)
   router.get('/leaderboard', async (_req, res) => {
     try {
       const list = await authService.getLeaderboard(50);
       res.json({
         ok: true,
         leaderboard: list,
-        formula: '엘로(Elo) 레이팅 · 기본 1000점 (유저 및 AI 3명 통합)',
+        formula: '엘로(Elo) 레이팅 · 기본 1000점 (유저 및 AI 5명 통합)',
       });
     } catch (err) {
       res.status(500).json({ error: err.message });
