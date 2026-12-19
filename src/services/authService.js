@@ -78,6 +78,12 @@ function getAIMemberId(aiName) {
 }
 
 async function ensureAIProfiles() {
+  const activeAIIds = new Set(AI_NAMES.map((n) => getAIMemberId(n)).filter(Boolean));
+  for (const staleId of ['ai_atlas', 'ai_nova']) {
+    if (!activeAIIds.has(staleId)) {
+      await db.deleteDocById(COLLECTIONS.MEMBERS, staleId).catch(() => {});
+    }
+  }
   for (const name of AI_NAMES) {
     const id = getAIMemberId(name);
     if (!id) continue;
@@ -368,8 +374,10 @@ async function settleMatchRatingsAndCoins(entries) {
  */
 async function getLeaderboard(limit = 50) {
   await ensureAIProfiles();
+  const activeAIIds = new Set(AI_NAMES.map((n) => getAIMemberId(n)).filter(Boolean));
   const members = await db.listDocs(COLLECTIONS.MEMBERS);
   return members
+    .filter((m) => !m.isAI || activeAIIds.has(m.id))
     .map((m) => ({
       id: m.id,
       nickname: m.nickname,
