@@ -49,10 +49,10 @@ window.RummiAudio = (() => {
     const ctx = ensureAudio(); if (!ctx) return;
     const now = ctx.currentTime;
     [783.99, 1046.5, 1318.51].forEach((freq, idx) => {
-      const osc = ctx.createOscillator(), g = ctx.createGain(), t0 = now + idx * 0.09;
+      const osc = ctx.createOscillator(), g = ctx.createGain(), t0 = now + idx * 0.06;
       osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, t0);
-      g.gain.setValueAtTime(0.22, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
-      osc.connect(g); g.connect(ctx.destination); osc.start(t0); osc.stop(t0 + 0.25);
+      g.gain.setValueAtTime(0.22, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+      osc.connect(g); g.connect(ctx.destination); osc.start(t0); osc.stop(t0 + 0.19);
     });
   }
   function playSuccessChord() {

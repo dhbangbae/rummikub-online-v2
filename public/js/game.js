@@ -338,7 +338,11 @@
     }
 
     let myTurnAlertTimer = null;
+    let lastMyTurnAlertAt = 0;
     function showMyTurnBanner() {
+      const now = Date.now();
+      if (now - lastMyTurnAlertAt < 1200) return;
+      lastMyTurnAlertAt = now;
       playMyTurnAlert(); myTurnAlertEl.classList.remove('hidden');
       if (myTurnAlertTimer) clearTimeout(myTurnAlertTimer);
       myTurnAlertTimer = setTimeout(() => myTurnAlertEl.classList.add('hidden'), 1000);
@@ -2556,6 +2560,7 @@
       }
 
       const prevPhase = state.phase;
+      const wasMyTurn = isMyTurn();
       if (payload.phase === 'waiting' || (payload.phase === 'playing' && prevPhase !== 'playing')) {
         state.peakViewCols = 0; state.peakViewRows = 0; state.lockedMaxCellW = Infinity; state.lastLayoutAvailW = 0; state.lastLayoutAvailH = 0;
       }
@@ -2616,6 +2621,9 @@
         waitingModal.classList.remove('hidden'); renderWaitingRoom(); ensurePersistentChatVisibleForRoom(payload, prevPhase);
       } else if (state.phase === 'playing') {
         stopVictoryEffects(); lastTimerTickAt = Date.now();
+        if (!wasMyTurn && isMyTurn() && !(state.redealInfo && state.redealInfo.active)) {
+          showMyTurnBanner();
+        }
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); gameMenuModal.classList.add('hidden'); waitingModal.classList.add('hidden'); gameOverModal.classList.add('hidden');
         ensurePersistentChatVisibleForRoom(payload, prevPhase); renderAll();
       } else if (state.phase === 'gameover') {
@@ -2914,13 +2922,27 @@
       ensureAudio();
       if (interact.active) forceResetInteraction();
       endTurnInFlight = true;
+
+      // 서버 왕복 지연 없이 클릭 즉시(0ms) 효과음 재생
+      const evalRes = state.evalState;
+      let optimisticSoundPlayed = false;
+      if (evalRes && evalRes.playedCount === 0 && evalRes.allValid) {
+        playClack(false);
+        optimisticSoundPlayed = true;
+      } else if (evalRes && evalRes.canConfirm) {
+        playSuccessChord();
+        optimisticSoundPlayed = true;
+      }
+
       const turnAtEmit = state.currentPlayerIndex;
       const unlockTimer = setTimeout(() => { endTurnInFlight = false; }, 3000);
       socket.emit('game:endTurn', {}, (res) => {
         clearTimeout(unlockTimer); endTurnInFlight = false;
         if (res && res.error) { playErrorBuzz(); showToast(res.error, 'error'); }
         else {
-          if (res && res.action === 'confirm') playSuccessChord(); else playClack(false);
+          if (!optimisticSoundPlayed) {
+            if (res && res.action === 'confirm') playSuccessChord(); else playClack(false);
+          }
           setTimeout(() => { if (state.phase === 'playing' && state.currentPlayerIndex === turnAtEmit) requestRoomResync(); }, 600);
         }
       });

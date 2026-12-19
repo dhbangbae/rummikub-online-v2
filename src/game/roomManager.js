@@ -765,6 +765,9 @@ function startTurn(room) {
   room.handlingTimeout = false;
 
   io.to(room.code).emit('game:remoteDrag', { active: false });
+  if (!player.isAI && !player.hasLeft && player.connected && player.socketId) {
+    io.to(player.socketId).emit('game:yourTurn', { timeLeft: TURN_SECONDS });
+  }
   broadcastRoom(room);
 
   if (room.finalRoundTurnsLeft === 1 && player.sessionId === room.finalRoundTriggerSessionId) {
@@ -772,10 +775,6 @@ function startTurn(room) {
       msg: `🔥 마지막 카드를 뽑은 ${player.name}님의 마지막 차례입니다! 턴 종료 시 점수로 등수를 계산합니다.`,
       tone: 'info',
     });
-  }
-
-  if (!player.isAI && !player.hasLeft && player.connected && player.socketId) {
-    io.to(player.socketId).emit('game:yourTurn', { timeLeft: TURN_SECONDS });
   }
 
   room.timerInterval = setInterval(() => {
