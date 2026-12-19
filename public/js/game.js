@@ -773,16 +773,18 @@
     }
     function sortRackByRun() {
       if (state.phase !== 'playing' || state.isSpectator) return;
+      playClack(true);
       clearLifted(); const runPass = extractMadeRuns(getMyRackTiles());
       placeSortedGroupsOnMyRack(runPass.made, [...runPass.remaining].sort(compareByRun));
-      playClack(true); renderRack(); syncRackOrderToServer();
+      renderRack(); syncRackOrderToServer();
       showToast(runPass.made.length > 0 ? `789 연속 정렬 (연속 메이드 ${runPass.made.length}세트 앞쪽 배치)` : '789 연속 정렬 완료');
     }
     function sortRackByGroup() {
       if (state.phase !== 'playing' || state.isSpectator) return;
+      playClack(true);
       clearLifted(); const grpPass = extractMadeGroups(getMyRackTiles());
       placeSortedGroupsOnMyRack(grpPass.made, [...grpPass.remaining].sort(compareByGroup));
-      playClack(true); renderRack(); syncRackOrderToServer();
+      renderRack(); syncRackOrderToServer();
       showToast(grpPass.made.length > 0 ? `777 숫자 정렬 (숫자 메이드 ${grpPass.made.length}세트 앞쪽 배치)` : '777 숫자 정렬 완료');
     }
 
@@ -2913,9 +2915,41 @@
       document.getElementById('soundIcon').textContent = enabled ? '🔊' : '🔇';
     });
 
-    btnSortRun.addEventListener('click', sortRackByRun);
-    btnSortGroup.addEventListener('click', sortRackByGroup);
+    let lastSortPointerAt = 0;
+    btnSortRun.addEventListener('pointerdown', () => {
+      if (state.phase !== 'playing' || state.isSpectator) return;
+      lastSortPointerAt = Date.now();
+      sortRackByRun();
+    }, { passive: true });
+    btnSortRun.addEventListener('click', () => {
+      if (Date.now() - lastSortPointerAt < 450) return;
+      sortRackByRun();
+    });
+
+    btnSortGroup.addEventListener('pointerdown', () => {
+      if (state.phase !== 'playing' || state.isSpectator) return;
+      lastSortPointerAt = Date.now();
+      sortRackByGroup();
+    }, { passive: true });
+    btnSortGroup.addEventListener('click', () => {
+      if (Date.now() - lastSortPointerAt < 450) return;
+      sortRackByGroup();
+    });
     btnCancelLifted.addEventListener('click', clearLifted);
+
+    let lastEndTurnPointerSoundAt = 0;
+    btnEndTurn.addEventListener('pointerdown', () => {
+      if (!socket || !isMyTurn() || endTurnInFlight) return;
+      ensureAudio();
+      const evalRes = state.evalState;
+      if (evalRes && evalRes.playedCount === 0 && evalRes.allValid) {
+        playClack(false);
+        lastEndTurnPointerSoundAt = Date.now();
+      } else if (evalRes && evalRes.canConfirm) {
+        playSuccessChord();
+        lastEndTurnPointerSoundAt = Date.now();
+      }
+    }, { passive: true });
 
     btnEndTurn.addEventListener('click', () => {
       if (!socket || !isMyTurn() || endTurnInFlight) return;
@@ -2923,15 +2957,17 @@
       if (interact.active) forceResetInteraction();
       endTurnInFlight = true;
 
-      // 서버 왕복 지연 없이 클릭 즉시(0ms) 효과음 재생
+      // pointerdown에서 이미 재생되지 않은 경우(키보드 등) 즉시 재생
       const evalRes = state.evalState;
-      let optimisticSoundPlayed = false;
-      if (evalRes && evalRes.playedCount === 0 && evalRes.allValid) {
-        playClack(false);
-        optimisticSoundPlayed = true;
-      } else if (evalRes && evalRes.canConfirm) {
-        playSuccessChord();
-        optimisticSoundPlayed = true;
+      let optimisticSoundPlayed = (Date.now() - lastEndTurnPointerSoundAt) < 500;
+      if (!optimisticSoundPlayed) {
+        if (evalRes && evalRes.playedCount === 0 && evalRes.allValid) {
+          playClack(false);
+          optimisticSoundPlayed = true;
+        } else if (evalRes && evalRes.canConfirm) {
+          playSuccessChord();
+          optimisticSoundPlayed = true;
+        }
       }
 
       const turnAtEmit = state.currentPlayerIndex;
