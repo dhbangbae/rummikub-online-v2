@@ -302,11 +302,11 @@
     </div>
   </div>
 
-  <!-- LOBBY & CHAT MODAL (모바일: 자연스러운 전체화면 세로 스크롤 / PC: 3단 풀스크린 반응형) -->
-  <div id="chatLobbyModal" class="hidden fixed inset-0 z-50 bg-[#0b2759] lg:bg-slate-950/90 lg:backdrop-blur-md overflow-y-auto lg:overflow-hidden block lg:flex lg:items-center lg:justify-center p-0 lg:p-4">
-    <div class="lobby-shell w-full lg:max-w-2xl min-h-[100dvh] lg:min-h-0 lg:h-[86dvh] rounded-none lg:rounded-2xl bg-[#0b2759] lg:border border-blue-400/50 lg:shadow-[0_20px_70px_rgba(0,0,0,0.75)] overflow-visible lg:overflow-hidden flex flex-col">
-      <!-- 상단 헤더 (모바일 스크롤 시 상단 고정) -->
-      <div class="sticky top-0 z-20 lg:static px-3.5 py-2.5 lg:px-6 lg:py-4 bg-gradient-to-b from-[#17468f] to-[#0d2e69] border-b border-blue-400/35 flex items-center justify-between gap-2.5 shrink-0 flex-wrap">
+  <!-- LOBBY & CHAT MODAL (모바일: 팝업 방식 / PC: 3단 사이드 패널 풀스크린) -->
+  <div id="chatLobbyModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-1.5 sm:p-3 lg:p-4">
+    <div class="lobby-shell w-full max-w-2xl h-[96dvh] sm:h-[90dvh] lg:h-full rounded-2xl bg-[#0b2759] border border-blue-400/50 shadow-[0_20px_70px_rgba(0,0,0,0.75)] overflow-hidden flex flex-col">
+      <!-- 상단 헤더 -->
+      <div class="px-3.5 py-2.5 lg:px-6 lg:py-4 bg-gradient-to-b from-[#17468f] to-[#0d2e69] border-b border-blue-400/35 flex items-center justify-between gap-2.5 shrink-0 flex-wrap">
         <div class="min-w-0">
           <div class="flex items-center gap-2.5">
             <h2 class="lobby-title text-base sm:text-lg font-medium text-white truncate">💬 루미큐브 클럽</h2>
@@ -330,14 +330,14 @@
         </div>
       </div>
 
-      <!-- 본문: 모바일(상단 15줄+ 채팅 → 하단 오픈 패널 전체표시 → 방목록/접속자, 전체화면 세로 스크롤) / PC(좌측 사이드바 · 중앙 채팅 · 우측 패널) -->
-      <div id="lobbyBodyScroll" class="lg:flex-1 lg:min-h-0 flex flex-col lg:flex-row overflow-visible lg:overflow-hidden">
-        <!-- 좌측 사이드바 (PC: 좌측 / 모바일: 하단 배치) -->
-        <aside class="order-3 lg:order-1 lg:w-[310px] xl:w-[340px] lg:border-r lg:border-blue-400/25 lg:bg-[#081d44]/75 lg:p-3.5 flex flex-col lg:gap-3 shrink-0 lg:overflow-hidden border-t lg:border-t-0 border-blue-400/25">
+      <!-- 본문: 모바일(상단 스트립 + 하단 메인 채팅 + 팝업) / PC(좌측 사이드바 · 중앙 채팅 · 우측 사이드 패널) -->
+      <div id="lobbyBodyScroll" class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+        <!-- 좌측 사이드바 (PC: 좌측 / 모바일: 상단 컴팩트 스트립) -->
+        <aside class="lg:w-[310px] xl:w-[340px] lg:border-r lg:border-blue-400/25 lg:bg-[#081d44]/75 lg:p-3.5 flex flex-col lg:gap-3 shrink-0 lg:overflow-hidden">
           <!-- 스타벅스 이벤트 배너 -->
-          <button id="btnStarbucksBannerLobby" type="button" class="w-full px-3.5 py-2.5 lg:p-3 bg-gradient-to-r lg:bg-gradient-to-br from-[#043827] via-[#006241] to-[#064e3b] hover:brightness-110 border-b lg:border border-emerald-300/45 lg:rounded-2xl flex lg:flex-col items-center lg:items-stretch justify-between gap-2.5 lg:gap-2.5 text-left shrink-0 transition shadow-lg">
-            <div class="flex items-center gap-2.5 lg:gap-3 min-w-0">
-              <img src="/images/starbucks-latte.jpg" alt="스타벅스 커피" class="w-9 h-9 lg:w-12 lg:h-12 rounded-lg lg:rounded-xl object-cover border border-white/45 shadow shrink-0" />
+          <button id="btnStarbucksBannerLobby" type="button" class="w-full px-3 py-1.5 lg:p-3 bg-gradient-to-r lg:bg-gradient-to-br from-[#043827] via-[#006241] to-[#064e3b] hover:brightness-110 border-b lg:border border-emerald-300/45 lg:rounded-2xl flex lg:flex-col items-center lg:items-stretch justify-between gap-2 lg:gap-2.5 text-left shrink-0 transition shadow-lg">
+            <div class="flex items-center gap-2 lg:gap-3 min-w-0">
+              <img src="/images/starbucks-latte.jpg" alt="스타벅스 커피" class="w-8 h-8 lg:w-12 lg:h-12 rounded-lg lg:rounded-xl object-cover border border-white/45 shadow shrink-0" />
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                   <span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-medium text-[9px] lg:text-[10px] leading-none">EVENT</span>
@@ -346,52 +346,55 @@
                 <div class="text-[10px] lg:text-xs text-emerald-100/90 mt-0.5 leading-snug font-normal">AI 3명 연속 4승 시 <span class="text-white">스타벅스 커피</span> 증정</div>
               </div>
             </div>
-            <span class="px-2.5 py-1 lg:py-1.5 rounded-lg lg:rounded-xl bg-amber-400 text-slate-950 font-medium text-[11px] lg:text-xs text-center shrink-0 shadow">🔥 지금 도전하기 →</span>
+            <span class="px-2 py-1 lg:py-1.5 rounded-lg lg:rounded-xl bg-amber-400 text-slate-950 font-medium text-[10px] lg:text-xs text-center shrink-0 shadow">🔥 도전 →</span>
           </button>
 
-          <!-- 열린 게임방 목록 (PC: 좌측 / 모바일: 하단) -->
-          <div class="px-3.5 py-2.5 lg:p-3 bg-slate-950/35 lg:bg-slate-950/45 border-b lg:border border-blue-400/20 lg:rounded-2xl flex flex-col gap-1.5 lg:min-h-0 lg:max-h-[42%] shrink-0">
+          <!-- 열린 게임방 목록 -->
+          <div class="px-3 py-1.5 lg:p-3 bg-slate-950/35 lg:bg-slate-950/45 border-b lg:border border-blue-400/20 lg:rounded-2xl flex flex-col gap-1 max-h-[96px] lg:max-h-[42%] shrink-0 overflow-hidden">
             <div class="flex items-center justify-between shrink-0">
               <span class="text-[11px] lg:text-xs font-medium text-emerald-300">🚪 열린 게임방 목록</span>
               <button id="btnRefreshRooms" type="button" class="text-[11px] font-normal text-sky-300 hover:text-sky-200">↻ 새로고침</button>
             </div>
-            <div id="openRoomsList" class="space-y-1.5 lg:overflow-y-auto custom-scroll pr-0.5"></div>
+            <div id="openRoomsList" class="space-y-1 overflow-y-auto custom-scroll pr-0.5"></div>
           </div>
 
           <!-- 접속자 목록 (1줄에 1명씩 표시) -->
-          <div class="px-3.5 py-2.5 lg:p-3 bg-slate-950/35 lg:bg-slate-950/45 border-b lg:border border-blue-400/20 lg:rounded-2xl flex flex-col gap-1.5 lg:flex-1 lg:min-h-0 lg:overflow-hidden">
+          <div class="px-3 py-1.5 lg:p-3 bg-slate-950/35 lg:bg-slate-950/45 border-b lg:border border-blue-400/20 lg:rounded-2xl flex flex-col gap-1 max-h-[82px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-hidden">
             <span class="text-[11px] lg:text-xs font-medium text-blue-200/85 shrink-0">👥 접속자 목록</span>
-            <div id="lobbyUsersList" class="flex flex-col gap-1 lg:overflow-y-auto custom-scroll lg:flex-1 lg:min-h-0 pr-0.5"></div>
+            <div id="lobbyUsersList" class="flex flex-col gap-1 overflow-y-auto custom-scroll flex-1 min-h-0 pr-0.5"></div>
           </div>
 
-          <!-- 하단 카톡방 링크 -->
-          <div class="p-3 lg:p-0 shrink-0">
+          <!-- PC 전용 하단 카톡방 링크 -->
+          <div class="hidden lg:block shrink-0">
             <a href="https://open.kakao.com/o/gZIi5bZg" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-4 rounded-xl bg-[#FEE500] hover:bg-[#f6dc00] text-[#191919] font-medium text-xs flex items-center justify-center gap-2 shadow-lg transition">
               <span>💬</span><span>루미큐브 오픈 카톡방 바로가기</span>
             </a>
           </div>
         </aside>
 
-        <!-- 실시간 채팅 영역 (모바일: 상단 최소 15줄 이상 넉넉하게 표시 / PC: 중앙 메인) -->
-        <div class="order-1 lg:order-2 h-[60dvh] min-h-[460px] lg:h-auto lg:min-h-0 lg:flex-1 flex flex-col shrink-0 lg:shrink overflow-hidden">
+        <!-- 실시간 채팅 영역 -->
+        <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
           <div id="lobbyChatMessages" class="flex-1 min-h-0 overflow-y-auto custom-scroll p-3.5 sm:p-4 space-y-2.5 bg-slate-950/25"></div>
-          <div class="p-2.5 lg:p-4 bg-[#091f4a] border-t border-blue-400/30 shrink-0">
+          <div class="p-2.5 lg:p-4 bg-[#091f4a] border-t border-blue-400/30 space-y-1.5 shrink-0">
             <form id="lobbyChatForm" class="flex items-center gap-2">
               <input id="inputChatMessage" type="text" maxlength="200" autocomplete="off" placeholder="루미큐브 클럽에 메시지를 입력하세요..." class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white text-sm font-normal focus:outline-none focus:border-amber-400" />
               <button id="btnSendChat" type="submit" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-medium text-sm shadow transition active:scale-95 shrink-0">전송</button>
             </form>
+            <div class="flex lg:hidden items-center justify-end text-[11px]">
+              <a href="https://open.kakao.com/o/gZIi5bZg" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-[#FEE500] hover:bg-[#f6dc00] text-[#191919] font-medium text-[11px] flex items-center gap-1 shadow"><span>💬</span><span>오픈 카톡방</span></a>
+            </div>
           </div>
         </div>
 
-        <!-- 사이드 패널 도크 (모바일: 채팅창 바로 아래 스크롤 없이 전체 펼침 / PC: 우측 사이드 패널) -->
-        <div id="lobbyRightDock" class="order-2 lg:order-3 lg:contents shrink-0">
-          <!-- 1) 게임하기 패널 -->
-          <aside id="gameMenuModal" class="hidden lg:w-[300px] xl:w-[320px] border-t lg:border-t-0 lg:border-l border-amber-400/35 bg-[#081d44]/95 flex flex-col shrink-0 lg:overflow-hidden">
-            <div class="px-4 py-3 bg-gradient-to-b from-[#17468f]/85 to-[#0b2759]/85 border-b border-blue-400/30 flex items-center justify-between shrink-0">
+        <!-- 사이드 패널 도크 (PC: 우측 사이드 패널 / 모바일: 중앙 팝업 모달) -->
+        <div id="lobbyRightDock" class="contents">
+          <!-- 1) 게임하기 -->
+          <aside id="gameMenuModal" class="lobby-side-or-popup hidden lg:w-[300px] xl:w-[320px] lg:border-l border-amber-400/45 bg-[#081d44] flex flex-col shrink-0 overflow-hidden">
+            <div class="px-4 py-3 bg-gradient-to-b from-[#17468f]/90 to-[#0b2759]/90 border-b border-blue-400/30 flex items-center justify-between shrink-0">
               <div class="flex items-center gap-2"><span class="text-base">🎮</span><h3 class="text-sm font-medium text-white">게임하기</h3></div>
               <button id="btnCloseGameMenu" type="button" class="px-2.5 py-1 rounded-lg bg-blue-900 hover:bg-blue-800 border border-blue-400/35 text-[11px] font-medium text-blue-100">닫기 ✕</button>
             </div>
-            <div class="p-4 lg:overflow-y-auto custom-scroll space-y-3.5 lg:flex-1">
+            <div class="p-4 overflow-y-auto custom-scroll space-y-3.5 flex-1 min-h-0">
               <div class="p-3.5 rounded-xl bg-blue-950/65 border border-blue-500/35 space-y-3">
                 <div class="text-xs font-medium text-amber-300">✨ 새 게임 만들기</div>
                 <div class="grid grid-cols-3 gap-2" id="playerCountSelector">
@@ -408,8 +411,8 @@
             </div>
           </aside>
 
-          <!-- 2) 게임 대기방 패널 (방 만들기 / 참여 후 채팅하면서 대기) -->
-          <aside id="waitingModal" class="hidden lg:w-[320px] xl:w-[350px] border-t lg:border-t-0 lg:border-l border-blue-400/40 bg-[#081d44]/95 flex flex-col shrink-0 lg:overflow-hidden">
+          <!-- 2) 게임 대기방 -->
+          <aside id="waitingModal" class="lobby-side-or-popup hidden lg:w-[320px] xl:w-[350px] lg:border-l border-blue-400/50 bg-[#081d44] flex flex-col shrink-0 overflow-hidden">
             <div class="px-4 py-3 bg-gradient-to-b from-[#17468f]/90 to-[#0b2759]/90 border-b border-blue-400/30 text-center shrink-0">
               <div class="text-[11px] font-medium text-blue-200">친구에게 아래 4자리 참여 코드를 알려주세요</div>
               <div class="mt-1.5 flex items-center justify-center gap-2">
@@ -417,7 +420,7 @@
                 <button id="btnCopyCode" type="button" class="px-2.5 py-1 rounded-lg bg-blue-900 hover:bg-blue-800 border border-blue-400/40 text-xs font-medium text-blue-100">복사</button>
               </div>
             </div>
-            <div class="p-3.5 space-y-3 lg:overflow-y-auto custom-scroll lg:flex-1 lg:min-h-0">
+            <div class="p-3.5 space-y-3 overflow-y-auto custom-scroll flex-1 min-h-0">
               <div>
                 <div class="flex items-center justify-between text-xs font-medium text-blue-200 mb-1.5"><span>참가자 목록</span><span id="waitingPlayerCount">1 / 4명</span></div>
                 <div id="waitingPlayersList" class="space-y-1.5"></div>
@@ -444,8 +447,8 @@
             </div>
           </aside>
 
-          <!-- 3) 랭킹 · 경기 기록 패널 -->
-          <aside id="leaderboardModal" class="hidden lg:w-[360px] xl:w-[410px] border-t lg:border-t-0 lg:border-l border-amber-400/40 bg-[#081d44]/95 flex flex-col shrink-0 lg:overflow-hidden">
+          <!-- 3) 랭킹 · 경기 기록 -->
+          <aside id="leaderboardModal" class="lobby-side-or-popup hidden lg:w-[360px] xl:w-[410px] lg:border-l border-amber-400/45 bg-[#081d44] flex flex-col shrink-0 overflow-hidden">
             <div class="px-4 py-3 bg-gradient-to-b from-[#17468f]/90 to-[#0b2759]/90 border-b border-blue-400/30 flex items-center justify-between shrink-0">
               <div class="flex items-center gap-2"><span class="text-base">🏅</span><h3 class="text-sm font-medium text-white">랭킹 · 경기 기록</h3></div>
               <button id="btnCloseLeaderboard" type="button" class="px-2.5 py-1 rounded-lg bg-blue-900 hover:bg-blue-800 border border-blue-400/35 text-[11px] font-medium text-blue-100">닫기 ✕</button>
@@ -454,13 +457,13 @@
               <button id="btnRankTabLeaderboard" type="button" class="flex-1 py-2 rounded-lg text-[11px] font-medium transition auth-tab-active">🏅 레이팅 랭킹 (Elo)</button>
               <button id="btnRankTabHistory" type="button" class="flex-1 py-2 rounded-lg text-[11px] font-medium transition auth-tab-idle">📜 경기 기록</button>
             </div>
-            <div id="leaderboardTabPanel" class="lg:flex-1 lg:min-h-0 flex flex-col lg:overflow-hidden">
+            <div id="leaderboardTabPanel" class="flex-1 min-h-0 flex flex-col overflow-hidden">
               <div class="px-3 py-1.5 text-[10px] text-sky-200/90 bg-slate-950/30 border-b border-blue-500/20 shrink-0">
                 📊 <span class="text-amber-200">엘로(Elo) 레이팅</span> · 유저 및 AI 3명(Congo·Daphne·Vera) 1000점 시작
               </div>
-              <div id="leaderboardList" class="lg:flex-1 lg:min-h-0 p-2.5 lg:overflow-y-auto custom-scroll space-y-1"></div>
+              <div id="leaderboardList" class="flex-1 min-h-0 p-2.5 overflow-y-auto custom-scroll space-y-1"></div>
             </div>
-            <div id="historyTabPanel" class="hidden lg:flex-1 lg:min-h-0 flex-col lg:overflow-hidden">
+            <div id="historyTabPanel" class="hidden flex-1 min-h-0 flex-col overflow-hidden">
               <div class="px-3 py-2 bg-slate-950/35 border-b border-blue-500/20 flex items-center justify-between gap-1.5 flex-wrap shrink-0">
                 <div id="historyModeFilters" class="flex items-center gap-1 flex-wrap">
                   <button type="button" data-history-mode="all" class="history-mode-btn px-2 py-1 rounded-lg text-[10px] font-medium bg-amber-400 text-slate-950">전체</button>
@@ -473,12 +476,12 @@
                   <button id="btnHistoryScopeMine" type="button" class="px-2 py-1 rounded-lg text-[10px] font-medium bg-blue-950/80 text-blue-200 border border-blue-500/35">내 기록</button>
                 </div>
               </div>
-              <div id="gameHistoryList" class="lg:flex-1 lg:min-h-0 p-3 lg:overflow-y-auto custom-scroll space-y-2"></div>
+              <div id="gameHistoryList" class="flex-1 min-h-0 p-3 overflow-y-auto custom-scroll space-y-2"></div>
             </div>
           </aside>
 
-          <!-- 4) 스타벅스 4연승 챌린지 패널 -->
-          <aside id="challengeModal" class="hidden lg:w-[340px] xl:w-[380px] border-t lg:border-t-0 lg:border-l border-emerald-400/50 bg-[#071f1a] flex flex-col shrink-0 lg:overflow-hidden">
+          <!-- 4) 스타벅스 4연승 챌린지 -->
+          <aside id="challengeModal" class="lobby-side-or-popup hidden lg:w-[340px] xl:w-[380px] lg:border-l border-emerald-400/55 bg-[#071f1a] flex flex-col shrink-0 overflow-hidden">
             <div class="px-4 py-3 bg-gradient-to-br from-[#00704A] via-[#045a3d] to-[#042f22] border-b border-emerald-300/35 relative text-center shrink-0">
               <button id="btnCloseChallengeModal" type="button" class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/55 hover:bg-slate-950/80 text-emerald-100 text-[11px] font-medium">닫기 ✕</button>
               <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-medium text-[10px] shadow mb-2">
@@ -494,7 +497,7 @@
                 </div>
               </div>
             </div>
-            <div class="p-3.5 lg:overflow-y-auto custom-scroll space-y-3 lg:flex-1 lg:min-h-0">
+            <div class="p-3.5 overflow-y-auto custom-scroll space-y-3 flex-1 min-h-0">
               <div class="p-3 rounded-xl bg-emerald-950/70 border border-emerald-400/35 space-y-1.5 text-xs text-emerald-50">
                 <div class="font-medium text-amber-300 text-xs">📌 챌린지 참여 방법</div>
                 <ul class="space-y-1 text-[11px] leading-relaxed font-normal">

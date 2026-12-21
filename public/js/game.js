@@ -2886,15 +2886,7 @@
     }
     function openLobbyRightPanel(panelId) {
       closeAllLobbyRightPanels(panelId);
-      const panelEl = document.getElementById(panelId);
-      if (panelEl) {
-        panelEl.classList.remove('hidden');
-        if (window.innerWidth < 1024) {
-          requestAnimationFrame(() => {
-            panelEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          });
-        }
-      }
+      document.getElementById(panelId)?.classList.remove('hidden');
     }
     function closeLobbyRightPanel(panelId) {
       document.getElementById(panelId)?.classList.add('hidden');

@@ -293,11 +293,7 @@
   font-weight: 500 !important;
 }
 
-/* 모바일 로비 터치 클릭 및 전체화면 부드러운 세로 스크롤 보장 */
-#chatLobbyModal {
-  touch-action: pan-y;
-  -webkit-overflow-scrolling: touch;
-}
+/* 모바일 로비 터치 클릭 및 팝업 모달 처리 (PC에서는 우측 사이드 패널) */
 #chatLobbyModal button,
 #chatLobbyModal a,
 #chatLobbyModal input {
@@ -307,7 +303,28 @@
 #openRoomsList,
 #lobbyUsersList,
 #leaderboardList,
-#gameHistoryList {
+#gameHistoryList,
+.lobby-side-or-popup .overflow-y-auto {
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 1023px) {
+  .lobby-side-or-popup:not(.hidden) {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    max-width: 460px;
+    margin: 0 auto;
+    max-height: 88dvh;
+    z-index: 75;
+    border-radius: 18px;
+    border: 1.5px solid rgba(251, 191, 36, 0.55);
+    box-shadow: 0 0 0 100vmax rgba(2, 6, 23, 0.8), 0 20px 60px rgba(0, 0, 0, 0.85);
+  }
+  #challengeModal.lobby-side-or-popup:not(.hidden) {
+    border-color: rgba(52, 211, 153, 0.7);
+  }
 }
