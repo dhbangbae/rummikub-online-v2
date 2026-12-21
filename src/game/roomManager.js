@@ -162,7 +162,6 @@ function getLobbyUsersList() {
 function getPublicRoomsList() {
   const list = [];
   for (const room of rooms.values()) {
-    if (room.isChallengeRoom) continue;
     const host = room.players.find((p) => p.sessionId === room.hostSessionId) || room.players[0];
     const spectatorCount = (room.spectators || []).filter((s) => s.connected).length;
     const rejoinablePlayers = room.players
@@ -175,6 +174,8 @@ function getPublicRoomsList() {
       code: room.code,
       phase: room.phase,
       gameMode: room.gameMode || 'practice',
+      isChallengeRoom: Boolean(room.isChallengeRoom),
+      challengeStreak: room.isChallengeRoom ? Number(room.challengeStreak || 0) : 0,
       isTournamentRoom: Boolean(room.isTournamentRoom),
       tournamentLabel: room.tournamentMeta ? `${room.tournamentMeta.roundLabel} · 테이블 ${room.tournamentMeta.tableNumber}` : null,
       hostName: room.isTournamentRoom && room.tournamentMeta
@@ -566,7 +567,7 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
   room.players = room.players.filter((p) => !p.isAI && !p.hasLeft && p.connected);
 
   const promotedNames = [];
-  if (Array.isArray(room.spectators) && room.spectators.length > 0) {
+  if (!room.isChallengeRoom && Array.isArray(room.spectators) && room.spectators.length > 0) {
     const remainingSpectators = [];
     for (const s of room.spectators) {
       if (!s.connected) continue;
@@ -2323,6 +2324,7 @@ io.on('connection', (socket) => {
       }
 
       cb({ ok: true, code });
+      broadcastLobbyUpdate();
       io.to(code).emit('room:toast', {
         msg: '☕ 스타벅스 4연승 챌린지 시작! AI 3명을 상대로 4연승에 도전하세요!',
         tone: 'success',

@@ -330,10 +330,22 @@
         </div>
       </div>
 
-      <!-- 본문: 모바일(상단 스트립 + 하단 메인 채팅 + 팝업) / PC(좌측 사이드바 · 중앙 채팅 · 우측 사이드 패널) -->
+      <!-- 모바일 전용 상단 퀵 메뉴 바 (방목록·접속자 팝업 버튼 — 메인 화면은 대화창 중심) -->
+      <div class="flex lg:hidden items-center gap-1.5 px-3 py-1.5 bg-[#081d44]/90 border-b border-blue-400/25 shrink-0">
+        <button id="btnMobileOpenRooms" type="button" class="flex-1 py-1.5 px-2.5 rounded-lg bg-blue-950/85 hover:bg-blue-900 border border-emerald-400/40 text-emerald-200 text-[11px] font-medium flex items-center justify-center gap-1.5 active:scale-95 transition">
+          <span>🚪 열린 게임방</span>
+          <span id="mobileRoomsCountBadge" class="px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 text-[10px] leading-none tabular-nums">0</span>
+        </button>
+        <button id="btnMobileOpenUsers" type="button" class="flex-1 py-1.5 px-2.5 rounded-lg bg-blue-950/85 hover:bg-blue-900 border border-sky-400/40 text-sky-200 text-[11px] font-medium flex items-center justify-center gap-1.5 active:scale-95 transition">
+          <span>👥 접속자 목록</span>
+          <span id="mobileUsersCountBadge" class="px-1.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 text-[10px] leading-none tabular-nums">1명</span>
+        </button>
+      </div>
+
+      <!-- 본문: 모바일(대화창 중심 + 팝업) / PC(좌측 사이드바 · 중앙 채팅 · 우측 사이드 패널) -->
       <div id="lobbyBodyScroll" class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-        <!-- 좌측 사이드바 (PC: 좌측 / 모바일: 상단 컴팩트 스트립) -->
-        <aside class="lg:w-[310px] xl:w-[340px] lg:border-r lg:border-blue-400/25 lg:bg-[#081d44]/75 lg:p-3.5 flex flex-col lg:gap-3 shrink-0 lg:overflow-hidden">
+        <!-- 좌측 사이드바 (PC 전용 — 모바일에서는 상단 버튼 팝업으로 분리) -->
+        <aside class="hidden lg:flex lg:w-[310px] xl:w-[340px] lg:border-r lg:border-blue-400/25 lg:bg-[#081d44]/75 lg:p-3.5 flex-col lg:gap-3 shrink-0 lg:overflow-hidden">
           <!-- 스타벅스 이벤트 배너 -->
           <button id="btnStarbucksBannerLobby" type="button" class="w-full px-3 py-1.5 lg:p-3 bg-gradient-to-r lg:bg-gradient-to-br from-[#043827] via-[#006241] to-[#064e3b] hover:brightness-110 border-b lg:border border-emerald-300/45 lg:rounded-2xl flex lg:flex-col items-center lg:items-stretch justify-between gap-2 lg:gap-2.5 text-left shrink-0 transition shadow-lg">
             <div class="flex items-center gap-2 lg:gap-3 min-w-0">
@@ -519,6 +531,27 @@
                 <div id="challengeRecentWinners" class="space-y-1.5"></div>
               </div>
             </div>
+          </aside>
+
+          <!-- 5) 모바일 전용 열린 게임방 목록 팝업 -->
+          <aside id="mobileRoomsModal" class="lobby-side-or-popup hidden lg:hidden bg-[#081d44] flex flex-col shrink-0 overflow-hidden">
+            <div class="px-4 py-3 bg-gradient-to-b from-[#17468f]/90 to-[#0b2759]/90 border-b border-blue-400/30 flex items-center justify-between shrink-0">
+              <div class="flex items-center gap-2"><span class="text-base">🚪</span><h3 class="text-sm font-medium text-white">열린 게임방 목록</h3></div>
+              <div class="flex items-center gap-1.5">
+                <button id="btnMobileRefreshRooms" type="button" class="px-2 py-1 rounded-lg bg-blue-950/80 border border-sky-400/35 text-[11px] font-medium text-sky-200">↻ 새로고침</button>
+                <button id="btnCloseMobileRooms" type="button" class="px-2.5 py-1 rounded-lg bg-blue-900 hover:bg-blue-800 border border-blue-400/35 text-[11px] font-medium text-blue-100">닫기 ✕</button>
+              </div>
+            </div>
+            <div id="mobileOpenRoomsList" class="p-3.5 overflow-y-auto custom-scroll space-y-2 flex-1 min-h-0"></div>
+          </aside>
+
+          <!-- 6) 모바일 전용 접속자 목록 팝업 -->
+          <aside id="mobileUsersModal" class="lobby-side-or-popup hidden lg:hidden bg-[#081d44] flex flex-col shrink-0 overflow-hidden">
+            <div class="px-4 py-3 bg-gradient-to-b from-[#17468f]/90 to-[#0b2759]/90 border-b border-blue-400/30 flex items-center justify-between shrink-0">
+              <div class="flex items-center gap-2"><span class="text-base">👥</span><h3 class="text-sm font-medium text-white">접속자 목록</h3></div>
+              <button id="btnCloseMobileUsers" type="button" class="px-2.5 py-1 rounded-lg bg-blue-900 hover:bg-blue-800 border border-blue-400/35 text-[11px] font-medium text-blue-100">닫기 ✕</button>
+            </div>
+            <div id="mobileLobbyUsersList" class="p-3.5 overflow-y-auto custom-scroll flex flex-col gap-1.5 flex-1 min-h-0"></div>
           </aside>
         </div>
       </div>
