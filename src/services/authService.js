@@ -388,6 +388,9 @@ async function getLeaderboard(limit = 50) {
       gamesPlayed: Math.max(0, Number(m.gamesPlayed || 0)),
     }))
     .sort((a, b) => {
+      const aPlayed = a.gamesPlayed > 0 ? 1 : 0;
+      const bPlayed = b.gamesPlayed > 0 ? 1 : 0;
+      if (bPlayed !== aPlayed) return bPlayed - aPlayed;
       if (b.rating !== a.rating) return b.rating - a.rating;
       if (b.wins !== a.wins) return b.wins - a.wins;
       return b.coins - a.coins;
