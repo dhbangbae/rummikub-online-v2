@@ -363,10 +363,10 @@
       lobbyOnlineBadge.textContent = `접속 ${lobbyUsersData.length}명`;
       lobbyUsersList.innerHTML = '';
       lobbyUsersData.forEach((u) => {
-        const isMe = u.sessionId === sessionId, pill = document.createElement('span');
-        pill.className = `px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 border ${isMe ? 'bg-amber-400/20 border-amber-300/70 text-amber-200' : 'bg-blue-900/70 border-blue-500/40 text-blue-100'}`;
-        pill.textContent = u.name;
-        lobbyUsersList.appendChild(pill);
+        const isMe = u.sessionId === sessionId, row = document.createElement('div');
+        row.className = `w-full px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 border flex items-center gap-2 ${isMe ? 'bg-amber-400/15 border-amber-300/60 text-amber-200' : 'bg-blue-900/55 border-blue-500/30 text-blue-100'}`;
+        row.innerHTML = `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${isMe ? 'bg-amber-300' : 'bg-emerald-400'}"></span><span class="truncate">${escapeHtml(u.name)}</span>`;
+        lobbyUsersList.appendChild(row);
       });
     }
 
@@ -376,27 +376,36 @@
       openRoomsCountBadge.textContent = String(waitingRooms.length);
       openRoomsCountBadge.classList.toggle('hidden', waitingRooms.length === 0);
       openRoomsList.innerHTML = '';
-      if (lobbyRoomsData.length === 0) { openRoomsList.innerHTML = '<div class="text-center text-xs text-blue-200/70 py-4">현재 열린 게임방이 없습니다. 새 게임을 만들어보세요!</div>'; return; }
+      if (lobbyRoomsData.length === 0) { openRoomsList.innerHTML = '<div class="text-center text-[11px] text-blue-200/65 py-2.5">열린 게임방이 없습니다.</div>'; return; }
 
       lobbyRoomsData.forEach((r) => {
         const isWaiting = r.phase === 'waiting', isFull = r.playerCount >= r.maxPlayers;
         const canRejoin = !isWaiting && ((r.rejoinablePlayers || []).some((p) => p.sessionId === sessionId || p.name === myPlayerName) || (r.activePlayerSessionIds || []).includes(sessionId));
         const canJoin = isWaiting && !isFull, canSpectate = !isWaiting && !canRejoin, canEnter = canRejoin || canJoin || canSpectate;
-        const specNote = r.spectatorCount > 0 ? ` · 👀 관전 ${r.spectatorCount}명` : '';
-        const modeTag = r.gameMode === 'tournament' ? '🏆 대회' : '🎲 연습';
-        const row = document.createElement('div');
-        row.className = 'flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-950/60 border border-blue-500/35';
+        const specNote = r.spectatorCount > 0 ? ` · 👀${r.spectatorCount}` : '';
+        const modeTag = r.gameMode === 'tournament' ? '🏆대회' : '🎲연습';
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.disabled = !canEnter;
+        row.className = `w-full text-left flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border transition ${
+          canEnter ? 'bg-slate-950/60 hover:bg-blue-900/65 border-blue-500/35 hover:border-amber-400/65 cursor-pointer active:scale-[0.99]' : 'bg-slate-950/40 border-slate-700/40 opacity-65 cursor-not-allowed'
+        }`;
+        const actionBadgeCls = canRejoin
+          ? 'bg-amber-400 text-slate-950'
+          : canJoin
+            ? 'bg-emerald-400 text-slate-950'
+            : canSpectate
+              ? 'bg-sky-400 text-slate-950'
+              : 'bg-slate-800 text-slate-400';
+        const actionLabel = canRejoin ? '이어하기' : canJoin ? '참여' : canSpectate ? '관전' : '만원';
         row.innerHTML = `
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/50 text-amber-300 font-black text-xs tracking-wider">${escapeHtml(r.code)}</span><span class="font-extrabold text-xs sm:text-sm text-white truncate">${escapeHtml(r.hostName)}님의 방</span></div>
-            <div class="text-[11px] text-blue-200/75 mt-0.5">${modeTag} · ${isWaiting ? '대기 중' : '게임 진행 중'} · ${r.playerCount} / ${r.maxPlayers}명${specNote}</div>
+            <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/50 text-amber-300 font-medium text-[10px] tracking-wider shrink-0">${escapeHtml(r.code)}</span><span class="font-medium text-xs text-white truncate">${escapeHtml(r.hostName)}님의 방</span></div>
+            <div class="text-[10px] text-blue-200/75 mt-0.5 truncate">${modeTag} · ${isWaiting ? '대기중' : '진행중'} · ${r.playerCount}/${r.maxPlayers}명${specNote}</div>
           </div>
-          <button type="button" data-join-code="${escapeHtml(r.code)}" ${canEnter ? '' : 'disabled'} class="px-3 py-1.5 rounded-lg text-xs font-black shrink-0 transition ${
-            canRejoin ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow active:scale-95' : canJoin ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow active:scale-95' : canSpectate ? 'bg-sky-400 hover:bg-sky-300 text-slate-950 shadow active:scale-95' : 'bg-slate-800 text-slate-400 cursor-not-allowed'
-          }">${canRejoin ? '🔄 이어서 하기' : canJoin ? '참여하기' : canSpectate ? '👀 관전하기' : '만원'}</button>
+          <span class="px-2 py-1 rounded-lg text-[11px] font-medium shrink-0 ${actionBadgeCls}">${actionLabel}</span>
         `;
-        const joinBtn = row.querySelector('[data-join-code]');
-        if (joinBtn && canEnter) joinBtn.addEventListener('click', () => joinRoomByCode(r.code));
+        if (canEnter) row.addEventListener('click', () => joinRoomByCode(r.code));
         openRoomsList.appendChild(row);
       });
     }
@@ -2768,8 +2777,12 @@
       chatLobbyModal.classList.add('hidden'); nicknameModal.classList.remove('hidden'); inputPlayerName.value = myPlayerName; inputPlayerName.focus();
     });
     document.getElementById('btnOpenGameMenu').addEventListener('click', () => {
-      showLobbyError(''); gameMenuModal.classList.remove('hidden');
-      if (socket && socket.connected) socket.emit('lobby:getRooms', {}, (res) => { if (res && res.ok) { renderLobbyUsers(res.users); renderOpenRooms(res.rooms); } });
+      showLobbyError('');
+      const isOpening = gameMenuModal.classList.contains('hidden');
+      gameMenuModal.classList.toggle('hidden', !isOpening);
+      if (isOpening && socket && socket.connected) {
+        socket.emit('lobby:getRooms', {}, (res) => { if (res && res.ok) { renderLobbyUsers(res.users); renderOpenRooms(res.rooms); } });
+      }
     });
     document.getElementById('btnCloseGameMenu').addEventListener('click', () => gameMenuModal.classList.add('hidden'));
     document.getElementById('btnRefreshRooms').addEventListener('click', () => {
@@ -2804,8 +2817,11 @@
       const authToken = window.RummiAuth ? window.RummiAuth.getToken() : '';
       socket.emit('room:create', { name: getCleanPlayerName(), maxPlayers: selectedMaxPlayers, sessionId, authToken }, (res) => { if (res && res.error) showLobbyError(res.error); });
     });
-    document.getElementById('btnJoinRoom').addEventListener('click', () => joinRoomByCode(inputRoomCode.value));
-    inputRoomCode.addEventListener('input', () => { inputRoomCode.value = inputRoomCode.value.replace(/\D/g, '').slice(0, 4); });
+    const btnJoinRoomEl = document.getElementById('btnJoinRoom');
+    if (btnJoinRoomEl && inputRoomCode) {
+      btnJoinRoomEl.addEventListener('click', () => joinRoomByCode(inputRoomCode.value));
+      inputRoomCode.addEventListener('input', () => { inputRoomCode.value = inputRoomCode.value.replace(/\D/g, '').slice(0, 4); });
+    }
     document.getElementById('btnCopyCode').addEventListener('click', () => {
       if (!state.code) return;
       const ta = document.createElement('textarea');
