@@ -302,11 +302,11 @@
     </div>
   </div>
 
-  <!-- LOBBY & CHAT MODAL (모바일 컴팩트 / PC 와이드 풀스크린 반응형) -->
-  <div id="chatLobbyModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
-    <div class="lobby-shell w-full max-w-2xl h-[92dvh] sm:h-[86dvh] max-h-[780px] rounded-2xl bg-[#0b2759] border border-blue-400/50 shadow-[0_20px_70px_rgba(0,0,0,0.75)] overflow-hidden flex flex-col">
-      <!-- 상단 헤더 -->
-      <div class="px-4 py-3 lg:px-6 lg:py-4 bg-gradient-to-b from-[#17468f] to-[#0d2e69] border-b border-blue-400/35 flex items-center justify-between gap-3 shrink-0 flex-wrap">
+  <!-- LOBBY & CHAT MODAL (모바일: 자연스러운 전체화면 세로 스크롤 / PC: 3단 풀스크린 반응형) -->
+  <div id="chatLobbyModal" class="hidden fixed inset-0 z-50 bg-[#0b2759] lg:bg-slate-950/90 lg:backdrop-blur-md overflow-y-auto lg:overflow-hidden block lg:flex lg:items-center lg:justify-center p-0 lg:p-4">
+    <div class="lobby-shell w-full lg:max-w-2xl min-h-[100dvh] lg:min-h-0 lg:h-[86dvh] rounded-none lg:rounded-2xl bg-[#0b2759] lg:border border-blue-400/50 lg:shadow-[0_20px_70px_rgba(0,0,0,0.75)] overflow-visible lg:overflow-hidden flex flex-col">
+      <!-- 상단 헤더 (모바일 스크롤 시 상단 고정) -->
+      <div class="sticky top-0 z-20 lg:static px-3.5 py-2.5 lg:px-6 lg:py-4 bg-gradient-to-b from-[#17468f] to-[#0d2e69] border-b border-blue-400/35 flex items-center justify-between gap-2.5 shrink-0 flex-wrap">
         <div class="min-w-0">
           <div class="flex items-center gap-2.5">
             <h2 class="lobby-title text-base sm:text-lg font-medium text-white truncate">💬 루미큐브 클럽</h2>
@@ -330,8 +330,8 @@
         </div>
       </div>
 
-      <!-- 본문: 모바일(상단 채팅 → 하단 오픈 패널 전체표시 → 방목록/접속자) / PC(좌측 사이드바 · 중앙 채팅 · 우측 패널) -->
-      <div id="lobbyBodyScroll" class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden custom-scroll">
+      <!-- 본문: 모바일(상단 15줄+ 채팅 → 하단 오픈 패널 전체표시 → 방목록/접속자, 전체화면 세로 스크롤) / PC(좌측 사이드바 · 중앙 채팅 · 우측 패널) -->
+      <div id="lobbyBodyScroll" class="lg:flex-1 lg:min-h-0 flex flex-col lg:flex-row overflow-visible lg:overflow-hidden">
         <!-- 좌측 사이드바 (PC: 좌측 / 모바일: 하단 배치) -->
         <aside class="order-3 lg:order-1 lg:w-[310px] xl:w-[340px] lg:border-r lg:border-blue-400/25 lg:bg-[#081d44]/75 lg:p-3.5 flex flex-col lg:gap-3 shrink-0 lg:overflow-hidden border-t lg:border-t-0 border-blue-400/25">
           <!-- 스타벅스 이벤트 배너 -->
@@ -372,8 +372,8 @@
           </div>
         </aside>
 
-        <!-- 실시간 채팅 영역 (모바일: 상단 넉넉하게 고정 / PC: 중앙 메인) -->
-        <div class="order-1 lg:order-2 h-[42dvh] min-h-[250px] lg:h-auto lg:min-h-0 lg:flex-1 flex flex-col shrink-0 lg:shrink overflow-hidden">
+        <!-- 실시간 채팅 영역 (모바일: 상단 최소 15줄 이상 넉넉하게 표시 / PC: 중앙 메인) -->
+        <div class="order-1 lg:order-2 h-[60dvh] min-h-[460px] lg:h-auto lg:min-h-0 lg:flex-1 flex flex-col shrink-0 lg:shrink overflow-hidden">
           <div id="lobbyChatMessages" class="flex-1 min-h-0 overflow-y-auto custom-scroll p-3.5 sm:p-4 space-y-2.5 bg-slate-950/25"></div>
           <div class="p-2.5 lg:p-4 bg-[#091f4a] border-t border-blue-400/30 shrink-0">
             <form id="lobbyChatForm" class="flex items-center gap-2">

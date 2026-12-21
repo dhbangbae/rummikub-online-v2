@@ -2891,8 +2891,7 @@
         panelEl.classList.remove('hidden');
         if (window.innerWidth < 1024) {
           requestAnimationFrame(() => {
-            const scroller = document.getElementById('lobbyBodyScroll');
-            if (scroller) scroller.scrollTop = 0;
+            panelEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           });
         }
       }
