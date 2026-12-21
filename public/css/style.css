@@ -292,3 +292,19 @@
 #chatLobbyModal .font-bold {
   font-weight: 500 !important;
 }
+
+/* 모바일 로비 터치 클릭 및 부드러운 세로 스크롤 보장 */
+#chatLobbyModal,
+#chatLobbyModal button,
+#chatLobbyModal a {
+  touch-action: manipulation;
+}
+#lobbyBodyScroll,
+#lobbyChatMessages,
+#openRoomsList,
+#lobbyUsersList,
+#leaderboardList,
+#gameHistoryList {
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
