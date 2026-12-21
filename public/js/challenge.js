@@ -51,16 +51,56 @@ window.RummiChallenge = (() => {
     }
   }
 
+  let standaloneWrap = null;
+
   function openModal() {
     const modal = document.getElementById('challengeModal');
+    const chatLobby = document.getElementById('chatLobbyModal');
+    const dock = document.getElementById('lobbyRightDock');
     if (!modal) return;
     updateChallengeActionUI();
-    modal.classList.remove('hidden');
+
+    const inLobby = Boolean(chatLobby && !chatLobby.classList.contains('hidden'));
+    if (inLobby) {
+      if (standaloneWrap) {
+        if (dock && modal.parentElement !== dock) dock.appendChild(modal);
+        standaloneWrap.remove();
+        standaloneWrap = null;
+      }
+      if (!modal.classList.contains('hidden')) {
+        closeModal();
+        return;
+      }
+      if (window.RummiLobbyPanels) window.RummiLobbyPanels.open('challengeModal');
+      else modal.classList.remove('hidden');
+    } else {
+      // 로그인 화면(로비 입장 전)에서 연 경우에만 독립 오버레이로 표시
+      if (!standaloneWrap) {
+        standaloneWrap = document.createElement('div');
+        standaloneWrap.className = 'fixed inset-0 z-[78] bg-slate-950/88 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4';
+        document.body.appendChild(standaloneWrap);
+      }
+      modal.classList.remove('hidden', 'max-h-[50vh]', 'border-t', 'lg:border-t-0', 'lg:border-l');
+      modal.classList.add('w-full', 'max-w-md', 'max-h-[90dvh]', 'rounded-2xl', 'border-2', 'shadow-2xl');
+      standaloneWrap.appendChild(modal);
+    }
+
     loadRecentWinners();
   }
 
   function closeModal() {
-    document.getElementById('challengeModal')?.classList.add('hidden');
+    const modal = document.getElementById('challengeModal');
+    const dock = document.getElementById('lobbyRightDock');
+    if (!modal) return;
+    if (standaloneWrap) {
+      modal.classList.remove('w-full', 'max-w-md', 'max-h-[90dvh]', 'rounded-2xl', 'border-2', 'shadow-2xl');
+      modal.classList.add('max-h-[50vh]', 'border-t', 'lg:border-t-0', 'lg:border-l');
+      if (dock) dock.appendChild(modal);
+      standaloneWrap.remove();
+      standaloneWrap = null;
+    }
+    if (window.RummiLobbyPanels) window.RummiLobbyPanels.close('challengeModal');
+    else modal.classList.add('hidden');
   }
 
   /**

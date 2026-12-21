@@ -467,7 +467,7 @@
       rotationBadge.classList.add('hidden');
       finalRoundBadge.classList.add('hidden');
       renderRedealOverlay();
-      hideInGameChatPeek(); waitingModal.classList.add('hidden'); gameOverModal.classList.add('hidden'); gameMenuModal.classList.add('hidden');
+      hideInGameChatPeek(); closeAllLobbyRightPanels(); gameOverModal.classList.add('hidden');
       if (hasEnteredLobby) {
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.remove('hidden');
         requestAnimationFrame(() => { lobbyChatMessages.scrollTop = lobbyChatMessages.scrollHeight; });
@@ -2551,7 +2551,7 @@
         setActiveChatTab('room');
       }
       if (state.phase === 'playing' && prevPhase !== 'playing' && window.innerWidth < 1024) { closePersistentChat(false); return; }
-      if (!inGameChatUserMinimized && (state.phase === 'waiting' || window.innerWidth >= 1024)) openPersistentChat(false);
+      if (!inGameChatUserMinimized && state.phase !== 'waiting' && window.innerWidth >= 1024) openPersistentChat(false);
       else updateInGameChatBadges();
     }
 
@@ -2621,14 +2621,18 @@
 
       if (state.phase === 'waiting') {
         stopVictoryEffects(); applySpectatorLayoutVisibility(); renderRedealOverlay();
-        nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); gameMenuModal.classList.add('hidden'); gameOverModal.classList.add('hidden');
-        waitingModal.classList.remove('hidden'); renderWaitingRoom(); ensurePersistentChatVisibleForRoom(payload, prevPhase);
+        nicknameModal.classList.add('hidden'); gameOverModal.classList.add('hidden');
+        chatLobbyModal.classList.remove('hidden');
+        openLobbyRightPanel('waitingModal');
+        renderWaitingRoom();
+        closeInGameChatPanel(false);
+        requestAnimationFrame(() => { lobbyChatMessages.scrollTop = lobbyChatMessages.scrollHeight; });
       } else if (state.phase === 'playing') {
         stopVictoryEffects(); lastTimerTickAt = Date.now();
-        nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); gameMenuModal.classList.add('hidden'); waitingModal.classList.add('hidden'); gameOverModal.classList.add('hidden');
+        nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); closeAllLobbyRightPanels(); gameOverModal.classList.add('hidden');
         ensurePersistentChatVisibleForRoom(payload, prevPhase); renderAll();
       } else if (state.phase === 'gameover') {
-        nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); gameMenuModal.classList.add('hidden'); waitingModal.classList.add('hidden');
+        nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); closeAllLobbyRightPanels();
         ensurePersistentChatVisibleForRoom(payload, prevPhase); renderAll(); renderGameOver(state.gameOverData);
       }
     }
@@ -2778,13 +2782,21 @@
     });
     document.getElementById('btnOpenGameMenu').addEventListener('click', () => {
       showLobbyError('');
+      if (state.phase === 'waiting') {
+        openLobbyRightPanel('waitingModal');
+        return;
+      }
       const isOpening = gameMenuModal.classList.contains('hidden');
-      gameMenuModal.classList.toggle('hidden', !isOpening);
-      if (isOpening && socket && socket.connected) {
-        socket.emit('lobby:getRooms', {}, (res) => { if (res && res.ok) { renderLobbyUsers(res.users); renderOpenRooms(res.rooms); } });
+      if (isOpening) {
+        openLobbyRightPanel('gameMenuModal');
+        if (socket && socket.connected) {
+          socket.emit('lobby:getRooms', {}, (res) => { if (res && res.ok) { renderLobbyUsers(res.users); renderOpenRooms(res.rooms); } });
+        }
+      } else {
+        closeLobbyRightPanel('gameMenuModal');
       }
     });
-    document.getElementById('btnCloseGameMenu').addEventListener('click', () => gameMenuModal.classList.add('hidden'));
+    document.getElementById('btnCloseGameMenu').addEventListener('click', () => closeLobbyRightPanel('gameMenuModal'));
     document.getElementById('btnRefreshRooms').addEventListener('click', () => {
       if (!socket) return;
       socket.emit('lobby:getRooms', {}, (res) => { if (res && res.ok) { renderLobbyUsers(res.users); renderOpenRooms(res.rooms); showToast('방 목록을 새로고침했습니다.'); } });
@@ -2864,6 +2876,29 @@
         gameMenuModal.classList.add('hidden');
       });
     }
+
+    const LOBBY_RIGHT_PANEL_IDS = ['gameMenuModal', 'waitingModal', 'leaderboardModal', 'challengeModal'];
+    function closeAllLobbyRightPanels(exceptId = null) {
+      LOBBY_RIGHT_PANEL_IDS.forEach((id) => {
+        if (id === exceptId) return;
+        document.getElementById(id)?.classList.add('hidden');
+      });
+    }
+    function openLobbyRightPanel(panelId) {
+      closeAllLobbyRightPanels(panelId);
+      document.getElementById(panelId)?.classList.remove('hidden');
+    }
+    function closeLobbyRightPanel(panelId) {
+      document.getElementById(panelId)?.classList.add('hidden');
+      if (state.phase === 'waiting' && panelId !== 'waitingModal') {
+        document.getElementById('waitingModal')?.classList.remove('hidden');
+      }
+    }
+    window.RummiLobbyPanels = {
+      open: openLobbyRightPanel,
+      close: closeLobbyRightPanel,
+      closeAll: closeAllLobbyRightPanels,
+    };
 
     function leaveToLobby(emitLeave = true) {
       if (emitLeave && socket) socket.emit('room:leave');

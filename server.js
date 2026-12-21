@@ -49,7 +49,7 @@ app.use('/api/tournament', createTournamentRouter(io, gameManager));
 app.use('/api/challenge', createChallengeRouter());
 app.use('/api/admin', createAdminRouter());
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   const dbStatus = getDbStatus();
   console.log(`The Original Rummikub Multiplayer Server listening on port ${PORT}`);
   console.log(`  - DB Mode: ${dbStatus.mode} (Firebase: ${dbStatus.isFirebaseConnected})`);

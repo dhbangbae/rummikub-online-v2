@@ -412,7 +412,13 @@ window.RummiAuth = (() => {
   async function openLeaderboardModal(initialTab = 'leaderboard') {
     const modal = document.getElementById('leaderboardModal');
     if (!modal) return;
-    modal.classList.remove('hidden');
+    if (!modal.classList.contains('hidden') && rankModalActiveTab === initialTab) {
+      if (window.RummiLobbyPanels) window.RummiLobbyPanels.close('leaderboardModal');
+      else modal.classList.add('hidden');
+      return;
+    }
+    if (window.RummiLobbyPanels) window.RummiLobbyPanels.open('leaderboardModal');
+    else modal.classList.remove('hidden');
     setRankModalTab(initialTab);
   }
 
@@ -624,7 +630,8 @@ window.RummiAuth = (() => {
     // 랭킹·기록 모달 열기/닫기 및 탭/필터 이벤트
     document.getElementById('btnOpenLeaderboard')?.addEventListener('click', () => openLeaderboardModal('leaderboard'));
     document.getElementById('btnCloseLeaderboard')?.addEventListener('click', () => {
-      document.getElementById('leaderboardModal')?.classList.add('hidden');
+      if (window.RummiLobbyPanels) window.RummiLobbyPanels.close('leaderboardModal');
+      else document.getElementById('leaderboardModal')?.classList.add('hidden');
     });
     document.getElementById('btnRankTabLeaderboard')?.addEventListener('click', () => setRankModalTab('leaderboard'));
     document.getElementById('btnRankTabHistory')?.addEventListener('click', () => setRankModalTab('history'));
