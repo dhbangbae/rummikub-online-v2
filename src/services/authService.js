@@ -97,6 +97,7 @@ async function ensureAIProfiles() {
         coins: 0,
         wins: 0,
         gamesPlayed: 0,
+        eloGamesPlayed: 0,
         createdAt: new Date().toISOString(),
       });
     } else if (existing.rating === undefined || existing.rating === null || !existing.isAI) {
@@ -179,6 +180,7 @@ async function registerMember({ nickname, phone, password }) {
     coins: INITIAL_COINS,
     wins: 0,
     gamesPlayed: 0,
+    eloGamesPlayed: 0,
   });
 
   solapi.consumePhoneVerification(cleanPhone);
@@ -344,12 +346,17 @@ async function settleMatchRatingsAndCoins(entries) {
 
     const nextWins = Number(item.doc.wins || 0) + (item.isWinner ? 1 : 0);
     const nextGames = Number(item.doc.gamesPlayed || 0) + 1;
+    const prevEloGames = typeof item.doc.eloGamesPlayed === 'number'
+      ? item.doc.eloGamesPlayed
+      : ((item.isAI || (item.doc.rating !== undefined && item.doc.rating !== null)) && Number(item.doc.gamesPlayed || 0) > 0 ? Number(item.doc.gamesPlayed || 0) : 0);
+    const nextEloGames = prevEloGames + 1;
 
     const updated = await db.updateDocById(COLLECTIONS.MEMBERS, item.docId, {
       rating: nextRating,
       coins: nextCoins,
       wins: nextWins,
       gamesPlayed: nextGames,
+      eloGamesPlayed: nextEloGames,
     });
 
     settlementBySid.set(item.sessionId, {
@@ -378,18 +385,25 @@ async function getLeaderboard(limit = 50) {
   const members = await db.listDocs(COLLECTIONS.MEMBERS);
   return members
     .filter((m) => !m.isAI || activeAIIds.has(m.id))
-    .map((m) => ({
-      id: m.id,
-      nickname: m.nickname,
-      isAI: Boolean(m.isAI),
-      rating: Math.round(Number(m.rating ?? INITIAL_RATING)),
-      coins: m.isAI ? 0 : Math.max(0, Number(m.coins ?? INITIAL_COINS)),
-      wins: Math.max(0, Number(m.wins || 0)),
-      gamesPlayed: Math.max(0, Number(m.gamesPlayed || 0)),
-    }))
+    .map((m) => {
+      const gamesPlayed = Math.max(0, Number(m.gamesPlayed || 0));
+      const hasEloPlayed = typeof m.eloGamesPlayed === 'number'
+        ? m.eloGamesPlayed > 0
+        : (m.isAI ? gamesPlayed > 0 : (m.rating !== undefined && m.rating !== null && gamesPlayed > 0));
+      return {
+        id: m.id,
+        nickname: m.nickname,
+        isAI: Boolean(m.isAI),
+        rating: Math.round(Number(m.rating ?? INITIAL_RATING)),
+        coins: m.isAI ? 0 : Math.max(0, Number(m.coins ?? INITIAL_COINS)),
+        wins: Math.max(0, Number(m.wins || 0)),
+        gamesPlayed,
+        hasEloPlayed,
+      };
+    })
     .sort((a, b) => {
-      const aPlayed = a.gamesPlayed > 0 ? 1 : 0;
-      const bPlayed = b.gamesPlayed > 0 ? 1 : 0;
+      const aPlayed = a.hasEloPlayed ? 1 : 0;
+      const bPlayed = b.hasEloPlayed ? 1 : 0;
       if (bPlayed !== aPlayed) return bPlayed - aPlayed;
       if (b.rating !== a.rating) return b.rating - a.rating;
       if (b.wins !== a.wins) return b.wins - a.wins;
