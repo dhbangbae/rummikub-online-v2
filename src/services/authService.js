@@ -219,6 +219,56 @@ async function loginMember({ identifier, password }) {
   };
 }
 
+async function loginOrRegisterWithKakao({ kakaoId, nickname }) {
+  const cleanKakaoId = String(kakaoId || '').trim();
+  if (!cleanKakaoId) {
+    throw new Error('카카오 계정 식별자(ID)를 확인할 수 없습니다.');
+  }
+
+  const existing = await db.findOneByField(COLLECTIONS.MEMBERS, 'kakaoId', cleanKakaoId);
+  if (existing && !existing.isAI) {
+    const token = createAuthToken(existing);
+    return {
+      token,
+      member: toPublicMember(existing),
+      isNewUser: false,
+    };
+  }
+
+  let baseNick = normalizeNickname(nickname || '플레이어');
+  if (baseNick.length < 2) baseNick = '플레이어';
+  let finalNick = baseNick;
+
+  for (let suffix = 1; suffix <= 99; suffix++) {
+    const taken = await isNicknameTaken(finalNick);
+    if (!taken) break;
+    const tag = String(suffix === 1 ? Math.floor(10 + Math.random() * 89) : suffix);
+    finalNick = `${baseNick.slice(0, Math.max(2, 14 - tag.length))}${tag}`;
+  }
+
+  const member = await db.createDoc(COLLECTIONS.MEMBERS, {
+    kakaoId: cleanKakaoId,
+    authProvider: 'kakao',
+    nickname: finalNick,
+    nicknameLower: nicknameKey(finalNick),
+    phone: '',
+    passwordHash: '',
+    isAI: false,
+    rating: INITIAL_RATING,
+    coins: INITIAL_COINS,
+    wins: 0,
+    gamesPlayed: 0,
+    eloGamesPlayed: 0,
+  });
+
+  const token = createAuthToken(member);
+  return {
+    token,
+    member: toPublicMember(member),
+    isNewUser: true,
+  };
+}
+
 async function getMemberFromToken(token) {
   const decoded = verifyAuthToken(token);
   if (!decoded) return null;
@@ -482,6 +532,7 @@ module.exports = {
   isNicknameTaken,
   registerMember,
   loginMember,
+  loginOrRegisterWithKakao,
   getMemberFromToken,
   getMemberById,
   verifyAuthToken,

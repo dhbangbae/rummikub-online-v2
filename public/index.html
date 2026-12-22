@@ -211,14 +211,26 @@
         <div class="text-[11px] font-extrabold text-amber-200/90 mt-0.5">by 달님,별님</div>
       </div>
       <div class="p-5 space-y-3.5">
-        <!-- 3-Tab Switcher -->
+        <!-- 카카오 1초 로그인 / 회원가입 (메인) -->
+        <a id="btnKakaoLogin" href="/api/auth/kakao/start" class="w-full py-3.5 px-4 rounded-xl bg-[#FEE500] hover:bg-[#f6dc00] text-[#191919] font-black text-sm shadow-xl transition active:scale-[0.99] flex items-center justify-center gap-2">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="#191919" aria-hidden="true"><path d="M12 3C6.48 3 2 6.58 2 11c0 2.83 1.85 5.31 4.63 6.72-.2.74-.74 2.68-.85 3.1-.13.52.19.51.4.37.17-.11 2.66-1.8 3.74-2.53.68.1 1.38.15 2.08.15 5.52 0 10-3.58 10-8s-4.48-8-10-8z"/></svg>
+          <span>카카오로 1초 시작하기</span>
+        </a>
+        <div class="text-center text-[11px] text-blue-200/80 -mt-1">별도 가입 없이 카카오 계정으로 바로 게임 입장!</div>
+
+        <div class="flex items-center gap-2 text-[10px] text-blue-300/60">
+          <div class="flex-1 h-px bg-blue-400/25"></div>
+          <span>기존 회원 로그인 · 게스트</span>
+          <div class="flex-1 h-px bg-blue-400/25"></div>
+        </div>
+
+        <!-- 2-Tab Switcher (기존 회원 로그인 / 게스트 입장) -->
         <div class="flex gap-1.5">
-          <button id="authTabBtn_login" type="button" class="flex-1 py-2 rounded-xl font-black text-xs transition auth-tab-active">회원 로그인</button>
-          <button id="authTabBtn_signup" type="button" class="flex-1 py-2 rounded-xl font-bold text-xs transition auth-tab-idle">회원가입</button>
+          <button id="authTabBtn_login" type="button" class="flex-1 py-2 rounded-xl font-black text-xs transition auth-tab-active">기존 회원 로그인</button>
           <button id="authTabBtn_guest" type="button" class="flex-1 py-2 rounded-xl font-bold text-xs transition auth-tab-idle">게스트 입장</button>
         </div>
 
-        <!-- TAB 1: 회원 로그인 -->
+        <!-- TAB 1: 기존 회원 로그인 -->
         <form id="memberLoginForm" class="space-y-3">
           <div id="authPanel_login" class="space-y-3">
             <div>
@@ -229,50 +241,14 @@
               <label for="inputLoginPassword" class="block text-[11px] font-bold text-blue-200 mb-1">비밀번호</label>
               <input id="inputLoginPassword" type="password" placeholder="비밀번호 입력" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
             </div>
-            <button id="btnMemberLogin" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">🔑 로그인하고 클럽 입장</button>
+            <button id="btnMemberLogin" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">🔑 기존 회원 로그인</button>
           </div>
         </form>
 
-        <!-- TAB 2: 회원가입 (Solapi SMS 인증) -->
-        <form id="memberSignupForm" class="space-y-3">
-          <div id="authPanel_signup" class="hidden space-y-2.5">
-            <div>
-              <label for="inputSignupNickname" class="block text-[11px] font-bold text-blue-200 mb-1">닉네임 (2~14자 · 중복 불가)</label>
-              <div class="flex gap-1.5">
-                <input id="inputSignupNickname" type="text" maxlength="14" placeholder="사용할 닉네임" class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
-                <button id="btnCheckNickname" type="button" class="px-3 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs shrink-0">중복확인</button>
-              </div>
-              <div id="signupNickStatus" class="text-[11px] font-bold mt-1"></div>
-            </div>
-            <div>
-              <label for="inputSignupPhone" class="block text-[11px] font-bold text-blue-200 mb-1">휴대폰 번호 (Solapi 문자 인증)</label>
-              <div class="flex gap-1.5">
-                <input id="inputSignupPhone" type="tel" maxlength="11" placeholder="01012345678" class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-bold text-sm tracking-wider focus:outline-none focus:border-amber-400" />
-                <button id="btnSendSignupCode" type="button" class="px-3 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shrink-0">인증번호</button>
-              </div>
-            </div>
-            <div id="signupSmsCodeRow" class="hidden">
-              <div class="flex items-center justify-between mb-1">
-                <label for="inputSignupCode" class="text-[11px] font-bold text-blue-200">인증번호 6자리</label>
-                <span id="signupSmsTimer" class="text-[11px] font-black text-amber-300"></span>
-              </div>
-              <div class="flex gap-1.5">
-                <input id="inputSignupCode" type="text" inputmode="numeric" maxlength="6" placeholder="6자리 입력" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-black text-sm tracking-widest text-center focus:outline-none focus:border-emerald-400" />
-                <button id="btnVerifySignupCode" type="button" class="px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs shrink-0">인증확인</button>
-              </div>
-            </div>
-            <div>
-              <label for="inputSignupPassword" class="block text-[11px] font-bold text-blue-200 mb-1">비밀번호 (4자 이상)</label>
-              <input id="inputSignupPassword" type="password" maxlength="32" placeholder="비밀번호 설정" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
-            </div>
-            <button id="btnMemberSignup" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-300 hover:to-emerald-500 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">✨ 가입 완료 (🪙 10,000 코인 받기)</button>
-          </div>
-        </form>
-
-        <!-- TAB 3: 비회원 게스트 입장 -->
+        <!-- TAB 2: 비회원 게스트 입장 -->
         <div id="authPanel_guest" class="hidden space-y-3">
           <div>
-            <label for="inputPlayerName" class="block text-[11px] font-bold text-blue-200 mb-1">게스트 닉네임 (코인/레벨 미적립)</label>
+            <label for="inputPlayerName" class="block text-[11px] font-bold text-blue-200 mb-1">게스트 닉네임 (코인/레이팅 미적립)</label>
             <input id="inputPlayerName" type="text" maxlength="14" placeholder="게스트 닉네임을 입력하세요" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
           </div>
           <button id="btnEnterLobby" type="button" class="w-full py-3 rounded-xl bg-gradient-to-b from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">💬 게스트로 대기실 입장</button>

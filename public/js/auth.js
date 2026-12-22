@@ -177,12 +177,38 @@ window.RummiAuth = (() => {
   }
 
   async function restoreSessionIfAny() {
+    let isNewKakao = false;
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const kakaoToken = params.get('kakao_token');
+      const kakaoError = params.get('kakao_error');
+      isNewKakao = params.get('kakao_new') === '1';
+
+      if (kakaoToken || kakaoError) {
+        const cleanUrl = window.location.pathname + (window.location.hash || '');
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+
+      if (kakaoError) {
+        showAuthError(kakaoError);
+      }
+      if (kakaoToken) {
+        authToken = kakaoToken;
+        localStorage.setItem(TOKEN_KEY, authToken);
+      }
+    } catch (_e) {}
+
     if (!authToken) return false;
     try {
       const data = await apiFetch('/api/auth/me');
       if (data && data.member) {
         currentMember = data.member;
         updateProfileUI();
+        if (isNewKakao && window.RummiGame && typeof window.RummiGame.showToast === 'function') {
+          setTimeout(() => {
+            window.RummiGame.showToast('🎉 카카오 가입 완료! ⭐ 레이팅 1000 · 🪙 10,000 코인 지급!', 'success');
+          }, 350);
+        }
         return true;
       }
     } catch (_err) {

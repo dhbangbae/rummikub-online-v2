@@ -4,6 +4,18 @@ const express = require('express');
 const authService = require('../services/authService');
 const solapi = require('../services/solapi');
 const db = require('../services/firebase');
+const {
+  KAKAO_REST_API_KEY,
+  KAKAO_CLIENT_SECRET,
+  KAKAO_REDIRECT_URI,
+} = require('../config/constants');
+
+function resolveKakaoRedirectUri(req) {
+  if (KAKAO_REDIRECT_URI) return KAKAO_REDIRECT_URI;
+  const protoHeader = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  const host = req.headers['x-forwarded-host'] || req.get('host');
+  return `${protoHeader}://${host}/api/auth/kakao/callback`;
+}
 
 function createAuthRouter() {
   const router = express.Router();
@@ -75,6 +87,88 @@ function createAuthRouter() {
       res.json({ ok: true, ...result });
     } catch (err) {
       res.status(401).json({ error: err.message || '로그인에 실패했습니다.' });
+    }
+  });
+
+  // 카카오 로그인 설정 여부 확인
+  router.get('/kakao/status', (_req, res) => {
+    res.json({ ok: true, configured: Boolean(KAKAO_REST_API_KEY) });
+  });
+
+  // 카카오 로그인 시작 (인가 페이지로 리다이렉트)
+  router.get('/kakao/start', (req, res) => {
+    if (!KAKAO_REST_API_KEY) {
+      return res.redirect('/?kakao_error=' + encodeURIComponent('카카오 로그인 REST API 키(KAKAO_REST_API_KEY)가 서버에 설정되지 않았습니다.'));
+    }
+    const redirectUri = resolveKakaoRedirectUri(req);
+    const authUrl = new URL('https://kauth.kakao.com/oauth/authorize');
+    authUrl.searchParams.set('client_id', KAKAO_REST_API_KEY);
+    authUrl.searchParams.set('redirect_uri', redirectUri);
+    authUrl.searchParams.set('response_type', 'code');
+    return res.redirect(authUrl.toString());
+  });
+
+  // 카카오 로그인 콜백 (토큰 교환 -> 프로필 조회 -> 자동 가입/로그인)
+  router.get('/kakao/callback', async (req, res) => {
+    try {
+      if (req.query.error) {
+        const desc = req.query.error_description || '카카오 로그인이 취소되었습니다.';
+        return res.redirect('/?kakao_error=' + encodeURIComponent(String(desc)));
+      }
+      const code = String(req.query.code || '').trim();
+      if (!code || !KAKAO_REST_API_KEY) {
+        return res.redirect('/?kakao_error=' + encodeURIComponent('카카오 인증 코드가 올바르지 않습니다.'));
+      }
+
+      const redirectUri = resolveKakaoRedirectUri(req);
+      const tokenParams = new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: KAKAO_REST_API_KEY,
+        redirect_uri: redirectUri,
+        code,
+      });
+      if (KAKAO_CLIENT_SECRET) {
+        tokenParams.set('client_secret', KAKAO_CLIENT_SECRET);
+      }
+
+      const tokenRes = await fetch('https://kauth.kakao.com/oauth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+        body: tokenParams.toString(),
+      });
+      const tokenData = await tokenRes.json().catch(() => ({}));
+      if (!tokenRes.ok || !tokenData.access_token) {
+        const msg = tokenData.error_description || tokenData.error || '카카오 토큰 발급에 실패했습니다.';
+        return res.redirect('/?kakao_error=' + encodeURIComponent(msg));
+      }
+
+      const meRes = await fetch('https://kapi.kakao.com/v2/user/me', {
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+          'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8',
+        },
+      });
+      const meData = await meRes.json().catch(() => ({}));
+      if (!meRes.ok || !meData.id) {
+        return res.redirect('/?kakao_error=' + encodeURIComponent('카카오 프로필 정보를 가져오지 못했습니다.'));
+      }
+
+      const kakaoNickname =
+        meData?.kakao_account?.profile?.nickname ||
+        meData?.properties?.nickname ||
+        `플레이어${String(meData.id).slice(-4)}`;
+
+      const result = await authService.loginOrRegisterWithKakao({
+        kakaoId: String(meData.id),
+        nickname: kakaoNickname,
+      });
+
+      return res.redirect(
+        `/?kakao_token=${encodeURIComponent(result.token)}&kakao_new=${result.isNewUser ? '1' : '0'}`
+      );
+    } catch (err) {
+      console.error('[KakaoAuthError]', err);
+      return res.redirect('/?kakao_error=' + encodeURIComponent(err.message || '카카오 로그인 처리 중 오류가 발생했습니다.'));
     }
   });
 

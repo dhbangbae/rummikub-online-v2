@@ -47,7 +47,7 @@ window.RummiChallenge = (() => {
     if (btnStart) {
       btnStart.textContent = isMember
         ? '🔥 지금 바로 4연승 챌린지 도전!'
-        : '✨ 회원가입(휴대폰 인증) 후 도전하기';
+        : '💬 카카오 로그인 후 도전하기';
     }
   }
 

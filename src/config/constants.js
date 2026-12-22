@@ -36,6 +36,10 @@ const SOLAPI_API_KEY = process.env.SOLAPI_API_KEY || '';
 const SOLAPI_API_SECRET = process.env.SOLAPI_API_SECRET || '';
 const SOLAPI_FROM_NUMBER = process.env.SOLAPI_FROM_NUMBER || '';
 
+const KAKAO_REST_API_KEY = process.env.KAKAO_REST_API_KEY || '';
+const KAKAO_CLIENT_SECRET = process.env.KAKAO_CLIENT_SECRET || '';
+const KAKAO_REDIRECT_URI = process.env.KAKAO_REDIRECT_URI || '';
+
 module.exports = {
   COLORS,
   COLOR_ORDER,
@@ -60,4 +64,7 @@ module.exports = {
   SOLAPI_API_KEY,
   SOLAPI_API_SECRET,
   SOLAPI_FROM_NUMBER,
+  KAKAO_REST_API_KEY,
+  KAKAO_CLIENT_SECRET,
+  KAKAO_REDIRECT_URI,
 };

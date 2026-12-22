@@ -18,16 +18,4 @@
       } catch (_e) {}
     })();
 
-    (function handleKakaoExternalRedirect() {
-      const ua = navigator.userAgent || '';
-      const isKakao = /KAKAOTALK/i.test(ua);
-      if (isKakao) {
-        const openExtUrl = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(window.location.href);
-        try {
-          if (!sessionStorage.getItem('rk_kakao_ext_tried')) {
-            sessionStorage.setItem('rk_kakao_ext_tried', '1');
-            window.location.href = openExtUrl;
-          }
-        } catch (_e) {}
-      }
-    })();
+    // 카카오톡 인앱 브라우저에서도 링크 클릭 시 바로 카카오 간편로그인이 작동하도록 외부 강제 이동 비활성화
