@@ -53,17 +53,22 @@
     const hiddenAnimatingTileIds = new Set();
     let isDealAnimActive = false;
     let isSelfDrawAnimActive = false;
+    let opponentDrawAnimCount = 0;
     let pendingMyTurnAlertAfterDeal = false;
 
-    function finishInitialDealAnim() {
-      isDealAnimActive = false;
-      if (pendingMyTurnAlertAfterDeal) {
+    function maybeFlushPendingMyTurnAlert(delayMs = 150) {
+      if (!isDealAnimActive && opponentDrawAnimCount === 0 && pendingMyTurnAlertAfterDeal) {
         pendingMyTurnAlertAfterDeal = false;
         if (isMyTurn()) {
-          const t = setTimeout(() => { if (isMyTurn()) showMyTurnBanner(); }, 180);
+          const t = setTimeout(() => { if (isMyTurn()) showMyTurnBanner(); }, delayMs);
           activeTileAnimTimers.push(t);
         }
       }
+    }
+
+    function finishInitialDealAnim() {
+      isDealAnimActive = false;
+      maybeFlushPendingMyTurnAlert(180);
     }
 
     function clearTileAnimations(flushMyTurnAlert = false) {
@@ -76,6 +81,7 @@
       hiddenAnimatingTileIds.clear();
       isDealAnimActive = false;
       isSelfDrawAnimActive = false;
+      opponentDrawAnimCount = 0;
       const shouldFlush = flushMyTurnAlert && pendingMyTurnAlertAfterDeal && isMyTurn();
       pendingMyTurnAlertAfterDeal = false;
       document.querySelectorAll('#woodRack .rk-tile.deal-waiting').forEach((el) => {
@@ -249,6 +255,7 @@
       const dy = endY - startY;
       const flyMs = 930;
       const clamped = Math.min(3, Math.max(1, count));
+      opponentDrawAnimCount += clamped;
 
       for (let i = 0; i < clamped; i++) {
         const launchTimer = setTimeout(() => {
@@ -268,7 +275,10 @@
             { transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.55) rotate(-6deg)`, opacity: 0.15 },
           ], { duration: flyMs, easing: 'cubic-bezier(0.22, 0.88, 0.32, 1)', fill: 'forwards' });
 
+          let finished = false;
           const finish = () => {
+            if (finished) return;
+            finished = true;
             if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
             const fIdx = activeTileAnimFlyers.indexOf(flyer);
             if (fIdx !== -1) activeTileAnimFlyers.splice(fIdx, 1);
@@ -281,6 +291,8 @@
               activeTileAnimTimers.push(clean);
             }
             playDealTile(i, true);
+            opponentDrawAnimCount = Math.max(0, opponentDrawAnimCount - 1);
+            maybeFlushPendingMyTurnAlert(120);
           };
           anim.onfinish = finish;
           anim.oncancel = finish;
@@ -3071,7 +3083,7 @@
         }
       });
       socket.on('game:yourTurn', () => {
-        if (isDealAnimActive) {
+        if (isDealAnimActive || opponentDrawAnimCount > 0) {
           pendingMyTurnAlertAfterDeal = true;
         } else {
           showMyTurnBanner();
