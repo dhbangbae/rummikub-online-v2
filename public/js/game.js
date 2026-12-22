@@ -226,7 +226,7 @@
     const inGameChatPeekSender = document.getElementById('inGameChatPeekSender');
     const inGameChatPeekText = document.getElementById('inGameChatPeekText');
 
-    if (myPlayerName) inputPlayerName.value = myPlayerName;
+    if (myPlayerName && inputPlayerName) inputPlayerName.value = myPlayerName;
 
     // ==================== MANUAL FULLSCREEN TOGGLE ====================
     function getFullscreenElement() {
@@ -2745,7 +2745,7 @@
       const authMember = window.RummiAuth && window.RummiAuth.getMember();
       const clean = authMember
         ? authMember.nickname
-        : ((inputPlayerName.value || myPlayerName || '').trim().slice(0, 14) || '게스트');
+        : (((inputPlayerName ? inputPlayerName.value : '') || myPlayerName || '').trim().slice(0, 14) || '플레이어');
       myPlayerName = clean; localStorage.setItem(STORAGE_NAME_KEY, clean); lobbyMyName.textContent = clean;
       return clean;
     }
@@ -2806,14 +2806,14 @@
       });
     }
 
-    document.getElementById('btnEnterLobby').addEventListener('click', enterLobbyWithName);
-    inputPlayerName.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enterLobbyWithName(); } });
+    document.getElementById('btnEnterLobby')?.addEventListener('click', enterLobbyWithName);
+    inputPlayerName?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enterLobbyWithName(); } });
     document.getElementById('btnChangeNickname').addEventListener('click', () => {
       if (window.RummiAuth && window.RummiAuth.isMember()) {
         window.RummiAuth.openChangeNicknameModal();
         return;
       }
-      chatLobbyModal.classList.add('hidden'); nicknameModal.classList.remove('hidden'); inputPlayerName.value = myPlayerName; inputPlayerName.focus();
+      chatLobbyModal.classList.add('hidden'); nicknameModal.classList.remove('hidden');
     });
     document.getElementById('btnOpenGameMenu').addEventListener('click', () => {
       showLobbyError('');
