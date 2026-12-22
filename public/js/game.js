@@ -53,8 +53,20 @@
     const hiddenAnimatingTileIds = new Set();
     let isDealAnimActive = false;
     let isSelfDrawAnimActive = false;
+    let pendingMyTurnAlertAfterDeal = false;
 
-    function clearTileAnimations() {
+    function finishInitialDealAnim() {
+      isDealAnimActive = false;
+      if (pendingMyTurnAlertAfterDeal) {
+        pendingMyTurnAlertAfterDeal = false;
+        if (isMyTurn()) {
+          const t = setTimeout(() => { if (isMyTurn()) showMyTurnBanner(); }, 180);
+          activeTileAnimTimers.push(t);
+        }
+      }
+    }
+
+    function clearTileAnimations(flushMyTurnAlert = false) {
       for (const tid of activeTileAnimTimers) clearTimeout(tid);
       activeTileAnimTimers = [];
       for (const el of activeTileAnimFlyers) {
@@ -64,9 +76,12 @@
       hiddenAnimatingTileIds.clear();
       isDealAnimActive = false;
       isSelfDrawAnimActive = false;
+      const shouldFlush = flushMyTurnAlert && pendingMyTurnAlertAfterDeal && isMyTurn();
+      pendingMyTurnAlertAfterDeal = false;
       document.querySelectorAll('#woodRack .rk-tile.deal-waiting').forEach((el) => {
         el.classList.remove('deal-waiting');
       });
+      if (shouldFlush) showMyTurnBanner();
     }
 
     function getDrawOriginPoint() {
@@ -98,14 +113,14 @@
           const tileEl = woodRack.querySelector(`.rk-tile[data-tile-id="${tileId}"]`);
           if (!tileEl) {
             hiddenAnimatingTileIds.delete(tileId);
-            if (--remaining <= 0) isDealAnimActive = false;
+            if (--remaining <= 0) finishInitialDealAnim();
             return;
           }
           const rect = tileEl.getBoundingClientRect();
           if (rect.width <= 0 || rect.height <= 0) {
             hiddenAnimatingTileIds.delete(tileId);
             tileEl.classList.remove('deal-waiting');
-            if (--remaining <= 0) isDealAnimActive = false;
+            if (--remaining <= 0) finishInitialDealAnim();
             return;
           }
 
@@ -138,7 +153,7 @@
               activeTileAnimTimers.push(cleanLand);
             }
             playDealTile(i, false);
-            if (--remaining <= 0) isDealAnimActive = false;
+            if (--remaining <= 0) finishInitialDealAnim();
           }, dropMs);
           activeTileAnimTimers.push(landTimer);
         }, i * staggerMs);
@@ -1040,7 +1055,7 @@
     }
     function sortRackByRun() {
       if (state.phase !== 'playing' || state.isSpectator) return;
-      clearTileAnimations();
+      clearTileAnimations(true);
       clearLifted(); const runPass = extractMadeRuns(getMyRackTiles());
       placeSortedGroupsOnMyRack(runPass.made, [...runPass.remaining].sort(compareByRun));
       playClack(true); renderRack(); syncRackOrderToServer();
@@ -1048,7 +1063,7 @@
     }
     function sortRackByGroup() {
       if (state.phase !== 'playing' || state.isSpectator) return;
-      clearTileAnimations();
+      clearTileAnimations(true);
       clearLifted(); const grpPass = extractMadeGroups(getMyRackTiles());
       placeSortedGroupsOnMyRack(grpPass.made, [...grpPass.remaining].sort(compareByGroup));
       playClack(true); renderRack(); syncRackOrderToServer();
@@ -1911,7 +1926,7 @@
                 ${isCurr ? `<span id="activeAvatarTimer" class="absolute inset-0 flex items-center justify-center text-xs font-black text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">${Math.max(0, state.timeLeft)}</span>` : ''}
               </div>
               ${isCurr ? `<svg class="absolute -inset-0.5 w-[calc(100%+4px)] h-[calc(100%+4px)] -rotate-90 pointer-events-none" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="5" /><circle id="activeAvatarRing" cx="30" cy="30" r="26" fill="none" stroke="${ringColor}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}" /></svg>` : ''}
-              ${p.hasMelded ? '<span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 border border-white text-[8px] font-black text-slate-950 flex items-center justify-center shadow">★</span>' : ''}
+              ${p.hasMelded ? '<span class="absolute -top-1 -right-1 px-1 h-3.5 rounded-full bg-amber-400 border border-white text-[7px] font-black text-slate-950 flex items-center justify-center shadow leading-none whitespace-nowrap" title="30점 첫 등록 완료">등록</span>' : ''}
             </div>
             <div class="min-w-0 leading-tight">
               <div class="flex items-center gap-0.5"><span class="text-[9px] font-black ${idx === 0 ? 'text-amber-300' : 'text-blue-300/80'}">${idx === 0 ? '선' : idx + 1}</span><span class="text-[11px] font-extrabold text-white truncate max-w-[44px]">${escapeHtml(p.name)}</span></div>
@@ -1936,7 +1951,7 @@
               </div>
               ${isCurr ? `<svg class="absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] -rotate-90 pointer-events-none" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="4" /><circle id="activeAvatarRing" cx="30" cy="30" r="26" fill="none" stroke="${ringColor}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}" /></svg>` : ''}
               <span class="absolute -top-1 -left-1 px-1 h-4 rounded-full ${idx === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-900/90 text-blue-100'} border border-white/70 text-[9px] font-black flex items-center justify-center shadow">${idx === 0 ? '1·선' : `${idx + 1}번`}</span>
-              ${p.hasMelded ? '<span class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-amber-400 border border-white text-[10px] font-black text-slate-950 flex items-center justify-center shadow" title="30점 첫 등록 완료">★</span>' : ''}
+              ${p.hasMelded ? '<span class="absolute -top-1 -right-1.5 px-1 h-4 rounded-full bg-amber-400 border border-white text-[8px] font-black text-slate-950 flex items-center justify-center shadow leading-none whitespace-nowrap" title="30점 첫 등록 완료">등록</span>' : ''}
               ${isSpectatorViewing ? '<span class="absolute -bottom-1 -left-1 px-1 rounded-full bg-sky-400 border border-white text-[8px] font-black text-slate-950 shadow">👀 열람</span>' : ''}
               ${isAITakeover ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-sky-600 text-[8px] font-black text-white shadow">🤖 대리</span>' : (!p.connected && !p.isAI ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-rose-600 text-[8px] font-black text-white shadow">오프라인</span>' : '')}
             </div>
@@ -3055,7 +3070,13 @@
           updateRedealTimerText();
         }
       });
-      socket.on('game:yourTurn', () => showMyTurnBanner());
+      socket.on('game:yourTurn', () => {
+        if (isDealAnimActive) {
+          pendingMyTurnAlertAfterDeal = true;
+        } else {
+          showMyTurnBanner();
+        }
+      });
       socket.on('game:remoteDrag', (payload) => { if (!isMyTurn()) renderRemoteDragGhost(payload); });
     } else {
       showNicknameError('미리보기 모드입니다. 실제 멀티플레이는 Node.js 서버(Render)에서 접속해 주세요.');
