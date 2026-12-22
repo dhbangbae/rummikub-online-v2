@@ -2811,7 +2811,7 @@
 
     document.getElementById('btnEnterLobby')?.addEventListener('click', enterLobbyWithName);
     inputPlayerName?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enterLobbyWithName(); } });
-    document.getElementById('btnChangeNickname').addEventListener('click', () => {
+    document.getElementById('btnChangeNickname')?.addEventListener('click', () => {
       if (window.RummiAuth && window.RummiAuth.isMember()) {
         window.RummiAuth.openChangeNicknameModal();
         return;

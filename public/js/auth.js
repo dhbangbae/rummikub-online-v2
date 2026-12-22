@@ -241,7 +241,12 @@ window.RummiAuth = (() => {
     if (!currentMember) return;
     const modal = document.getElementById('avatarPickerModal');
     const grid = document.getElementById('avatarPickerGrid');
+    const nickInp = document.getElementById('inputProfileNickname');
+    const nickErr = document.getElementById('profileNicknameError');
     if (!modal || !grid) return;
+
+    if (nickInp) nickInp.value = currentMember.nickname || '';
+    if (nickErr) { nickErr.textContent = ''; nickErr.classList.add('hidden'); }
 
     const curId = currentMember.avatarId || '';
     grid.innerHTML = ALL_AVATAR_IDS.map((aid) => {
@@ -884,10 +889,47 @@ window.RummiAuth = (() => {
       }
     });
 
-    // 아바타 선택 모달 열기/닫기 (초상화 클릭)
+    // 프로필 설정 모달 열기/닫기 (초상화 클릭 -> 아바타 & 닉네임 통합 변경)
     document.getElementById('btnOpenAvatarPicker')?.addEventListener('click', openAvatarPickerModal);
     document.getElementById('btnCloseAvatarPicker')?.addEventListener('click', () => {
       document.getElementById('avatarPickerModal')?.classList.add('hidden');
+    });
+    document.getElementById('profileNicknameForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('inputProfileNickname');
+      const errEl = document.getElementById('profileNicknameError');
+      const btn = document.getElementById('btnSubmitProfileNickname');
+      const nickname = (inp?.value || '').trim();
+      const setErr = (msg) => {
+        if (!errEl) return;
+        errEl.textContent = msg || '';
+        errEl.classList.toggle('hidden', !msg);
+      };
+      setErr('');
+      if (nickname.length < 2 || nickname.length > 14) {
+        setErr('닉네임은 2~14자로 입력해 주세요.');
+        return;
+      }
+      if (currentMember && nickname === currentMember.nickname) {
+        setErr('현재 사용 중인 닉네임과 동일합니다.');
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const data = await apiFetch('/api/auth/nickname', {
+          method: 'POST',
+          body: JSON.stringify({ nickname }),
+        });
+        saveSession(data.token, data.member);
+        if (window.RummiGame) {
+          window.RummiGame.enterLobbyAsAuthenticated(data.member);
+          window.RummiGame.showToast(`✅ 닉네임이 [${data.member.nickname}]으로 변경되었습니다!`, 'success');
+        }
+      } catch (err) {
+        setErr(err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     });
 
     // 로그아웃 버튼
