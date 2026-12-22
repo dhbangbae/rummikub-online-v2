@@ -804,7 +804,7 @@ function startTurn(room, isFirstTurnAfterDeal = false) {
   }, 1000);
 
   if (player.isAI || player.hasLeft) {
-    const aiStartDelayMs = isFirstTurnAfterDeal ? 5500 : 320;
+    const aiStartDelayMs = isFirstTurnAfterDeal ? 3500 : 320;
     room.aiTimeout = setTimeout(() => {
       try {
         executeAITurn(room);
