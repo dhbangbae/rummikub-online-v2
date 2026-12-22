@@ -224,7 +224,7 @@
       const targetRect = seatEl.getBoundingClientRect();
       if (targetRect.width <= 0 || targetRect.height <= 0) return;
 
-      const tileW = layoutMode === 'compact-portrait' ? 22 : 28;
+      const tileW = layoutMode === 'compact-portrait' ? 33 : 42;
       const tileH = Math.round(tileW * 1.38);
       const startX = origin.x - tileW / 2;
       const startY = origin.y - tileH / 2;
@@ -232,7 +232,7 @@
       const endY = targetRect.top + targetRect.height / 2 - tileH / 2;
       const dx = endX - startX;
       const dy = endY - startY;
-      const flyMs = 620;
+      const flyMs = 930;
       const clamped = Math.min(3, Math.max(1, count));
 
       for (let i = 0; i < clamped; i++) {
@@ -269,7 +269,7 @@
           };
           anim.onfinish = finish;
           anim.oncancel = finish;
-        }, i * 200);
+        }, i * 300);
         activeTileAnimTimers.push(launchTimer);
       }
     }
