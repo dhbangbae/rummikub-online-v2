@@ -198,20 +198,25 @@
           const dx = rect.left - startX;
           const dy = rect.top - startY;
 
-          const flyer = document.createElement('div');
-          flyer.className = 'rk-draw-flyer';
+          const flyer = tileEl.cloneNode(true);
+          flyer.classList.remove('deal-waiting', 'deal-landed', 'newly-drawn');
+          flyer.style.position = 'fixed';
+          flyer.style.pointerEvents = 'none';
+          flyer.style.zIndex = '9990';
           flyer.style.left = `${startX}px`;
           flyer.style.top = `${startY}px`;
           flyer.style.width = `${rect.width}px`;
           flyer.style.height = `${rect.height}px`;
-          flyer.style.opacity = '0.35';
-          flyer.style.transform = 'translate3d(0, 0, 0) scale(0.88) rotate(5deg)';
+          flyer.style.opacity = '0.6';
+          flyer.style.willChange = 'transform, opacity';
+          flyer.style.boxShadow = '0 2px 0 #b8b09d, 0 8px 18px rgba(4, 14, 38, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.95)';
+          flyer.style.transform = 'translate3d(0, 0, 0) scale(0.9) rotate(5deg)';
           document.body.appendChild(flyer);
           activeTileAnimFlyers.push(flyer);
 
           const anim = flyer.animate([
-            { transform: 'translate3d(0, 0, 0) scale(0.88) rotate(5deg)', opacity: 0.35 },
-            { transform: `translate3d(${dx * 0.45}px, ${dy * 0.45 - 14}px, 0) scale(1.04) rotate(1deg)`, opacity: 1, offset: 0.45 },
+            { transform: 'translate3d(0, 0, 0) scale(0.9) rotate(5deg)', opacity: 0.6 },
+            { transform: `translate3d(${dx * 0.45}px, ${dy * 0.45 - 14}px, 0) scale(1.05) rotate(1deg)`, opacity: 1, offset: 0.45 },
             { transform: `translate3d(${dx}px, ${dy}px, 0) scale(1) rotate(0deg)`, opacity: 1 },
           ], { duration: flyMs, easing: 'cubic-bezier(0.22, 0.9, 0.32, 1)', fill: 'forwards' });
 
