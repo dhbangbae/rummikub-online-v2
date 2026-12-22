@@ -241,19 +241,21 @@
     function animateOpponentTileDraw(playerIdx, count = 1) {
       const seatEl = playersBar && playersBar.children[playerIdx];
       if (!seatEl) return;
-      const origin = getDrawOriginPoint();
       const targetRect = seatEl.getBoundingClientRect();
       if (targetRect.width <= 0 || targetRect.height <= 0) return;
 
-      const tileW = layoutMode === 'compact-portrait' ? 33 : 42;
+      const isTopStrip = layoutMode === 'compact-portrait';
+      const tileW = isTopStrip ? 33 : 42;
       const tileH = Math.round(tileW * 1.38);
-      const startX = origin.x - tileW / 2;
-      const startY = origin.y - tileH / 2;
       const endX = targetRect.left + targetRect.width / 2 - tileW / 2;
       const endY = targetRect.top + targetRect.height / 2 - tileH / 2;
+      const offsetX = isTopStrip ? 26 : 56;
+      const offsetY = isTopStrip ? 42 : -10;
+      const startX = endX + offsetX;
+      const startY = endY + offsetY;
       const dx = endX - startX;
       const dy = endY - startY;
-      const flyMs = 930;
+      const flyMs = 420;
       const clamped = Math.min(3, Math.max(1, count));
       opponentDrawAnimCount += clamped;
 
@@ -270,9 +272,9 @@
           activeTileAnimFlyers.push(flyer);
 
           const anim = flyer.animate([
-            { transform: 'translate3d(0, 0, 0) scale(0.8) rotate(8deg)', opacity: 0.92 },
-            { transform: `translate3d(${dx * 0.5}px, ${dy * 0.5 - 38}px, 0) scale(1.02) rotate(2deg)`, opacity: 1, offset: 0.5 },
-            { transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.55) rotate(-6deg)`, opacity: 0.15 },
+            { transform: 'translate3d(0, 0, 0) scale(0.88) rotate(6deg)', opacity: 0.25 },
+            { transform: `translate3d(${dx * 0.45}px, ${dy * 0.45 - 12}px, 0) scale(1.02) rotate(2deg)`, opacity: 1, offset: 0.45 },
+            { transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.62) rotate(-4deg)`, opacity: 0.15 },
           ], { duration: flyMs, easing: 'cubic-bezier(0.22, 0.88, 0.32, 1)', fill: 'forwards' });
 
           let finished = false;
@@ -296,7 +298,7 @@
           };
           anim.onfinish = finish;
           anim.oncancel = finish;
-        }, i * 300);
+        }, i * 160);
         activeTileAnimTimers.push(launchTimer);
       }
     }
