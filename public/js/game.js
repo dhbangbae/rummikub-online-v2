@@ -171,7 +171,7 @@
       if (!Array.isArray(addedIds) || addedIds.length === 0) return;
       isSelfDrawAnimActive = true;
       const isCompact = layoutMode === 'compact-portrait';
-      const flyMs = 380;
+      const flyMs = 190;
       let remaining = addedIds.length;
 
       addedIds.forEach((tileId, i) => {
@@ -235,7 +235,7 @@
           };
           anim.onfinish = finish;
           anim.oncancel = finish;
-        }, i * 150);
+        }, i * 85);
         activeTileAnimTimers.push(launchTimer);
       });
     }
@@ -257,7 +257,7 @@
       const startY = endY + offsetY;
       const dx = endX - startX;
       const dy = endY - startY;
-      const flyMs = 420;
+      const flyMs = 210;
       const clamped = Math.min(3, Math.max(1, count));
       opponentDrawAnimCount += clamped;
 
@@ -300,7 +300,7 @@
           };
           anim.onfinish = finish;
           anim.oncancel = finish;
-        }, i * 160);
+        }, i * 90);
         activeTileAnimTimers.push(launchTimer);
       }
     }

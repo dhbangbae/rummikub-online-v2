@@ -2696,9 +2696,9 @@ function animateAIMoveToTarget(room, ai, targetBoard, usedRackIds, metaInfo, onC
     if (room.phase !== 'playing' || room.players[room.currentPlayerIndex] !== ai) return;
     if (!ai.isAI && !ai.hasLeft && ai.connected) return;
 
-    const baseStepDelay = totalSteps <= 4 ? 760 : totalSteps <= 8 ? 610 : totalSteps <= 14 ? 490 : 390;
-    const baseSetPause = totalSteps <= 10 ? 600 : 400;
-    const baseEndPause = 1250;
+    const baseStepDelay = totalSteps <= 4 ? 608 : totalSteps <= 8 ? 488 : totalSteps <= 14 ? 392 : 312;
+    const baseSetPause = totalSteps <= 10 ? 480 : 320;
+    const baseEndPause = 1000;
 
     const rawDelays = actions.map((act, idx) => {
       const jitter = 0.84 + Math.random() * 0.34;
@@ -2739,13 +2739,13 @@ function animateAIMoveToTarget(room, ai, targetBoard, usedRackIds, metaInfo, onC
       }, scheduledAt);
       room.aiStepTimeouts.push(tId);
 
-      elapsed += Math.max(130, Math.round(rawDelays[idx].stepMs * scale));
+      elapsed += Math.max(105, Math.round(rawDelays[idx].stepMs * scale));
       if (rawDelays[idx].pauseMs > 0) {
-        elapsed += Math.max(110, Math.round(rawDelays[idx].pauseMs * scale));
+        elapsed += Math.max(90, Math.round(rawDelays[idx].pauseMs * scale));
       }
     });
 
-    const finalPause = Math.max(450, Math.round(baseEndPause * scale));
+    const finalPause = Math.max(360, Math.round(baseEndPause * scale));
     const finishId = setTimeout(() => {
       room.aiStepTimeouts = [];
       if (room.phase !== 'playing' || room.players[room.currentPlayerIndex] !== ai) return;
