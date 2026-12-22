@@ -209,6 +209,22 @@ function createAuthRouter() {
     }
   });
 
+  // 로그인 회원 아바타 변경
+  router.post('/avatar', async (req, res) => {
+    try {
+      const header = req.headers.authorization || '';
+      const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+      const member = await authService.getMemberFromToken(token);
+      if (!member) return res.status(401).json({ error: '로그인이 필요합니다.' });
+
+      const { avatarId } = req.body || {};
+      const result = await authService.updateMemberAvatar(member.id, avatarId);
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(400).json({ error: err.message || '아바타 변경에 실패했습니다.' });
+    }
+  });
+
   // 내 정보 조회 (토큰 기반)
   router.get('/me', async (req, res) => {
     try {

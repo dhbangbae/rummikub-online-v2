@@ -82,12 +82,20 @@ window.RummiAuth = (() => {
   function updateProfileUI() {
     const lobbyRatingBadge = document.getElementById('lobbyMyLevelBadge');
     const lobbyCoinBadge = document.getElementById('lobbyMyCoinBadge');
+    const lobbyAvatarBtn = document.getElementById('btnOpenAvatarPicker');
+    const lobbyAvatarTextBtn = document.getElementById('btnOpenAvatarPickerText');
+    const lobbyAvatarImg = document.getElementById('lobbyMyAvatarImg');
     const btnChangeNick = document.getElementById('btnChangeNickname');
     const btnLogoutLobby = document.getElementById('btnLogoutLobby');
     const hudProfileBadge = document.getElementById('hudProfileBadge');
 
     if (currentMember) {
       const myRating = Math.round(Number(currentMember.rating ?? 1000));
+      if (lobbyAvatarImg) {
+        lobbyAvatarImg.src = `/images/avatars/${currentMember.avatarId || 'avatar_01'}.png`;
+      }
+      if (lobbyAvatarBtn) lobbyAvatarBtn.classList.remove('hidden');
+      if (lobbyAvatarTextBtn) lobbyAvatarTextBtn.classList.remove('hidden');
       if (lobbyRatingBadge) {
         lobbyRatingBadge.textContent = `⭐ ${formatCoins(myRating)}`;
         lobbyRatingBadge.classList.remove('hidden');
@@ -103,6 +111,8 @@ window.RummiAuth = (() => {
         hudProfileBadge.classList.remove('hidden');
       }
     } else {
+      if (lobbyAvatarBtn) lobbyAvatarBtn.classList.add('hidden');
+      if (lobbyAvatarTextBtn) lobbyAvatarTextBtn.classList.add('hidden');
       if (lobbyRatingBadge) lobbyRatingBadge.classList.add('hidden');
       if (lobbyCoinBadge) lobbyCoinBadge.classList.add('hidden');
       if (btnChangeNick) btnChangeNick.classList.remove('hidden');
@@ -226,6 +236,57 @@ window.RummiAuth = (() => {
     if (inp) inp.value = currentMember.nickname || '';
     if (modal) modal.classList.remove('hidden');
     setTimeout(() => { inp?.focus(); inp?.select(); }, 60);
+  }
+
+  const ALL_AVATAR_IDS = Array.from({ length: 28 }, (_, i) => `avatar_${String(i + 1).padStart(2, '0')}`);
+
+  function openAvatarPickerModal() {
+    if (!currentMember) return;
+    const modal = document.getElementById('avatarPickerModal');
+    const grid = document.getElementById('avatarPickerGrid');
+    if (!modal || !grid) return;
+
+    const curId = currentMember.avatarId || '';
+    grid.innerHTML = ALL_AVATAR_IDS.map((aid) => {
+      const selected = aid === curId;
+      return `
+        <button type="button" data-avatar-id="${aid}" class="avatar-pick-btn relative aspect-square rounded-full overflow-hidden border-2 transition cursor-pointer hover:scale-105 active:scale-95 ${
+          selected ? 'border-amber-300 ring-2 ring-amber-400/80 shadow-[0_0_16px_rgba(251,191,36,0.75)]' : 'border-blue-400/45 hover:border-sky-300'
+        }">
+          <img src="/images/avatars/${aid}.png" alt="${aid}" class="w-full h-full object-cover rounded-full" loading="lazy" />
+          ${selected ? '<span class="absolute bottom-0.5 right-0.5 w-5 h-5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center shadow">✓</span>' : ''}
+        </button>
+      `;
+    }).join('');
+
+    grid.querySelectorAll('.avatar-pick-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const chosenId = btn.dataset.avatarId;
+        if (!chosenId) return;
+        btn.disabled = true;
+        try {
+          const data = await apiFetch('/api/auth/avatar', {
+            method: 'POST',
+            body: JSON.stringify({ avatarId: chosenId }),
+          });
+          if (data && data.member) {
+            currentMember = data.member;
+            updateProfileUI();
+            modal.classList.add('hidden');
+            if (window.RummiGame) {
+              window.RummiGame.enterLobbyAsAuthenticated(data.member);
+              window.RummiGame.showToast('🎭 캐릭터 아바타가 변경되었습니다!', 'success');
+            }
+          }
+        } catch (err) {
+          if (window.RummiGame) window.RummiGame.showToast(err.message || '아바타 변경 실패', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    modal.classList.remove('hidden');
   }
 
   function closeChangeNicknameModal() {
@@ -826,6 +887,13 @@ window.RummiAuth = (() => {
       }
     });
 
+    // 아바타 선택 모달 열기/닫기
+    document.getElementById('btnOpenAvatarPicker')?.addEventListener('click', openAvatarPickerModal);
+    document.getElementById('btnOpenAvatarPickerText')?.addEventListener('click', openAvatarPickerModal);
+    document.getElementById('btnCloseAvatarPicker')?.addEventListener('click', () => {
+      document.getElementById('avatarPickerModal')?.classList.add('hidden');
+    });
+
     // 로그아웃 버튼
     const btnLogout = document.getElementById('btnLogoutLobby');
     if (btnLogout) {
@@ -875,5 +943,6 @@ window.RummiAuth = (() => {
     wireEvents,
     openLeaderboardModal,
     openChangeNicknameModal,
+    openAvatarPickerModal,
   };
 })();

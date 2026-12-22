@@ -109,12 +109,22 @@ async function ensureAIProfiles() {
   }
 }
 
+const VALID_AVATAR_SET = new Set(
+  Array.from({ length: 28 }, (_, i) => `avatar_${String(i + 1).padStart(2, '0')}`)
+);
+
+function normalizeAvatarId(raw) {
+  const s = String(raw || '').trim();
+  return VALID_AVATAR_SET.has(s) ? s : null;
+}
+
 function toPublicMember(member) {
   if (!member) return null;
   return {
     id: member.id,
     nickname: member.nickname,
     isAI: Boolean(member.isAI),
+    avatarId: normalizeAvatarId(member.avatarId),
     phoneMasked: member.phone ? member.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1-****-$2') : '',
     phone: member.phone || '',
     rating: Math.round(Number(member.rating ?? INITIAL_RATING)),
@@ -372,6 +382,22 @@ async function updateMemberNickname(memberId, rawNickname) {
   return {
     token: createAuthToken(updated || { ...member, nickname: cleanNick }),
     member: toPublicMember(updated || { ...member, nickname: cleanNick }),
+  };
+}
+
+async function updateMemberAvatar(memberId, rawAvatarId) {
+  if (!memberId) throw new Error('로그인이 필요합니다.');
+  const member = await db.getDocById(COLLECTIONS.MEMBERS, memberId);
+  if (!member || member.isAI) throw new Error('회원 정보를 찾을 수 없습니다.');
+
+  const cleanAvatar = normalizeAvatarId(rawAvatarId);
+  if (!cleanAvatar) throw new Error('올바른 아바타를 선택해 주세요.');
+
+  const updated = await db.updateDocById(COLLECTIONS.MEMBERS, member.id, {
+    avatarId: cleanAvatar,
+  });
+  return {
+    member: toPublicMember(updated || { ...member, avatarId: cleanAvatar }),
   };
 }
 
@@ -694,6 +720,8 @@ module.exports = {
   completeKakaoSignup,
   linkKakaoToExistingMember,
   updateMemberNickname,
+  updateMemberAvatar,
+  normalizeAvatarId,
   loginOrRegisterWithKakao,
   getMemberFromToken,
   getMemberById,

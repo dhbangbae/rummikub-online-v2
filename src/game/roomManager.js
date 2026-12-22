@@ -145,6 +145,12 @@ const lobbyMessages = [];
 const MAX_LOBBY_MESSAGES = 60;
 
 // ==================== LOBBY CHAT & ROOM LIST HELPERS ====================
+const AI_DEFAULT_AVATARS = {
+  Congo: 'avatar_15',
+  Daphne: 'avatar_12',
+  Vera: 'avatar_27',
+};
+
 function getLobbyUsersList() {
   const bySid = new Map();
   for (const u of lobbyUsers.values()) {
@@ -152,6 +158,7 @@ function getLobbyUsersList() {
       sessionId: u.sessionId,
       name: u.name,
       isMember: Boolean(u.isMember),
+      avatarId: u.avatarId || null,
       level: u.level || null,
       coins: typeof u.coins === 'number' ? u.coins : null,
     });
@@ -300,6 +307,7 @@ function buildRoomPayloadFor(room, targetSessionId) {
       sessionId: p.sessionId,
       name: p.name,
       isAI: p.isAI,
+      avatarId: p.isAI ? (AI_DEFAULT_AVATARS[p.name] || 'avatar_01') : (p.avatarId || null),
       isMember: Boolean(p.memberId),
       level: p.level || null,
       coins: typeof p.coins === 'number' ? p.coins : null,
@@ -1552,12 +1560,14 @@ io.on('connection', (socket) => {
         enforceSingleMemberSession(member.id, socket, sid || socket.data.sessionId || socket.id);
         socket.data.memberId = member.id;
         socket.data.isMember = true;
+        socket.data.avatarId = member.avatarId || null;
         socket.data.level = member.level;
         socket.data.coins = member.coins;
         return {
           name: member.nickname,
           memberId: member.id,
           isMember: true,
+          avatarId: member.avatarId || null,
           level: member.level,
           coins: member.coins,
         };
@@ -1567,12 +1577,14 @@ io.on('connection', (socket) => {
       const member = await authService.getMemberById(socket.data.memberId);
       if (member) {
         enforceSingleMemberSession(member.id, socket, sid || socket.data.sessionId || socket.id);
+        socket.data.avatarId = member.avatarId || null;
         socket.data.level = member.level;
         socket.data.coins = member.coins;
         return {
           name: member.nickname,
           memberId: member.id,
           isMember: true,
+          avatarId: member.avatarId || null,
           level: member.level,
           coins: member.coins,
         };
@@ -1580,10 +1592,11 @@ io.on('connection', (socket) => {
     }
     socket.data.memberId = null;
     socket.data.isMember = false;
+    socket.data.avatarId = null;
     socket.data.level = null;
     socket.data.coins = null;
     const cleanName = String(rawName || socket.data.playerName || '게스트').trim().slice(0, 14) || '게스트';
-    return { name: cleanName, memberId: null, isMember: false, level: null, coins: null };
+    return { name: cleanName, memberId: null, isMember: false, avatarId: null, level: null, coins: null };
   }
 
   function enforceSingleMemberSession(memberId, currentSocket, currentSid) {
@@ -1638,6 +1651,7 @@ io.on('connection', (socket) => {
         name: cleanName,
         socketId: socket.id,
         isMember: identity.isMember,
+        avatarId: identity.avatarId || null,
         level: identity.level,
         coins: identity.coins,
       });
@@ -1656,6 +1670,7 @@ io.on('connection', (socket) => {
         ok: true,
         name: cleanName,
         isMember: identity.isMember,
+        avatarId: identity.avatarId || null,
         level: identity.level,
         coins: identity.coins,
         messages: lobbyMessages,
@@ -1735,6 +1750,7 @@ io.on('connection', (socket) => {
           socketId: socket.id,
           name: cleanName,
           memberId: identity.memberId,
+          avatarId: identity.avatarId || null,
           level: identity.level,
           coins: identity.coins,
           isAI: false,
@@ -2272,6 +2288,7 @@ io.on('connection', (socket) => {
             socketId: socket.id,
             name: cleanName,
             memberId: identity.memberId,
+            avatarId: identity.avatarId || null,
             level: identity.level,
             coins: identity.coins,
             isAI: false,

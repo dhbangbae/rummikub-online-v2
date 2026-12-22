@@ -274,9 +274,13 @@
             <span id="lobbyOnlineBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/55 text-emerald-200 text-[11px] lg:text-xs font-normal shrink-0">접속 1명</span>
           </div>
           <div class="lobby-sub-text flex items-center gap-2 text-[11px] text-blue-200/90 mt-1 flex-wrap">
+            <button id="btnOpenAvatarPicker" type="button" class="hidden w-7 h-7 rounded-full border border-amber-300/75 overflow-hidden bg-slate-900 shrink-0 shadow hover:scale-105 active:scale-95 transition" title="아바타 변경">
+              <img id="lobbyMyAvatarImg" src="/images/avatars/avatar_01.png" alt="내 아바타" class="w-full h-full object-cover rounded-full" />
+            </button>
             <span id="lobbyMyLevelBadge" class="hidden px-2 py-0.5 rounded-full level-pill text-sky-200 font-medium text-[10px] lg:text-xs tabular-nums">⭐ 1000</span>
             <span><span id="lobbyMyName" class="text-amber-300 font-medium">플레이어</span></span>
             <span id="lobbyMyCoinBadge" class="hidden px-2.5 py-0.5 rounded-full coin-pill text-amber-200 font-medium text-[10px] lg:text-xs tabular-nums">🪙 10,000</span>
+            <button id="btnOpenAvatarPickerText" type="button" class="hidden underline text-amber-200 hover:text-amber-100 font-normal">아바타</button>
             <button id="btnChangeNickname" type="button" class="underline text-sky-300 hover:text-sky-200 font-normal">변경</button>
             <button id="btnLogoutLobby" type="button" class="hidden underline text-rose-300 hover:text-rose-200 font-normal">로그아웃</button>
           </div>
@@ -640,6 +644,23 @@
         <div id="changeNicknameError" class="hidden text-center text-xs font-medium text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-lg px-3 py-2"></div>
         <button id="btnSubmitChangeNickname" type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-medium text-sm shadow-lg transition">닉네임 변경하기</button>
       </form>
+    </div>
+  </div>
+
+  <!-- AVATAR PICKER MODAL (28종 캐릭터 아바타 선택) -->
+  <div id="avatarPickerModal" class="hidden fixed inset-0 z-[92] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-lg max-h-[88dvh] flex flex-col rounded-2xl bg-[#0b2759] border border-amber-400/60 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-gradient-to-b from-[#17468f] to-[#0b2759] border-b border-blue-400/30 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-base">🎭</span>
+          <h3 class="text-sm sm:text-base font-medium text-white">내 캐릭터 아바타 선택</h3>
+        </div>
+        <button id="btnCloseAvatarPicker" type="button" class="px-2.5 py-1 rounded-lg bg-blue-900 hover:bg-blue-800 border border-blue-400/35 text-xs font-medium text-blue-100">닫기 ✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto custom-scroll flex-1 min-h-0">
+        <p class="text-[11px] text-blue-200/85 mb-3 text-center">원하는 캐릭터를 클릭하면 게임 플레이 시 내 원형 프로필에 꽉 차게 표시됩니다.</p>
+        <div id="avatarPickerGrid" class="grid grid-cols-4 sm:grid-cols-7 gap-2.5"></div>
+      </div>
     </div>
   </div>
 
