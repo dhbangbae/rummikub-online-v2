@@ -3059,11 +3059,10 @@
       computeBoardDimensions(false);
       if (window.RummiAuth) {
         window.RummiAuth.wireEvents();
+        window.RummiAuth.setAuthTab('login');
         const restored = await window.RummiAuth.restoreSessionIfAny();
         if (restored) {
           enterLobbyAsAuthenticated(window.RummiAuth.getMember());
-        } else {
-          window.RummiAuth.setAuthTab('login');
         }
       }
       if (window.RummiTournament) {

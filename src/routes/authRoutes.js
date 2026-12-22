@@ -138,7 +138,9 @@ function createAuthRouter() {
       });
       const tokenData = await tokenRes.json().catch(() => ({}));
       if (!tokenRes.ok || !tokenData.access_token) {
-        const msg = tokenData.error_description || tokenData.error || '카카오 토큰 발급에 실패했습니다.';
+        console.error('[KakaoTokenError]', tokenRes.status, tokenData);
+        const errCode = tokenData.error_code ? `[${tokenData.error_code}] ` : '';
+        const msg = `${errCode}${tokenData.error_description || tokenData.error || '카카오 토큰 발급에 실패했습니다.'}`;
         return res.redirect('/?kakao_error=' + encodeURIComponent(msg));
       }
 
