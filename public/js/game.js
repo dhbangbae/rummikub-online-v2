@@ -79,8 +79,8 @@
 
       tileEls.forEach((el) => el.classList.add('deal-waiting'));
       const dropDist = layoutMode === 'compact-portrait' ? 120 : 165;
-      const staggerMs = 76;
-      const dropMs = 235;
+      const staggerMs = 152;
+      const dropMs = 470;
 
       tileEls.forEach((tileEl, i) => {
         const startTimer = setTimeout(() => {
@@ -114,7 +114,7 @@
             if (tileEl.isConnected) {
               tileEl.classList.remove('deal-waiting');
               tileEl.classList.add('deal-landed');
-              const cleanLand = setTimeout(() => tileEl.classList.remove('deal-landed'), 220);
+              const cleanLand = setTimeout(() => tileEl.classList.remove('deal-landed'), 360);
               activeTileAnimTimers.push(cleanLand);
             }
             playDealTile(i, false);
@@ -128,7 +128,7 @@
     function animateSelfTileDraw(addedIds) {
       if (!Array.isArray(addedIds) || addedIds.length === 0) return;
       const origin = getDrawOriginPoint();
-      const flyMs = 285;
+      const flyMs = 570;
 
       addedIds.forEach((tileId, i) => {
         const tileEl = woodRack.querySelector(`.rk-tile[data-tile-id="${tileId}"]`);
@@ -180,7 +180,7 @@
           };
           anim.onfinish = finish;
           anim.oncancel = finish;
-        }, i * 110);
+        }, i * 220);
         activeTileAnimTimers.push(launchTimer);
       });
     }
@@ -200,7 +200,7 @@
       const endY = targetRect.top + targetRect.height / 2 - tileH / 2;
       const dx = endX - startX;
       const dy = endY - startY;
-      const flyMs = 310;
+      const flyMs = 620;
       const clamped = Math.min(3, Math.max(1, count));
 
       for (let i = 0; i < clamped; i++) {
@@ -237,7 +237,7 @@
           };
           anim.onfinish = finish;
           anim.oncancel = finish;
-        }, i * 100);
+        }, i * 200);
         activeTileAnimTimers.push(launchTimer);
       }
     }

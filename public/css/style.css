@@ -334,7 +334,7 @@
   opacity: 0 !important;
 }
 .rk-tile.deal-landed {
-  animation: rkDealLand 0.19s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+  animation: rkDealLand 0.32s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
 }
 @keyframes rkDealLand {
   0% { transform: translateY(-6px) scale(1.05); opacity: 0.75; }
