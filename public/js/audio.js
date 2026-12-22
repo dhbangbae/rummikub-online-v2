@@ -3,15 +3,30 @@
 window.RummiAudio = (() => {
   let audioCtx = null;
   let soundEnabled = true;
+  const countdownBuffers = {};
+  let countdownPreloadStarted = false;
 
   function isEnabled() { return soundEnabled; }
   function setEnabled(val) { soundEnabled = Boolean(val); if (soundEnabled) ensureAudio(); }
   function toggle() { soundEnabled = !soundEnabled; if (soundEnabled) ensureAudio(); return soundEnabled; }
 
+  function preloadCountdownVoices(ctx) {
+    if (countdownPreloadStarted || !ctx) return;
+    countdownPreloadStarted = true;
+    [5, 4, 3, 2, 1].forEach((sec) => {
+      fetch(`/audio/${sec}.mp3`)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => (buf ? ctx.decodeAudioData(buf) : null))
+        .then((decoded) => { if (decoded) countdownBuffers[sec] = decoded; })
+        .catch(() => {});
+    });
+  }
+
   function ensureAudio() {
     if (!soundEnabled) return null;
     if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    if (audioCtx) preloadCountdownVoices(audioCtx);
     return audioCtx;
   }
   function playClack(isMagnet = false) {
@@ -147,9 +162,54 @@ window.RummiAudio = (() => {
     setTimeout(() => playDealTile(Math.floor(Math.random() * 10), soft), 220);
   }
 
+  function playTimerTenSecAlert() {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const now = ctx.currentTime;
+    [880, 659.25, 554.37].forEach((freq, i) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      const t0 = now + i * 0.12;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(0.22, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.01, t0 + 0.35);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 0.4);
+    });
+  }
+
+  function playCountdownVoice(seconds) {
+    const ctx = ensureAudio(); if (!ctx) return false;
+    const buffer = countdownBuffers[seconds];
+    if (buffer) {
+      try {
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(ctx.destination);
+        source.start(0);
+        return true;
+      } catch (_e) {}
+    }
+    // Fallback two-tone chime if voice buffer is still decoding
+    const now = ctx.currentTime;
+    [880, 659.25].forEach((freq, i) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      const t0 = now + i * 0.15;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(0.2, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.01, t0 + 0.3);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(t0); osc.stop(t0 + 0.4);
+    });
+    return false;
+  }
+
   return {
     isEnabled, setEnabled, toggle, ensureAudio,
     playClack, playDealTile, playTileSlide, playTileDraw,
+    playTimerTenSecAlert, playCountdownVoice,
     playHoldStage, playTick, playMyTurnAlert,
     playSuccessChord, playVictoryFanfare, playErrorBuzz,
   };

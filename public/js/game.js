@@ -37,6 +37,8 @@
       playClack,
       playDealTile,
       playTileSlide,
+      playTimerTenSecAlert,
+      playCountdownVoice,
       playHoldStage,
       playTick,
       playMyTurnAlert,
@@ -2941,12 +2943,14 @@
       socket.on('room:state', (payload) => { resyncInFlight = false; lastTimerTickAt = Date.now(); applyServerRoomState(payload); });
       socket.on('room:toast', ({ msg, tone }) => { if (msg) showToast(msg, tone || 'info'); });
       socket.on('room:closed', ({ message } = {}) => { closeConfirmModal(); leaveToLobby(false); showToast(message || '방이 종료되었습니다.', 'info'); });
+      let lastTimerSoundKey = '';
       socket.on('game:timer', ({ timeLeft, currentPlayerIndex }) => {
         lastTimerTickAt = Date.now();
         const prevPlayerIndex = state.currentPlayerIndex;
         state.timeLeft = timeLeft; state.currentPlayerIndex = currentPlayerIndex;
         updateTimerDisplay();
         if (prevPlayerIndex !== currentPlayerIndex && state.phase === 'playing') {
+          lastTimerSoundKey = '';
           renderPlayersSidebar(); renderPoolAndStatus(); updateControls();
           if (!interact.active) requestRoomResync();
         }
@@ -2954,7 +2958,14 @@
           const curr = state.players[currentPlayerIndex], viewed = state.players[state.spectatorViewingIdx] || state.players[0];
           if (curr) spectatorStatusInfo.textContent = viewed ? `${viewed.name}님의 패 (${typeof viewed.tileCount === 'number' ? viewed.tileCount : 0}장) · 차례: ${curr.name} (${Math.max(0, timeLeft)}초)` : `${curr.name}님의 차례 (${Math.max(0, timeLeft)}초)`;
         }
-        if (isMyTurn()) { if (timeLeft <= 5 && timeLeft > 0) playTick(true); else if (timeLeft <= 10 && timeLeft > 5) playTick(false); }
+        if (isMyTurn()) {
+          const soundKey = `${currentPlayerIndex}:${timeLeft}`;
+          if (soundKey !== lastTimerSoundKey) {
+            lastTimerSoundKey = soundKey;
+            if (timeLeft === 10) playTimerTenSecAlert();
+            else if (timeLeft <= 5 && timeLeft > 0) playCountdownVoice(timeLeft);
+          }
+        }
       });
       socket.on('game:redealTimer', ({ timeLeft }) => {
         lastTimerTickAt = Date.now();
