@@ -50,6 +50,10 @@
     // ==================== TILE DEAL & DRAW ANIMATIONS ====================
     let activeTileAnimTimers = [];
     let activeTileAnimFlyers = [];
+    const hiddenAnimatingTileIds = new Set();
+    let isDealAnimActive = false;
+    let isSelfDrawAnimActive = false;
+
     function clearTileAnimations() {
       for (const tid of activeTileAnimTimers) clearTimeout(tid);
       activeTileAnimTimers = [];
@@ -57,6 +61,9 @@
         if (el && el.parentNode) el.parentNode.removeChild(el);
       }
       activeTileAnimFlyers = [];
+      hiddenAnimatingTileIds.clear();
+      isDealAnimActive = false;
+      isSelfDrawAnimActive = false;
       document.querySelectorAll('#woodRack .rk-tile.deal-waiting').forEach((el) => {
         el.classList.remove('deal-waiting');
       });
@@ -74,22 +81,31 @@
       return { x: window.innerWidth - 44, y: window.innerHeight - 90 };
     }
 
-    function playInitialDealAnimation() {
-      clearTileAnimations();
-      const tileEls = Array.from(woodRack.querySelectorAll('.rk-tile'));
-      if (tileEls.length === 0) return;
+    function playInitialDealAnimation(tileIds) {
+      const ids = Array.isArray(tileIds) && tileIds.length > 0
+        ? tileIds
+        : Array.from(woodRack.querySelectorAll('.rk-tile')).map((el) => Number(el.dataset.tileId));
+      if (ids.length === 0) { isDealAnimActive = false; return; }
 
-      tileEls.forEach((el) => el.classList.add('deal-waiting'));
+      isDealAnimActive = true;
       const dropDist = layoutMode === 'compact-portrait' ? 120 : 165;
       const staggerMs = 152;
       const dropMs = 470;
+      let remaining = ids.length;
 
-      tileEls.forEach((tileEl, i) => {
+      ids.forEach((tileId, i) => {
         const startTimer = setTimeout(() => {
-          if (!tileEl.isConnected) return;
+          const tileEl = woodRack.querySelector(`.rk-tile[data-tile-id="${tileId}"]`);
+          if (!tileEl) {
+            hiddenAnimatingTileIds.delete(tileId);
+            if (--remaining <= 0) isDealAnimActive = false;
+            return;
+          }
           const rect = tileEl.getBoundingClientRect();
           if (rect.width <= 0 || rect.height <= 0) {
+            hiddenAnimatingTileIds.delete(tileId);
             tileEl.classList.remove('deal-waiting');
+            if (--remaining <= 0) isDealAnimActive = false;
             return;
           }
 
@@ -113,13 +129,16 @@
             if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
             const idx = activeTileAnimFlyers.indexOf(flyer);
             if (idx !== -1) activeTileAnimFlyers.splice(idx, 1);
-            if (tileEl.isConnected) {
-              tileEl.classList.remove('deal-waiting');
-              tileEl.classList.add('deal-landed');
-              const cleanLand = setTimeout(() => tileEl.classList.remove('deal-landed'), 360);
+            hiddenAnimatingTileIds.delete(tileId);
+            const curEl = woodRack.querySelector(`.rk-tile[data-tile-id="${tileId}"]`);
+            if (curEl) {
+              curEl.classList.remove('deal-waiting');
+              curEl.classList.add('deal-landed');
+              const cleanLand = setTimeout(() => curEl.classList.remove('deal-landed'), 360);
               activeTileAnimTimers.push(cleanLand);
             }
             playDealTile(i, false);
+            if (--remaining <= 0) isDealAnimActive = false;
           }, dropMs);
           activeTileAnimTimers.push(landTimer);
         }, i * staggerMs);
@@ -129,19 +148,24 @@
 
     function animateSelfTileDraw(addedIds) {
       if (!Array.isArray(addedIds) || addedIds.length === 0) return;
+      isSelfDrawAnimActive = true;
       const origin = getDrawOriginPoint();
       const flyMs = 570;
+      let remaining = addedIds.length;
 
       addedIds.forEach((tileId, i) => {
-        const tileEl = woodRack.querySelector(`.rk-tile[data-tile-id="${tileId}"]`);
-        if (!tileEl) return;
-        tileEl.classList.add('deal-waiting');
-
         const launchTimer = setTimeout(() => {
-          if (!tileEl.isConnected) return;
+          const tileEl = woodRack.querySelector(`.rk-tile[data-tile-id="${tileId}"]`);
+          if (!tileEl) {
+            hiddenAnimatingTileIds.delete(tileId);
+            if (--remaining <= 0) isSelfDrawAnimActive = false;
+            return;
+          }
           const rect = tileEl.getBoundingClientRect();
           if (rect.width <= 0 || rect.height <= 0) {
+            hiddenAnimatingTileIds.delete(tileId);
             tileEl.classList.remove('deal-waiting');
+            if (--remaining <= 0) isSelfDrawAnimActive = false;
             return;
           }
           playTileSlide(false);
@@ -168,17 +192,23 @@
             { transform: `translate3d(${dx}px, ${dy}px, 0) scale(1) rotate(0deg)`, opacity: 1 },
           ], { duration: flyMs, easing: 'cubic-bezier(0.22, 0.9, 0.32, 1)', fill: 'forwards' });
 
+          let finished = false;
           const finish = () => {
+            if (finished) return;
+            finished = true;
             if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
             const fIdx = activeTileAnimFlyers.indexOf(flyer);
             if (fIdx !== -1) activeTileAnimFlyers.splice(fIdx, 1);
-            if (tileEl.isConnected) {
-              tileEl.classList.remove('deal-waiting');
-              tileEl.classList.add('newly-drawn');
-              const clean = setTimeout(() => tileEl.classList.remove('newly-drawn'), 1300);
+            hiddenAnimatingTileIds.delete(tileId);
+            const curEl = woodRack.querySelector(`.rk-tile[data-tile-id="${tileId}"]`);
+            if (curEl) {
+              curEl.classList.remove('deal-waiting');
+              curEl.classList.add('newly-drawn');
+              const clean = setTimeout(() => curEl.classList.remove('newly-drawn'), 1300);
               activeTileAnimTimers.push(clean);
             }
             playDealTile(i + 3, false);
+            if (--remaining <= 0) isSelfDrawAnimActive = false;
           };
           anim.onfinish = finish;
           anim.oncancel = finish;
@@ -1010,6 +1040,7 @@
     }
     function sortRackByRun() {
       if (state.phase !== 'playing' || state.isSpectator) return;
+      clearTileAnimations();
       clearLifted(); const runPass = extractMadeRuns(getMyRackTiles());
       placeSortedGroupsOnMyRack(runPass.made, [...runPass.remaining].sort(compareByRun));
       playClack(true); renderRack(); syncRackOrderToServer();
@@ -1017,6 +1048,7 @@
     }
     function sortRackByGroup() {
       if (state.phase !== 'playing' || state.isSpectator) return;
+      clearTileAnimations();
       clearLifted(); const grpPass = extractMadeGroups(getMyRackTiles());
       placeSortedGroupsOnMyRack(grpPass.made, [...grpPass.remaining].sort(compareByGroup));
       playClack(true); renderRack(); syncRackOrderToServer();
@@ -1821,12 +1853,12 @@
     }
 
     // ==================== RENDERING ====================
-    function renderAll() {
+    function renderAll(options = {}) {
       updateLayoutMode();
       applySpectatorLayoutVisibility();
       renderPlayersSidebar();
       renderPoolAndStatus();
-      renderRack();
+      if (!options.skipRackRender) renderRack();
       if (!interact.isDragging) optimizeBoardForMobile();
       computeBoardDimensions(interact.isDragging);
       renderBoard();
@@ -2048,7 +2080,6 @@
     }
 
     function renderRack() {
-      clearTileAnimations();
       rackRow0.innerHTML = ''; rackRow1.innerHTML = '';
       if (state.phase === 'lobby' || state.phase === 'waiting') return;
       let displayRack;
@@ -2073,7 +2104,7 @@
         slot.style.width = `${tileW + 1}px`; slot.style.height = `${tileH + 1}px`; slot.dataset.rackIdx = String(i);
         const tile = displayRack[i];
         if (tile) {
-          const el = buildTileElement(tile, tileW, tileH);
+          const el = buildTileElement(tile, tileW, tileH, hiddenAnimatingTileIds.has(tile.id) ? 'deal-waiting' : '');
           if (state.isSpectator) el.style.cursor = 'default';
           else {
             const handleDown = (e) => { if (state.phase === 'playing' && !state.isSpectator) onTilePointerDown(e, 'rack', tile, { idx: i }, el); };
@@ -2859,6 +2890,7 @@
       }
 
       if (state.phase === 'waiting') {
+        clearTileAnimations();
         stopVictoryEffects(); applySpectatorLayoutVisibility(); renderRedealOverlay();
         nicknameModal.classList.add('hidden'); gameOverModal.classList.add('hidden');
         chatLobbyModal.classList.remove('hidden');
@@ -2869,34 +2901,52 @@
       } else if (state.phase === 'playing') {
         stopVictoryEffects(); lastTimerTickAt = Date.now();
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); closeAllLobbyRightPanels(); gameOverModal.classList.add('hidden');
-        ensurePersistentChatVisibleForRoom(payload, prevPhase); renderAll();
+        ensurePersistentChatVisibleForRoom(payload, prevPhase);
 
         const boardHasTiles = state.board.some((row) => Array.isArray(row) && row.some(Boolean));
         const curRackTiles = state.myRack.filter(Boolean);
         const curRackIds = curRackTiles.map((t) => t.id);
         const addedSelfIds = curRackIds.filter((id) => !prevRackIds.has(id));
         const overlapCount = curRackIds.length - addedSelfIds.length;
+        const rackIdsUnchanged = prevRackIds.size === curRackIds.length && addedSelfIds.length === 0;
         const isInitialDeal = !state.isSpectator && (
           (prevPhase !== 'playing' && !boardHasTiles && curRackTiles.length >= 10) ||
           (prevPhase === 'playing' && !boardHasTiles && prevRackIds.size >= 10 && curRackTiles.length >= 10 && overlapCount === 0)
         );
+        const isPoolDecreased = prevPhase === 'playing' && typeof prevPoolCount === 'number' && state.poolCount < prevPoolCount;
+        const isSelfDraw = !isInitialDeal && isPoolDecreased && !state.isSpectator && addedSelfIds.length > 0 && addedSelfIds.length <= 3;
 
         if (isInitialDeal) {
-          requestAnimationFrame(() => playInitialDealAnimation());
-        } else if (prevPhase === 'playing' && typeof prevPoolCount === 'number' && state.poolCount < prevPoolCount) {
-          if (!state.isSpectator && addedSelfIds.length > 0 && addedSelfIds.length <= 3) {
-            requestAnimationFrame(() => animateSelfTileDraw(addedSelfIds));
-          }
+          clearTileAnimations();
+          curRackIds.forEach((id) => hiddenAnimatingTileIds.add(id));
+          isDealAnimActive = true;
+          renderAll();
+          woodRack.getBoundingClientRect();
+          playInitialDealAnimation(curRackIds);
+        } else if (isSelfDraw) {
+          addedSelfIds.forEach((id) => hiddenAnimatingTileIds.add(id));
+          isSelfDrawAnimActive = true;
+          renderAll();
+          woodRack.getBoundingClientRect();
+          animateSelfTileDraw(addedSelfIds);
+        } else if ((isDealAnimActive || isSelfDrawAnimActive) && rackIdsUnchanged) {
+          renderAll({ skipRackRender: true });
+        } else {
+          renderAll();
+        }
+
+        if (!isInitialDeal && isPoolDecreased) {
           state.players.forEach((p, idx) => {
             if (idx === state.myPlayerIndex && !state.isSpectator) return;
             const prevCnt = prevPlayerTileCounts[idx];
             const curCnt = typeof p.tileCount === 'number' ? p.tileCount : 0;
             if (typeof prevCnt === 'number' && curCnt > prevCnt && curCnt - prevCnt <= 3) {
-              requestAnimationFrame(() => animateOpponentTileDraw(idx, curCnt - prevCnt));
+              animateOpponentTileDraw(idx, curCnt - prevCnt);
             }
           });
         }
       } else if (state.phase === 'gameover') {
+        clearTileAnimations();
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); closeAllLobbyRightPanels();
         ensurePersistentChatVisibleForRoom(payload, prevPhase); renderAll(); renderGameOver(state.gameOverData);
       }
