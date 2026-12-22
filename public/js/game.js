@@ -938,7 +938,7 @@
       while (state.myRack.length < targetLen) state.myRack.push(null);
       if (state.myRack.length % 2 !== 0) state.myRack.push(null);
     }
-    function addTileToMyRack(tile) { ensureMyRackCapacity(); const idx = state.myRack.indexOf(null); if (idx !== -1) state.myRack[idx] = tile; else state.myRack.push(tile); }
+    function addTileToMyRack(tile) { ensureMyRackCapacity(); const idx = state.myRack.lastIndexOf(null); if (idx !== -1) state.myRack[idx] = tile; else state.myRack.push(tile); }
 
     function validateSet(tiles) {
       if (!tiles || tiles.length < 3) return { valid: false, type: null, points: 0 };

@@ -477,7 +477,7 @@ function finishRedealCheckAndStartFirstTurn(room, toast = null) {
   }
   room.redealState = null;
   if (toast) io.to(room.code).emit('room:toast', toast);
-  startTurn(room);
+  startTurn(room, true);
 }
 
 function startInitialDealFlow(room, initialToasts = []) {
@@ -555,7 +555,7 @@ function startInitialDealFlow(room, initialToasts = []) {
   }
 
   // 3) 해당자 없으면 바로 첫 턴 시작
-  startTurn(room);
+  startTurn(room, true);
 }
 
 function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requestedMode = null) {
@@ -756,7 +756,7 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
   return { ok: true };
 }
 
-function startTurn(room) {
+function startTurn(room, isFirstTurnAfterDeal = false) {
   clearRoomTimers(room);
   room.redealState = null;
   const player = room.players[room.currentPlayerIndex];
@@ -804,6 +804,7 @@ function startTurn(room) {
   }, 1000);
 
   if (player.isAI || player.hasLeft) {
+    const aiStartDelayMs = isFirstTurnAfterDeal ? 5500 : 320;
     room.aiTimeout = setTimeout(() => {
       try {
         executeAITurn(room);
@@ -816,7 +817,7 @@ function startTurn(room) {
           advanceToNextPlayer(room);
         }
       }
-    }, 320);
+    }, aiStartDelayMs);
   } else if (!player.connected) {
     room.aiTimeout = setTimeout(() => {
       try {
