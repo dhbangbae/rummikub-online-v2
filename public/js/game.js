@@ -35,6 +35,8 @@
     const {
       ensureAudio,
       playClack,
+      playDealTile,
+      playTileSlide,
       playHoldStage,
       playTick,
       playMyTurnAlert,
@@ -42,6 +44,203 @@
       playVictoryFanfare,
       playErrorBuzz,
     } = window.RummiAudio;
+
+    // ==================== TILE DEAL & DRAW ANIMATIONS ====================
+    let activeTileAnimTimers = [];
+    let activeTileAnimFlyers = [];
+    function clearTileAnimations() {
+      for (const tid of activeTileAnimTimers) clearTimeout(tid);
+      activeTileAnimTimers = [];
+      for (const el of activeTileAnimFlyers) {
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+      }
+      activeTileAnimFlyers = [];
+      document.querySelectorAll('#woodRack .rk-tile.deal-waiting').forEach((el) => {
+        el.classList.remove('deal-waiting');
+      });
+    }
+
+    function getDrawOriginPoint() {
+      if (btnEndTurn && !btnEndTurn.closest('.hidden') && btnEndTurn.offsetWidth > 0) {
+        const r = btnEndTurn.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      if (boardViewport && boardViewport.offsetWidth > 0) {
+        const r = boardViewport.getBoundingClientRect();
+        return { x: r.right - 28, y: r.bottom - 36 };
+      }
+      return { x: window.innerWidth - 44, y: window.innerHeight - 90 };
+    }
+
+    function playInitialDealAnimation() {
+      clearTileAnimations();
+      const tileEls = Array.from(woodRack.querySelectorAll('.rk-tile'));
+      if (tileEls.length === 0) return;
+
+      tileEls.forEach((el) => el.classList.add('deal-waiting'));
+      const dropDist = layoutMode === 'compact-portrait' ? 120 : 165;
+      const staggerMs = 76;
+      const dropMs = 235;
+
+      tileEls.forEach((tileEl, i) => {
+        const startTimer = setTimeout(() => {
+          if (!tileEl.isConnected) return;
+          const rect = tileEl.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) {
+            tileEl.classList.remove('deal-waiting');
+            return;
+          }
+
+          const flyer = document.createElement('div');
+          flyer.className = 'rk-deal-flyer';
+          flyer.style.left = `${rect.left}px`;
+          flyer.style.top = `${rect.top}px`;
+          flyer.style.width = `${rect.width}px`;
+          flyer.style.height = `${rect.height}px`;
+          flyer.style.opacity = '0.32';
+          flyer.style.transform = `translate3d(0, ${-dropDist}px, 0) scale(0.94)`;
+          document.body.appendChild(flyer);
+          activeTileAnimFlyers.push(flyer);
+
+          flyer.getBoundingClientRect();
+          flyer.style.transition = `transform ${dropMs}ms cubic-bezier(0.24, 0.86, 0.34, 1), opacity ${Math.round(dropMs * 0.72)}ms ease-out`;
+          flyer.style.opacity = '0.96';
+          flyer.style.transform = 'translate3d(0, 0, 0) scale(1)';
+
+          const landTimer = setTimeout(() => {
+            if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
+            const idx = activeTileAnimFlyers.indexOf(flyer);
+            if (idx !== -1) activeTileAnimFlyers.splice(idx, 1);
+            if (tileEl.isConnected) {
+              tileEl.classList.remove('deal-waiting');
+              tileEl.classList.add('deal-landed');
+              const cleanLand = setTimeout(() => tileEl.classList.remove('deal-landed'), 220);
+              activeTileAnimTimers.push(cleanLand);
+            }
+            playDealTile(i, false);
+          }, dropMs);
+          activeTileAnimTimers.push(landTimer);
+        }, i * staggerMs);
+        activeTileAnimTimers.push(startTimer);
+      });
+    }
+
+    function animateSelfTileDraw(addedIds) {
+      if (!Array.isArray(addedIds) || addedIds.length === 0) return;
+      const origin = getDrawOriginPoint();
+      const flyMs = 285;
+
+      addedIds.forEach((tileId, i) => {
+        const tileEl = woodRack.querySelector(`.rk-tile[data-tile-id="${tileId}"]`);
+        if (!tileEl) return;
+        tileEl.classList.add('deal-waiting');
+
+        const launchTimer = setTimeout(() => {
+          if (!tileEl.isConnected) return;
+          const rect = tileEl.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) {
+            tileEl.classList.remove('deal-waiting');
+            return;
+          }
+          playTileSlide(false);
+
+          const startX = origin.x - rect.width / 2;
+          const startY = origin.y - rect.height / 2;
+          const dx = rect.left - startX;
+          const dy = rect.top - startY;
+
+          const flyer = document.createElement('div');
+          flyer.className = 'rk-draw-flyer';
+          flyer.style.left = `${startX}px`;
+          flyer.style.top = `${startY}px`;
+          flyer.style.width = `${rect.width}px`;
+          flyer.style.height = `${rect.height}px`;
+          flyer.style.opacity = '0.9';
+          flyer.style.transform = 'translate3d(0, 0, 0) scale(0.72) rotate(-8deg)';
+          document.body.appendChild(flyer);
+          activeTileAnimFlyers.push(flyer);
+
+          const anim = flyer.animate([
+            { transform: 'translate3d(0, 0, 0) scale(0.72) rotate(-8deg)', opacity: 0.88 },
+            { transform: `translate3d(${dx * 0.52}px, ${dy * 0.52 - 44}px, 0) scale(1.06) rotate(-2deg)`, opacity: 1, offset: 0.52 },
+            { transform: `translate3d(${dx}px, ${dy}px, 0) scale(1) rotate(0deg)`, opacity: 1 },
+          ], { duration: flyMs, easing: 'cubic-bezier(0.22, 0.9, 0.32, 1)', fill: 'forwards' });
+
+          const finish = () => {
+            if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
+            const fIdx = activeTileAnimFlyers.indexOf(flyer);
+            if (fIdx !== -1) activeTileAnimFlyers.splice(fIdx, 1);
+            if (tileEl.isConnected) {
+              tileEl.classList.remove('deal-waiting');
+              tileEl.classList.add('newly-drawn');
+              const clean = setTimeout(() => tileEl.classList.remove('newly-drawn'), 1300);
+              activeTileAnimTimers.push(clean);
+            }
+            playDealTile(i + 3, false);
+          };
+          anim.onfinish = finish;
+          anim.oncancel = finish;
+        }, i * 110);
+        activeTileAnimTimers.push(launchTimer);
+      });
+    }
+
+    function animateOpponentTileDraw(playerIdx, count = 1) {
+      const seatEl = playersBar && playersBar.children[playerIdx];
+      if (!seatEl) return;
+      const origin = getDrawOriginPoint();
+      const targetRect = seatEl.getBoundingClientRect();
+      if (targetRect.width <= 0 || targetRect.height <= 0) return;
+
+      const tileW = layoutMode === 'compact-portrait' ? 22 : 28;
+      const tileH = Math.round(tileW * 1.38);
+      const startX = origin.x - tileW / 2;
+      const startY = origin.y - tileH / 2;
+      const endX = targetRect.left + targetRect.width / 2 - tileW / 2;
+      const endY = targetRect.top + targetRect.height / 2 - tileH / 2;
+      const dx = endX - startX;
+      const dy = endY - startY;
+      const flyMs = 310;
+      const clamped = Math.min(3, Math.max(1, count));
+
+      for (let i = 0; i < clamped; i++) {
+        const launchTimer = setTimeout(() => {
+          playTileSlide(true);
+          const flyer = document.createElement('div');
+          flyer.className = 'rk-draw-flyer';
+          flyer.style.left = `${startX}px`;
+          flyer.style.top = `${startY}px`;
+          flyer.style.width = `${tileW}px`;
+          flyer.style.height = `${tileH}px`;
+          document.body.appendChild(flyer);
+          activeTileAnimFlyers.push(flyer);
+
+          const anim = flyer.animate([
+            { transform: 'translate3d(0, 0, 0) scale(0.8) rotate(8deg)', opacity: 0.92 },
+            { transform: `translate3d(${dx * 0.5}px, ${dy * 0.5 - 38}px, 0) scale(1.02) rotate(2deg)`, opacity: 1, offset: 0.5 },
+            { transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.55) rotate(-6deg)`, opacity: 0.15 },
+          ], { duration: flyMs, easing: 'cubic-bezier(0.22, 0.88, 0.32, 1)', fill: 'forwards' });
+
+          const finish = () => {
+            if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
+            const fIdx = activeTileAnimFlyers.indexOf(flyer);
+            if (fIdx !== -1) activeTileAnimFlyers.splice(fIdx, 1);
+            const curSeat = playersBar && playersBar.children[playerIdx];
+            if (curSeat) {
+              curSeat.classList.remove('seat-draw-pulse');
+              void curSeat.offsetWidth;
+              curSeat.classList.add('seat-draw-pulse');
+              const clean = setTimeout(() => curSeat.classList.remove('seat-draw-pulse'), 480);
+              activeTileAnimTimers.push(clean);
+            }
+            playDealTile(i, true);
+          };
+          anim.onfinish = finish;
+          anim.oncancel = finish;
+        }, i * 100);
+        activeTileAnimTimers.push(launchTimer);
+      }
+    }
 
     // ==================== VICTORY CONFETTI ====================
     const victoryFxCanvas = document.getElementById('victoryFxCanvas');
@@ -1847,6 +2046,7 @@
     }
 
     function renderRack() {
+      clearTileAnimations();
       rackRow0.innerHTML = ''; rackRow1.innerHTML = '';
       if (state.phase === 'lobby' || state.phase === 'waiting') return;
       let displayRack;
@@ -2599,6 +2799,9 @@
       }
 
       const prevPhase = state.phase;
+      const prevPoolCount = state.poolCount;
+      const prevRackIds = new Set(state.myRack.filter(Boolean).map((t) => t.id));
+      const prevPlayerTileCounts = (state.players || []).map((p) => (typeof p.tileCount === 'number' ? p.tileCount : 0));
       if (payload.phase === 'waiting' || (payload.phase === 'playing' && prevPhase !== 'playing')) {
         state.peakViewCols = 0; state.peakViewRows = 0; state.lockedMaxCellW = Infinity; state.lastLayoutAvailW = 0; state.lastLayoutAvailH = 0;
       }
@@ -2665,6 +2868,32 @@
         stopVictoryEffects(); lastTimerTickAt = Date.now();
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); closeAllLobbyRightPanels(); gameOverModal.classList.add('hidden');
         ensurePersistentChatVisibleForRoom(payload, prevPhase); renderAll();
+
+        const boardHasTiles = state.board.some((row) => Array.isArray(row) && row.some(Boolean));
+        const curRackTiles = state.myRack.filter(Boolean);
+        const curRackIds = curRackTiles.map((t) => t.id);
+        const addedSelfIds = curRackIds.filter((id) => !prevRackIds.has(id));
+        const overlapCount = curRackIds.length - addedSelfIds.length;
+        const isInitialDeal = !state.isSpectator && (
+          (prevPhase !== 'playing' && !boardHasTiles && curRackTiles.length >= 10) ||
+          (prevPhase === 'playing' && !boardHasTiles && prevRackIds.size >= 10 && curRackTiles.length >= 10 && overlapCount === 0)
+        );
+
+        if (isInitialDeal) {
+          requestAnimationFrame(() => playInitialDealAnimation());
+        } else if (prevPhase === 'playing' && typeof prevPoolCount === 'number' && state.poolCount < prevPoolCount) {
+          if (!state.isSpectator && addedSelfIds.length > 0 && addedSelfIds.length <= 3) {
+            requestAnimationFrame(() => animateSelfTileDraw(addedSelfIds));
+          }
+          state.players.forEach((p, idx) => {
+            if (idx === state.myPlayerIndex && !state.isSpectator) return;
+            const prevCnt = prevPlayerTileCounts[idx];
+            const curCnt = typeof p.tileCount === 'number' ? p.tileCount : 0;
+            if (typeof prevCnt === 'number' && curCnt > prevCnt && curCnt - prevCnt <= 3) {
+              requestAnimationFrame(() => animateOpponentTileDraw(idx, curCnt - prevCnt));
+            }
+          });
+        }
       } else if (state.phase === 'gameover') {
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.add('hidden'); closeAllLobbyRightPanels();
         ensurePersistentChatVisibleForRoom(payload, prevPhase); renderAll(); renderGameOver(state.gameOverData);
@@ -2958,6 +3187,7 @@
 
     function leaveToLobby(emitLeave = true) {
       if (emitLeave && socket) socket.emit('room:leave');
+      clearTileAnimations();
       stopVictoryEffects(); pendingServerState = null; resyncInFlight = false; endTurnInFlight = false; redealDecisionInFlight = false;
       forceResetInteraction(); clearLifted();
       inGameChatLoadedCode = null; inGameChatUserMinimized = false; roomChatHistory = []; roomUnreadCount = 0; globalUnreadCount = 0;
@@ -3027,7 +3257,8 @@
         clearTimeout(unlockTimer); endTurnInFlight = false;
         if (res && res.error) { playErrorBuzz(); showToast(res.error, 'error'); }
         else {
-          if (res && res.action === 'confirm') playSuccessChord(); else playClack(false);
+          if (res && res.action === 'confirm') playSuccessChord();
+          else if (!res || res.action !== 'draw') playClack(false);
           setTimeout(() => { if (state.phase === 'playing' && state.currentPlayerIndex === turnAtEmit) requestRoomResync(); }, 600);
         }
       });

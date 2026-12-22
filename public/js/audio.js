@@ -83,9 +83,74 @@ window.RummiAudio = (() => {
     osc.connect(g); g.connect(ctx.destination); osc.start(now); osc.stop(now + 0.19);
   }
 
+  function playDealTile(index = 0, soft = false) {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const now = ctx.currentTime;
+    const pitchJitter = 0.94 + ((index * 37) % 13) * 0.01;
+    const vol = soft ? 0.52 : 1.0;
+
+    // 1) Crisp melamine-on-wood impact transient
+    const bufferSize = Math.floor(ctx.sampleRate * 0.022);
+    const buf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.22));
+    }
+    const noise = ctx.createBufferSource(); noise.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = Math.round(1920 * pitchJitter);
+    filter.Q.value = 2.1;
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.26 * vol, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+    noise.connect(filter); filter.connect(nGain); nGain.connect(ctx.destination);
+    noise.start(now);
+
+    // 2) Short wooden-rack body resonance
+    const osc = ctx.createOscillator(), oscGain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(Math.round(520 * pitchJitter), now);
+    osc.frequency.exponentialRampToValueAtTime(195, now + 0.032);
+    oscGain.gain.setValueAtTime(0.11 * vol, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+    osc.connect(oscGain); oscGain.connect(ctx.destination);
+    osc.start(now); osc.stop(now + 0.04);
+  }
+
+  function playTileSlide(soft = false) {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const now = ctx.currentTime;
+    const vol = soft ? 0.45 : 1.0;
+    const bufferSize = Math.floor(ctx.sampleRate * 0.055);
+    const buf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      const env = Math.sin((i / bufferSize) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env * 0.65;
+    }
+    const noise = ctx.createBufferSource(); noise.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(980, now);
+    filter.frequency.exponentialRampToValueAtTime(1650, now + 0.05);
+    filter.Q.value = 1.4;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.08 * vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.058);
+    noise.connect(filter); filter.connect(g); g.connect(ctx.destination);
+    noise.start(now);
+  }
+
+  function playTileDraw(soft = false) {
+    playTileSlide(soft);
+    setTimeout(() => playDealTile(Math.floor(Math.random() * 10), soft), 220);
+  }
+
   return {
     isEnabled, setEnabled, toggle, ensureAudio,
-    playClack, playHoldStage, playTick, playMyTurnAlert,
+    playClack, playDealTile, playTileSlide, playTileDraw,
+    playHoldStage, playTick, playMyTurnAlert,
     playSuccessChord, playVictoryFanfare, playErrorBuzz,
   };
 })();
