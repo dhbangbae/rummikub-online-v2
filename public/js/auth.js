@@ -83,7 +83,6 @@ window.RummiAuth = (() => {
     const lobbyRatingBadge = document.getElementById('lobbyMyLevelBadge');
     const lobbyCoinBadge = document.getElementById('lobbyMyCoinBadge');
     const lobbyAvatarBtn = document.getElementById('btnOpenAvatarPicker');
-    const lobbyAvatarTextBtn = document.getElementById('btnOpenAvatarPickerText');
     const lobbyAvatarImg = document.getElementById('lobbyMyAvatarImg');
     const btnChangeNick = document.getElementById('btnChangeNickname');
     const btnLogoutLobby = document.getElementById('btnLogoutLobby');
@@ -95,7 +94,6 @@ window.RummiAuth = (() => {
         lobbyAvatarImg.src = `/images/avatars/${currentMember.avatarId || 'avatar_01'}.png`;
       }
       if (lobbyAvatarBtn) lobbyAvatarBtn.classList.remove('hidden');
-      if (lobbyAvatarTextBtn) lobbyAvatarTextBtn.classList.remove('hidden');
       if (lobbyRatingBadge) {
         lobbyRatingBadge.textContent = `⭐ ${formatCoins(myRating)}`;
         lobbyRatingBadge.classList.remove('hidden');
@@ -112,7 +110,6 @@ window.RummiAuth = (() => {
       }
     } else {
       if (lobbyAvatarBtn) lobbyAvatarBtn.classList.add('hidden');
-      if (lobbyAvatarTextBtn) lobbyAvatarTextBtn.classList.add('hidden');
       if (lobbyRatingBadge) lobbyRatingBadge.classList.add('hidden');
       if (lobbyCoinBadge) lobbyCoinBadge.classList.add('hidden');
       if (btnChangeNick) btnChangeNick.classList.remove('hidden');
@@ -887,9 +884,8 @@ window.RummiAuth = (() => {
       }
     });
 
-    // 아바타 선택 모달 열기/닫기
+    // 아바타 선택 모달 열기/닫기 (초상화 클릭)
     document.getElementById('btnOpenAvatarPicker')?.addEventListener('click', openAvatarPickerModal);
-    document.getElementById('btnOpenAvatarPickerText')?.addEventListener('click', openAvatarPickerModal);
     document.getElementById('btnCloseAvatarPicker')?.addEventListener('click', () => {
       document.getElementById('avatarPickerModal')?.classList.add('hidden');
     });
