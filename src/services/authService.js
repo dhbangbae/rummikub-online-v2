@@ -301,6 +301,55 @@ async function completeKakaoSignup({ setupToken, nickname }) {
   };
 }
 
+async function linkKakaoToExistingMember({ setupToken, identifier, password }) {
+  const decoded = verifyKakaoSetupToken(setupToken);
+  if (!decoded) {
+    throw new Error('카카오 인증 세션이 만료되었습니다. 다시 카카오 로그인을 눌러주세요.');
+  }
+  const cleanKakaoId = String(decoded.kakaoId);
+
+  const alreadyLinked = await db.findOneByField(COLLECTIONS.MEMBERS, 'kakaoId', cleanKakaoId);
+  if (alreadyLinked && !alreadyLinked.isAI) {
+    return {
+      token: createAuthToken(alreadyLinked),
+      member: toPublicMember(alreadyLinked),
+    };
+  }
+
+  const raw = String(identifier || '').trim();
+  const cleanPwd = String(password || '');
+  if (!raw || !cleanPwd) {
+    throw new Error('기존 닉네임(또는 전화번호)과 비밀번호를 입력해 주세요.');
+  }
+
+  let member = null;
+  const digits = solapi.normalizePhone(raw);
+  if (digits.length === 11 && digits.startsWith('01')) {
+    member = await db.findOneByField(COLLECTIONS.MEMBERS, 'phone', digits);
+  }
+  if (!member) {
+    member = await db.findOneByField(COLLECTIONS.MEMBERS, 'nicknameLower', nicknameKey(raw));
+  }
+
+  if (!member || member.isAI || !verifyPassword(cleanPwd, member.passwordHash)) {
+    throw new Error('기존 닉네임(전화번호) 또는 비밀번호가 일치하지 않습니다.');
+  }
+
+  if (member.kakaoId && member.kakaoId !== cleanKakaoId) {
+    throw new Error('이미 다른 카카오 계정과 연동된 회원입니다.');
+  }
+
+  const updated = await db.updateDocById(COLLECTIONS.MEMBERS, member.id, {
+    kakaoId: cleanKakaoId,
+    authProvider: 'kakao',
+  });
+
+  return {
+    token: createAuthToken(updated || { ...member, kakaoId: cleanKakaoId }),
+    member: toPublicMember(updated || { ...member, kakaoId: cleanKakaoId }),
+  };
+}
+
 async function updateMemberNickname(memberId, rawNickname) {
   if (!memberId) throw new Error('로그인이 필요합니다.');
   const member = await db.getDocById(COLLECTIONS.MEMBERS, memberId);
@@ -643,6 +692,7 @@ module.exports = {
   verifyKakaoSetupToken,
   findMemberByKakaoId,
   completeKakaoSignup,
+  linkKakaoToExistingMember,
   updateMemberNickname,
   loginOrRegisterWithKakao,
   getMemberFromToken,

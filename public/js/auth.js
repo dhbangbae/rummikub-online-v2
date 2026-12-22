@@ -178,13 +178,36 @@ window.RummiAuth = (() => {
 
   let pendingKakaoSetupToken = '';
 
+  function setKakaoSetupTab(tab) {
+    const isLink = tab === 'link';
+    const tabNew = document.getElementById('kakaoSetupTab_new');
+    const tabLink = document.getElementById('kakaoSetupTab_link');
+    const formNew = document.getElementById('kakaoNicknameSetupForm');
+    const formLink = document.getElementById('kakaoLinkExistingForm');
+    const errEl = document.getElementById('kakaoSetupError');
+    if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+    if (tabNew) {
+      tabNew.classList.toggle('auth-tab-active', !isLink);
+      tabNew.classList.toggle('auth-tab-idle', isLink);
+    }
+    if (tabLink) {
+      tabLink.classList.toggle('auth-tab-active', isLink);
+      tabLink.classList.toggle('auth-tab-idle', !isLink);
+    }
+    if (formNew) formNew.classList.toggle('hidden', isLink);
+    if (formLink) formLink.classList.toggle('hidden', !isLink);
+  }
+
   function openKakaoSetupModal(setupToken) {
     pendingKakaoSetupToken = setupToken || '';
     const modal = document.getElementById('kakaoNicknameSetupModal');
-    const errEl = document.getElementById('kakaoSetupError');
     const inp = document.getElementById('inputKakaoSetupNickname');
-    if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+    const inpId = document.getElementById('inputKakaoLinkId');
+    const inpPw = document.getElementById('inputKakaoLinkPassword');
     if (inp) inp.value = '';
+    if (inpId) inpId.value = '';
+    if (inpPw) inpPw.value = '';
+    setKakaoSetupTab('new');
     if (modal) modal.classList.remove('hidden');
     setTimeout(() => inp?.focus(), 60);
   }
@@ -682,8 +705,51 @@ window.RummiAuth = (() => {
       });
     }
 
-    // 신규 카카오 유저 닉네임 설정 완료 제출
+    // 신규 카카오 유저 닉네임 설정 및 기존 회원 연동 탭/제출
+    document.getElementById('kakaoSetupTab_new')?.addEventListener('click', () => setKakaoSetupTab('new'));
+    document.getElementById('kakaoSetupTab_link')?.addEventListener('click', () => setKakaoSetupTab('link'));
     document.getElementById('btnCancelKakaoSetup')?.addEventListener('click', closeKakaoSetupModal);
+    document.getElementById('btnCancelKakaoLink')?.addEventListener('click', closeKakaoSetupModal);
+    document.getElementById('kakaoLinkExistingForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const idInp = document.getElementById('inputKakaoLinkId');
+      const pwInp = document.getElementById('inputKakaoLinkPassword');
+      const errEl = document.getElementById('kakaoSetupError');
+      const btn = document.getElementById('btnSubmitKakaoLink');
+      const identifier = (idInp?.value || '').trim();
+      const password = pwInp?.value || '';
+      const setErr = (msg) => {
+        if (!errEl) return;
+        errEl.textContent = msg || '';
+        errEl.classList.toggle('hidden', !msg);
+      };
+      setErr('');
+      if (!identifier || !password) {
+        setErr('기존 닉네임(또는 전화번호)과 비밀번호를 입력해 주세요.');
+        return;
+      }
+      if (!pendingKakaoSetupToken) {
+        setErr('카카오 인증 세션이 만료되었습니다. 다시 카카오 로그인을 눌러주세요.');
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const data = await apiFetch('/api/auth/kakao/link-existing', {
+          method: 'POST',
+          body: JSON.stringify({ setupToken: pendingKakaoSetupToken, identifier, password }),
+        });
+        saveSession(data.token, data.member);
+        closeKakaoSetupModal();
+        if (window.RummiGame) {
+          window.RummiGame.enterLobbyAsAuthenticated(data.member);
+          window.RummiGame.showToast(`🔗 [${data.member.nickname}] 기존 계정에 카카오 연동 완료! 다음부터 1초 로그인됩니다.`, 'success');
+        }
+      } catch (err) {
+        setErr(err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
     document.getElementById('kakaoNicknameSetupForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const inp = document.getElementById('inputKakaoSetupNickname');

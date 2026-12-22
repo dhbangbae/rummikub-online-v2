@@ -182,6 +182,17 @@ function createAuthRouter() {
     }
   });
 
+  // 카카오 계정을 기존 회원 계정과 연동 (기존 전적·레이팅·코인 100% 유지)
+  router.post('/kakao/link-existing', async (req, res) => {
+    try {
+      const { setupToken, identifier, password } = req.body || {};
+      const result = await authService.linkKakaoToExistingMember({ setupToken, identifier, password });
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(400).json({ error: err.message || '기존 계정 연동에 실패했습니다.' });
+    }
+  });
+
   // 로그인 회원 닉네임 변경 (전적·레이팅·포인트 100% 유지)
   router.post('/nickname', async (req, res) => {
     try {

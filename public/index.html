@@ -590,25 +590,52 @@
     </div>
   </div>
 
-  <!-- KAKAO FIRST-TIME NICKNAME SETUP MODAL (실명 노출 방지) -->
+  <!-- KAKAO FIRST-TIME NICKNAME SETUP & EXISTING ACCOUNT LINK MODAL -->
   <div id="kakaoNicknameSetupModal" class="hidden fixed inset-0 z-[92] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-[#0b2759] border border-amber-400/60 shadow-2xl overflow-hidden">
       <div class="px-5 py-4 bg-gradient-to-b from-[#17468f] to-[#0b2759] border-b border-blue-400/30 text-center">
         <div class="text-xs font-medium text-amber-300">💬 카카오 인증 완료</div>
-        <h3 class="text-base font-medium text-white mt-0.5">게임에서 사용할 닉네임을 정해주세요</h3>
-        <p class="text-[11px] text-blue-200/85 mt-1">실명 대신 이 닉네임으로 입장하며, 나중에 언제든 변경할 수 있어요.</p>
+        <h3 class="text-base font-medium text-white mt-0.5">새로 시작하거나 기존 계정과 연동하세요</h3>
       </div>
-      <form id="kakaoNicknameSetupForm" class="p-5 space-y-3">
-        <div>
-          <label for="inputKakaoSetupNickname" class="block text-[11px] font-medium text-blue-200 mb-1">사용할 닉네임 (2~14자 · 중복 불가)</label>
-          <input id="inputKakaoSetupNickname" type="text" maxlength="14" autocomplete="off" placeholder="예: 루미고수, 별빛달빛" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-medium text-sm focus:outline-none focus:border-amber-400" />
+      <div class="p-4 space-y-3">
+        <!-- 2-Tab Switcher -->
+        <div class="flex gap-1.5">
+          <button id="kakaoSetupTab_new" type="button" class="flex-1 py-2 rounded-xl text-xs font-medium transition auth-tab-active">✨ 신규 시작</button>
+          <button id="kakaoSetupTab_link" type="button" class="flex-1 py-2 rounded-xl text-xs font-medium transition auth-tab-idle">🔗 기존 회원 연동</button>
         </div>
+
+        <!-- TAB 1: 신규 닉네임 정하기 -->
+        <form id="kakaoNicknameSetupForm" class="space-y-3">
+          <p class="text-[11px] text-blue-200/85 leading-relaxed">실명 대신 게임에서 사용할 닉네임을 입력해 주세요. (나중에 언제든 변경 가능)</p>
+          <div>
+            <label for="inputKakaoSetupNickname" class="block text-[11px] font-medium text-blue-200 mb-1">사용할 닉네임 (2~14자 · 중복 불가)</label>
+            <input id="inputKakaoSetupNickname" type="text" maxlength="14" autocomplete="off" placeholder="예: 루미고수, 별빛달빛" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-medium text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="flex gap-2">
+            <button id="btnCancelKakaoSetup" type="button" class="px-3.5 py-2.5 rounded-xl bg-blue-950 hover:bg-blue-900 border border-blue-600/50 text-blue-200 font-medium text-xs transition">취소</button>
+            <button id="btnSubmitKakaoSetup" type="submit" class="flex-1 py-2.5 rounded-xl bg-[#FEE500] hover:bg-[#f6dc00] text-[#191919] font-medium text-sm shadow-lg transition">✨ 닉네임 확정하고 입장</button>
+          </div>
+        </form>
+
+        <!-- TAB 2: 기존 회원 계정과 카카오 연동 -->
+        <form id="kakaoLinkExistingForm" class="hidden space-y-3">
+          <p class="text-[11px] text-emerald-200/90 leading-relaxed">기존 계정에 카카오를 1회 연동하면 <b>레이팅 · 전적 · 코인 · 경기 기록</b>이 그대로 유지되며, 다음부터 카톡 1초 로그인됩니다.</p>
+          <div>
+            <label for="inputKakaoLinkId" class="block text-[11px] font-medium text-blue-200 mb-1">기존 닉네임 또는 전화번호</label>
+            <input id="inputKakaoLinkId" type="text" autocomplete="off" placeholder="기존 닉네임 또는 01012345678" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-medium text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label for="inputKakaoLinkPassword" class="block text-[11px] font-medium text-blue-200 mb-1">기존 비밀번호</label>
+            <input id="inputKakaoLinkPassword" type="password" placeholder="기존 비밀번호 입력" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-medium text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="flex gap-2">
+            <button id="btnCancelKakaoLink" type="button" class="px-3.5 py-2.5 rounded-xl bg-blue-950 hover:bg-blue-900 border border-blue-600/50 text-blue-200 font-medium text-xs transition">취소</button>
+            <button id="btnSubmitKakaoLink" type="submit" class="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-300 hover:to-emerald-500 text-slate-950 font-medium text-sm shadow-lg transition">🔗 기존 계정과 연동하기</button>
+          </div>
+        </form>
+
         <div id="kakaoSetupError" class="hidden text-center text-xs font-medium text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-lg px-3 py-2"></div>
-        <div class="flex gap-2">
-          <button id="btnCancelKakaoSetup" type="button" class="px-3.5 py-2.5 rounded-xl bg-blue-950 hover:bg-blue-900 border border-blue-600/50 text-blue-200 font-medium text-xs transition">취소</button>
-          <button id="btnSubmitKakaoSetup" type="submit" class="flex-1 py-2.5 rounded-xl bg-[#FEE500] hover:bg-[#f6dc00] text-[#191919] font-medium text-sm shadow-lg transition">✨ 닉네임 확정하고 입장</button>
-        </div>
-      </form>
+      </div>
     </div>
   </div>
 
