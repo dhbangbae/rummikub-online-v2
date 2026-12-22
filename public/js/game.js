@@ -170,8 +170,8 @@
     function animateSelfTileDraw(addedIds) {
       if (!Array.isArray(addedIds) || addedIds.length === 0) return;
       isSelfDrawAnimActive = true;
-      const origin = getDrawOriginPoint();
-      const flyMs = 570;
+      const isCompact = layoutMode === 'compact-portrait';
+      const flyMs = 380;
       let remaining = addedIds.length;
 
       addedIds.forEach((tileId, i) => {
@@ -191,8 +191,10 @@
           }
           playTileSlide(false);
 
-          const startX = origin.x - rect.width / 2;
-          const startY = origin.y - rect.height / 2;
+          const offsetX = isCompact ? 34 : 48;
+          const offsetY = isCompact ? -42 : -54;
+          const startX = rect.left + offsetX;
+          const startY = rect.top + offsetY;
           const dx = rect.left - startX;
           const dy = rect.top - startY;
 
@@ -202,14 +204,14 @@
           flyer.style.top = `${startY}px`;
           flyer.style.width = `${rect.width}px`;
           flyer.style.height = `${rect.height}px`;
-          flyer.style.opacity = '0.9';
-          flyer.style.transform = 'translate3d(0, 0, 0) scale(0.72) rotate(-8deg)';
+          flyer.style.opacity = '0.35';
+          flyer.style.transform = 'translate3d(0, 0, 0) scale(0.88) rotate(5deg)';
           document.body.appendChild(flyer);
           activeTileAnimFlyers.push(flyer);
 
           const anim = flyer.animate([
-            { transform: 'translate3d(0, 0, 0) scale(0.72) rotate(-8deg)', opacity: 0.88 },
-            { transform: `translate3d(${dx * 0.52}px, ${dy * 0.52 - 44}px, 0) scale(1.06) rotate(-2deg)`, opacity: 1, offset: 0.52 },
+            { transform: 'translate3d(0, 0, 0) scale(0.88) rotate(5deg)', opacity: 0.35 },
+            { transform: `translate3d(${dx * 0.45}px, ${dy * 0.45 - 14}px, 0) scale(1.04) rotate(1deg)`, opacity: 1, offset: 0.45 },
             { transform: `translate3d(${dx}px, ${dy}px, 0) scale(1) rotate(0deg)`, opacity: 1 },
           ], { duration: flyMs, easing: 'cubic-bezier(0.22, 0.9, 0.32, 1)', fill: 'forwards' });
 
@@ -233,7 +235,7 @@
           };
           anim.onfinish = finish;
           anim.oncancel = finish;
-        }, i * 220);
+        }, i * 150);
         activeTileAnimTimers.push(launchTimer);
       });
     }
