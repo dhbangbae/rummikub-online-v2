@@ -155,22 +155,46 @@ function createAuthRouter() {
         return res.redirect('/?kakao_error=' + encodeURIComponent('카카오 프로필 정보를 가져오지 못했습니다.'));
       }
 
-      const kakaoNickname =
-        meData?.kakao_account?.profile?.nickname ||
-        meData?.properties?.nickname ||
-        `플레이어${String(meData.id).slice(-4)}`;
+      const existingKakao = await authService.findMemberByKakaoId(String(meData.id));
+      if (existingKakao) {
+        return res.redirect(
+          `/?kakao_token=${encodeURIComponent(existingKakao.token)}&kakao_new=0`
+        );
+      }
 
-      const result = await authService.loginOrRegisterWithKakao({
-        kakaoId: String(meData.id),
-        nickname: kakaoNickname,
-      });
-
-      return res.redirect(
-        `/?kakao_token=${encodeURIComponent(result.token)}&kakao_new=${result.isNewUser ? '1' : '0'}`
-      );
+      // 신규 카카오 유저: 실명 대신 원하는 닉네임을 직접 입력받기 위해 설정 토큰 발급
+      const setupToken = authService.createKakaoSetupToken(String(meData.id));
+      return res.redirect(`/?kakao_setup=${encodeURIComponent(setupToken)}`);
     } catch (err) {
       console.error('[KakaoAuthError]', err);
       return res.redirect('/?kakao_error=' + encodeURIComponent(err.message || '카카오 로그인 처리 중 오류가 발생했습니다.'));
+    }
+  });
+
+  // 신규 카카오 유저 닉네임 설정 완료 (가입 확정)
+  router.post('/kakao/complete-signup', async (req, res) => {
+    try {
+      const { setupToken, nickname } = req.body || {};
+      const result = await authService.completeKakaoSignup({ setupToken, nickname });
+      res.status(201).json({ ok: true, ...result });
+    } catch (err) {
+      res.status(400).json({ error: err.message || '닉네임 설정에 실패했습니다.' });
+    }
+  });
+
+  // 로그인 회원 닉네임 변경 (전적·레이팅·포인트 100% 유지)
+  router.post('/nickname', async (req, res) => {
+    try {
+      const header = req.headers.authorization || '';
+      const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+      const member = await authService.getMemberFromToken(token);
+      if (!member) return res.status(401).json({ error: '로그인이 필요합니다.' });
+
+      const { nickname } = req.body || {};
+      const result = await authService.updateMemberNickname(member.id, nickname);
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(400).json({ error: err.message || '닉네임 변경에 실패했습니다.' });
     }
   });
 

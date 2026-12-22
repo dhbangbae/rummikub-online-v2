@@ -219,6 +219,113 @@ async function loginMember({ identifier, password }) {
   };
 }
 
+function createKakaoSetupToken(kakaoId) {
+  const payload = {
+    type: 'kakao_setup',
+    kakaoId: String(kakaoId),
+    exp: Date.now() + 1000 * 60 * 15, // 15분 유효
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', AUTH_TOKEN_SECRET).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyKakaoSetupToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [encoded, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', AUTH_TOKEN_SECRET).update(encoded).digest('base64url');
+  if (sig !== expected) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (payload.type !== 'kakao_setup' || !payload.kakaoId || Date.now() > payload.exp) return null;
+    return payload;
+  } catch (_err) {
+    return null;
+  }
+}
+
+async function findMemberByKakaoId(kakaoId) {
+  const cleanKakaoId = String(kakaoId || '').trim();
+  if (!cleanKakaoId) return null;
+  const existing = await db.findOneByField(COLLECTIONS.MEMBERS, 'kakaoId', cleanKakaoId);
+  if (!existing || existing.isAI) return null;
+  return {
+    token: createAuthToken(existing),
+    member: toPublicMember(existing),
+  };
+}
+
+async function completeKakaoSignup({ setupToken, nickname }) {
+  const decoded = verifyKakaoSetupToken(setupToken);
+  if (!decoded) {
+    throw new Error('카카오 인증 세션이 만료되었습니다. 다시 카카오 로그인을 눌러주세요.');
+  }
+  const cleanKakaoId = String(decoded.kakaoId);
+  const existing = await db.findOneByField(COLLECTIONS.MEMBERS, 'kakaoId', cleanKakaoId);
+  if (existing && !existing.isAI) {
+    return {
+      token: createAuthToken(existing),
+      member: toPublicMember(existing),
+      isNewUser: false,
+    };
+  }
+
+  const cleanNick = normalizeNickname(nickname);
+  if (cleanNick.length < 2 || cleanNick.length > 14) {
+    throw new Error('닉네임은 2~14자로 입력해 주세요.');
+  }
+  const taken = await isNicknameTaken(cleanNick);
+  if (taken) {
+    throw new Error('이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.');
+  }
+
+  const member = await db.createDoc(COLLECTIONS.MEMBERS, {
+    kakaoId: cleanKakaoId,
+    authProvider: 'kakao',
+    nickname: cleanNick,
+    nicknameLower: nicknameKey(cleanNick),
+    phone: '',
+    passwordHash: '',
+    isAI: false,
+    rating: INITIAL_RATING,
+    coins: INITIAL_COINS,
+    wins: 0,
+    gamesPlayed: 0,
+    eloGamesPlayed: 0,
+  });
+
+  return {
+    token: createAuthToken(member),
+    member: toPublicMember(member),
+    isNewUser: true,
+  };
+}
+
+async function updateMemberNickname(memberId, rawNickname) {
+  if (!memberId) throw new Error('로그인이 필요합니다.');
+  const member = await db.getDocById(COLLECTIONS.MEMBERS, memberId);
+  if (!member || member.isAI) throw new Error('회원 정보를 찾을 수 없습니다.');
+
+  const cleanNick = normalizeNickname(rawNickname);
+  if (cleanNick.length < 2 || cleanNick.length > 14) {
+    throw new Error('닉네임은 2~14자로 입력해 주세요.');
+  }
+  const nextKey = nicknameKey(cleanNick);
+  const existing = await db.findOneByField(COLLECTIONS.MEMBERS, 'nicknameLower', nextKey);
+  if (existing && existing.id !== member.id) {
+    throw new Error('이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.');
+  }
+
+  const updated = await db.updateDocById(COLLECTIONS.MEMBERS, member.id, {
+    nickname: cleanNick,
+    nicknameLower: nextKey,
+  });
+  return {
+    token: createAuthToken(updated || { ...member, nickname: cleanNick }),
+    member: toPublicMember(updated || { ...member, nickname: cleanNick }),
+  };
+}
+
 async function loginOrRegisterWithKakao({ kakaoId, nickname }) {
   const cleanKakaoId = String(kakaoId || '').trim();
   if (!cleanKakaoId) {
@@ -532,6 +639,11 @@ module.exports = {
   isNicknameTaken,
   registerMember,
   loginMember,
+  createKakaoSetupToken,
+  verifyKakaoSetupToken,
+  findMemberByKakaoId,
+  completeKakaoSignup,
+  updateMemberNickname,
   loginOrRegisterWithKakao,
   getMemberFromToken,
   getMemberById,

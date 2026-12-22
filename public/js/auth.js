@@ -96,7 +96,7 @@ window.RummiAuth = (() => {
         lobbyCoinBadge.textContent = `🪙 ${formatCoins(currentMember.coins)}`;
         lobbyCoinBadge.classList.remove('hidden');
       }
-      if (btnChangeNick) btnChangeNick.classList.add('hidden');
+      if (btnChangeNick) btnChangeNick.classList.remove('hidden');
       if (btnLogoutLobby) btnLogoutLobby.classList.remove('hidden');
       if (hudProfileBadge) {
         hudProfileBadge.textContent = `⭐ ${formatCoins(myRating)} · 🪙 ${formatCoins(currentMember.coins)}`;
@@ -176,21 +176,59 @@ window.RummiAuth = (() => {
     }
   }
 
+  let pendingKakaoSetupToken = '';
+
+  function openKakaoSetupModal(setupToken) {
+    pendingKakaoSetupToken = setupToken || '';
+    const modal = document.getElementById('kakaoNicknameSetupModal');
+    const errEl = document.getElementById('kakaoSetupError');
+    const inp = document.getElementById('inputKakaoSetupNickname');
+    if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+    if (inp) inp.value = '';
+    if (modal) modal.classList.remove('hidden');
+    setTimeout(() => inp?.focus(), 60);
+  }
+
+  function closeKakaoSetupModal() {
+    pendingKakaoSetupToken = '';
+    document.getElementById('kakaoNicknameSetupModal')?.classList.add('hidden');
+  }
+
+  function openChangeNicknameModal() {
+    if (!currentMember) return;
+    const modal = document.getElementById('changeNicknameModal');
+    const errEl = document.getElementById('changeNicknameError');
+    const inp = document.getElementById('inputNewMemberNickname');
+    if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+    if (inp) inp.value = currentMember.nickname || '';
+    if (modal) modal.classList.remove('hidden');
+    setTimeout(() => { inp?.focus(); inp?.select(); }, 60);
+  }
+
+  function closeChangeNicknameModal() {
+    document.getElementById('changeNicknameModal')?.classList.add('hidden');
+  }
+
   async function restoreSessionIfAny() {
     let isNewKakao = false;
     try {
       const params = new URLSearchParams(window.location.search || '');
       const kakaoToken = params.get('kakao_token');
+      const kakaoSetup = params.get('kakao_setup');
       const kakaoError = params.get('kakao_error');
       isNewKakao = params.get('kakao_new') === '1';
 
-      if (kakaoToken || kakaoError) {
+      if (kakaoToken || kakaoSetup || kakaoError) {
         const cleanUrl = window.location.pathname + (window.location.hash || '');
         window.history.replaceState({}, document.title, cleanUrl);
       }
 
       if (kakaoError) {
         showAuthError(kakaoError);
+      }
+      if (kakaoSetup) {
+        openKakaoSetupModal(kakaoSetup);
+        return false;
       }
       if (kakaoToken) {
         authToken = kakaoToken;
@@ -644,6 +682,84 @@ window.RummiAuth = (() => {
       });
     }
 
+    // 신규 카카오 유저 닉네임 설정 완료 제출
+    document.getElementById('btnCancelKakaoSetup')?.addEventListener('click', closeKakaoSetupModal);
+    document.getElementById('kakaoNicknameSetupForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('inputKakaoSetupNickname');
+      const errEl = document.getElementById('kakaoSetupError');
+      const btn = document.getElementById('btnSubmitKakaoSetup');
+      const nickname = (inp?.value || '').trim();
+      const setErr = (msg) => {
+        if (!errEl) return;
+        errEl.textContent = msg || '';
+        errEl.classList.toggle('hidden', !msg);
+      };
+      setErr('');
+      if (nickname.length < 2 || nickname.length > 14) {
+        setErr('닉네임은 2~14자로 입력해 주세요.');
+        return;
+      }
+      if (!pendingKakaoSetupToken) {
+        setErr('카카오 인증 세션이 만료되었습니다. 다시 카카오 로그인을 눌러주세요.');
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const data = await apiFetch('/api/auth/kakao/complete-signup', {
+          method: 'POST',
+          body: JSON.stringify({ setupToken: pendingKakaoSetupToken, nickname }),
+        });
+        saveSession(data.token, data.member);
+        closeKakaoSetupModal();
+        if (window.RummiGame) {
+          window.RummiGame.enterLobbyAsAuthenticated(data.member);
+          window.RummiGame.showToast(`🎉 ${data.member.nickname}님 환영합니다! ⭐ 레이팅 1000 · 🪙 10,000 지급!`, 'success');
+        }
+      } catch (err) {
+        setErr(err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    // 로그인 회원 닉네임 변경 (전적·레이팅·포인트 유지)
+    document.getElementById('btnCloseChangeNickname')?.addEventListener('click', closeChangeNicknameModal);
+    document.getElementById('changeNicknameForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('inputNewMemberNickname');
+      const errEl = document.getElementById('changeNicknameError');
+      const btn = document.getElementById('btnSubmitChangeNickname');
+      const nickname = (inp?.value || '').trim();
+      const setErr = (msg) => {
+        if (!errEl) return;
+        errEl.textContent = msg || '';
+        errEl.classList.toggle('hidden', !msg);
+      };
+      setErr('');
+      if (nickname.length < 2 || nickname.length > 14) {
+        setErr('닉네임은 2~14자로 입력해 주세요.');
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const data = await apiFetch('/api/auth/nickname', {
+          method: 'POST',
+          body: JSON.stringify({ nickname }),
+        });
+        saveSession(data.token, data.member);
+        closeChangeNicknameModal();
+        if (window.RummiGame) {
+          window.RummiGame.enterLobbyAsAuthenticated(data.member);
+          window.RummiGame.showToast(`✅ 닉네임이 [${data.member.nickname}]으로 변경되었습니다! (전적·레이팅 유지)`, 'success');
+        }
+      } catch (err) {
+        setErr(err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
     // 로그아웃 버튼
     const btnLogout = document.getElementById('btnLogoutLobby');
     if (btnLogout) {
@@ -692,5 +808,6 @@ window.RummiAuth = (() => {
     logout,
     wireEvents,
     openLeaderboardModal,
+    openChangeNicknameModal,
   };
 })();
