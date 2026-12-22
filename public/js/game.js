@@ -1494,8 +1494,8 @@
 
     // ==================== TILE ELEMENT & AUTO-FIT BOARD DIMENSIONS ====================
     function createClassicJokerSVG(color, sizePx) {
-      const stroke = color === 'red' ? '#c81912' : '#111827';
-      return `<svg width="${sizePx}" height="${sizePx}" viewBox="0 0 40 40" class="relative z-10" style="margin-top:-2%; pointer-events:none;"><circle cx="20" cy="20" r="14.5" fill="#fffdf7" stroke="${stroke}" stroke-width="2.4"/><path d="M9 12 C12 7, 16 6, 20 8 C24 6, 28 7, 31 12" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/><circle cx="14.5" cy="17.5" r="1.9" fill="${stroke}"/><circle cx="25.5" cy="17.5" r="1.9" fill="${stroke}"/><path d="M12.5 14.5 Q14.5 13 16.5 14.5" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round"/><path d="M23.5 14.5 Q25.5 13 27.5 14.5" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round"/><path d="M19.5 19 L18.5 22.2 L21.2 22.2" fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 24.5 Q20 30.5 27 24.5" fill="none" stroke="${stroke}" stroke-width="2.1" stroke-linecap="round"/><path d="M15.5 26 Q20 28.5 24.5 26" fill="none" stroke="${stroke}" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+      const src = color === 'red' ? '/images/joker-red.png' : '/images/joker-black.png';
+      return `<img src="${src}" alt="Joker" draggable="false" width="${sizePx}" height="${sizePx}" class="relative z-10 object-contain select-none" style="width:${sizePx}px; height:${sizePx}px; margin-top:-4%; pointer-events:none;" />`;
     }
 
     function buildTileElement(tile, width, height, extraClasses = '') {
@@ -1503,7 +1503,7 @@
       el.className = `rk-tile ${extraClasses}`.trim();
       el.style.width = `${width}px`; el.style.height = `${height}px`;
       el.dataset.tileId = String(tile.id); el.draggable = false;
-      if (tile.isJoker) el.innerHTML = createClassicJokerSVG(tile.color, Math.round(Math.min(width, height) * 0.68));
+      if (tile.isJoker) el.innerHTML = createClassicJokerSVG(tile.color, Math.round(Math.min(width, height) * 0.78));
       else {
         const numSpan = document.createElement('span');
         numSpan.className = `rk-tile-num rk-color-${tile.color}`;
