@@ -938,7 +938,7 @@
       while (state.myRack.length < targetLen) state.myRack.push(null);
       if (state.myRack.length % 2 !== 0) state.myRack.push(null);
     }
-    function addTileToMyRack(tile) { ensureMyRackCapacity(); const idx = state.myRack.lastIndexOf(null); if (idx !== -1) state.myRack[idx] = tile; else state.myRack.push(tile); }
+    function addTileToMyRack(tile) { ensureMyRackCapacity(); const idx = state.myRack.indexOf(null); if (idx !== -1) state.myRack[idx] = tile; else state.myRack.push(tile); }
 
     function validateSet(tiles) {
       if (!tiles || tiles.length < 3) return { valid: false, type: null, points: 0 };
@@ -2849,21 +2849,6 @@
       else updateInGameChatBadges();
     }
 
-    let lastServerBoardPositions = new Map();
-    function buildBoardPosMap(board) {
-      const map = new Map();
-      if (!Array.isArray(board)) return map;
-      for (let r = 0; r < board.length; r++) {
-        const row = board[r];
-        if (!Array.isArray(row)) continue;
-        for (let c = 0; c < row.length; c++) {
-          const t = row[c];
-          if (t && t.id != null) map.set(t.id, `${r},${c}`);
-        }
-      }
-      return map;
-    }
-
     function applyServerRoomState(payload) {
       endTurnInFlight = false;
       redealDecisionInFlight = false;
@@ -2874,18 +2859,9 @@
       }
 
       const prevPhase = state.phase;
-      const prevWasMyTurn = isMyTurn();
       const prevPoolCount = state.poolCount;
       const prevRackIds = new Set(state.myRack.filter(Boolean).map((t) => t.id));
       const prevPlayerTileCounts = (state.players || []).map((p) => (typeof p.tileCount === 'number' ? p.tileCount : 0));
-      const nextServerBoardPos = buildBoardPosMap(payload.board);
-      let otherBoardMovedCount = 0;
-      if (prevPhase === 'playing' && payload.phase === 'playing' && !prevWasMyTurn) {
-        for (const [tid, pos] of nextServerBoardPos.entries()) {
-          if (lastServerBoardPositions.get(tid) !== pos) otherBoardMovedCount++;
-        }
-      }
-      lastServerBoardPositions = payload.phase === 'playing' ? nextServerBoardPos : new Map();
       if (payload.phase === 'waiting' || (payload.phase === 'playing' && prevPhase !== 'playing')) {
         state.peakViewCols = 0; state.peakViewRows = 0; state.lockedMaxCellW = Infinity; state.lastLayoutAvailW = 0; state.lastLayoutAvailH = 0;
       }
@@ -2984,13 +2960,6 @@
           renderAll({ skipRackRender: true });
         } else {
           renderAll();
-        }
-
-        if (!isInitialDeal && otherBoardMovedCount > 0) {
-          playClack(false);
-          if (otherBoardMovedCount >= 3) {
-            setTimeout(() => playClack(false), 85);
-          }
         }
 
         if (!isInitialDeal && isPoolDecreased) {

@@ -58,7 +58,7 @@ function ensureRackCapacity(player) {
 
 function addTileToRack(player, tile) {
   ensureRackCapacity(player);
-  const emptyIdx = player.rack.lastIndexOf(null);
+  const emptyIdx = player.rack.indexOf(null);
   if (emptyIdx !== -1) player.rack[emptyIdx] = tile;
   else player.rack.push(tile);
 }
