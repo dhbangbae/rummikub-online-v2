@@ -96,7 +96,7 @@ function attachGameHandlers(io, options = {}) {
       ? desiredCode
       : rules.generateRoomCode(rooms);
 
-    const roundLabel = match.round === 3 ? '결승전' : `${match.round}라운드`;
+    const roundLabel = match.round === 3 ? '결승전' : `${match.round} 라운드`;
     const allowedPlayers = (match.players || []).map((p) => ({
       id: p.id,
       name: p.name,
@@ -243,9 +243,9 @@ function getPublicRoomsList() {
       isChallengeRoom: Boolean(room.isChallengeRoom),
       challengeStreak: room.isChallengeRoom ? Number(room.challengeStreak || 0) : 0,
       isTournamentRoom: Boolean(room.isTournamentRoom),
-      tournamentLabel: room.tournamentMeta ? `${room.tournamentMeta.roundLabel} · 테이블 ${room.tournamentMeta.tableNumber}` : null,
+      tournamentLabel: room.tournamentMeta ? `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블` : null,
       hostName: room.isTournamentRoom && room.tournamentMeta
-        ? `🏆 ${room.tournamentMeta.roundLabel} 테이블 ${room.tournamentMeta.tableNumber}`
+        ? `🏆 ${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블`
         : (host ? host.name : '방장'),
       playerCount: room.players.length,
       maxPlayers: room.maxPlayers,

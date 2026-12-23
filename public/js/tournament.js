@@ -423,7 +423,7 @@ window.RummiTournament = (() => {
               <div class="p-4 rounded-2xl bg-blue-950/65 border ${amIAssigned ? 'border-amber-400/75 shadow-lg shadow-amber-500/10' : 'border-blue-500/35'} space-y-3">
                 <div class="flex justify-between items-center border-b border-blue-500/25 pb-2 gap-2 flex-wrap">
                   <div class="flex items-center gap-2">
-                    <span class="font-black text-sm text-amber-300">${m.round === 3 ? '🏆 결승전' : `${m.round}라운드`} · 테이블 ${m.tableNumber}</span>
+                    <span class="font-black text-sm text-amber-300">${m.round === 3 ? '🏆 결승전' : `${m.round} 라운드`} ${m.tableNumber}번 테이블</span>
                     ${statusBadge}
                   </div>
                   ${m.roomCode ? `<button type="button" data-enter-match="${m.id}" class="btn-t-enter-room text-[11px] font-black text-amber-200 bg-slate-950/75 hover:bg-amber-400/20 border border-amber-400/40 px-2 py-0.5 rounded-lg tracking-wider transition">방 ${esc(m.roomCode)}</button>` : ''}

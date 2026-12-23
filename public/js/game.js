@@ -670,8 +670,9 @@
           const canEnter = canRejoin || canJoin || canSpectate;
           const specNote = r.spectatorCount > 0 ? ` · 👀${r.spectatorCount}` : '';
           const modeTag = isChallenge
-            ? `☕챌린지(${r.challengeStreak || 0}/4연승)`
-            : (r.gameMode === 'tournament' ? '🏆대회' : '🎲연습');
+            ? `☕챌린지(${r.challengeStreak || 0}/4연승) · `
+            : (r.isTournamentRoom ? '🏆대회 · ' : '');
+          const roomTitleText = r.isTournamentRoom ? escapeHtml(r.hostName) : `${escapeHtml(r.hostName)}님의 방`;
           const row = document.createElement('button');
           row.type = 'button';
           row.disabled = !canEnter;
@@ -692,8 +693,8 @@
           const actionLabel = canRejoin ? '이어하기' : canJoin ? '참여' : canSpectate ? '👀 관전' : '만원';
           row.innerHTML = `
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded ${isChallenge ? 'bg-emerald-400/20 border-emerald-400/55 text-emerald-200' : 'bg-amber-400/20 border-amber-400/50 text-amber-300'} border font-medium text-[10px] tracking-wider shrink-0">${escapeHtml(r.code)}</span><span class="font-medium text-xs text-white truncate">${escapeHtml(r.hostName)}님의 방</span></div>
-              <div class="text-[10px] ${isChallenge ? 'text-emerald-200/85' : 'text-blue-200/75'} mt-0.5 truncate">${modeTag} · ${isWaiting ? '대기중' : '진행중'} · ${r.playerCount}/${r.maxPlayers}명${specNote}</div>
+              <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded ${isChallenge ? 'bg-emerald-400/20 border-emerald-400/55 text-emerald-200' : 'bg-amber-400/20 border-amber-400/50 text-amber-300'} border font-medium text-[10px] tracking-wider shrink-0">${escapeHtml(r.code)}</span><span class="font-medium text-xs text-white truncate">${roomTitleText}</span></div>
+              <div class="text-[10px] ${isChallenge ? 'text-emerald-200/85' : 'text-blue-200/75'} mt-0.5 truncate">${modeTag}${isWaiting ? '대기중' : '진행중'} · ${r.playerCount}/${r.maxPlayers}명${specNote}</div>
             </div>
             <span class="px-2 py-1 rounded-lg text-[11px] font-medium shrink-0 ${actionBadgeCls}">${actionLabel}</span>
           `;
