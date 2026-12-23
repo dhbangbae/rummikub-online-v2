@@ -9,6 +9,7 @@ const {
   REDEAL_DECISION_SECONDS,
   MAX_CONSECUTIVE_REDEALS,
   AI_NAMES,
+  AI_AVATAR_BY_NAME,
   ROTATION_PATTERNS,
 } = require('../config/constants');
 const rules = require('./rules');
@@ -90,26 +91,29 @@ function attachGameHandlers(io, options = {}) {
       isAI: Boolean(p.isAI),
     }));
 
-    const AI_TOURNAMENT_AVATARS = ['avatar_15', 'avatar_12', 'avatar_27'];
     const initialAIPlayers = allowedPlayers
       .filter((p) => p.isAI)
-      .map((p, idx) => ({
-        sessionId: `tai-${p.id}`,
-        socketId: null,
-        name: p.name,
-        memberId: null,
-        tournamentParticipantId: p.id,
-        avatarId: AI_TOURNAMENT_AVATARS[idx % AI_TOURNAMENT_AVATARS.length],
-        level: 1,
-        coins: 0,
-        isAI: true,
-        connected: true,
-        hasLeft: false,
-        hasMelded: false,
-        holdTurns: 0,
-        recentPlayStreak: 0,
-        rack: [],
-      }));
+      .map((p, idx) => {
+        const baseName = String(p.name || '').replace(/\s*#\d+$/, '');
+        const avatarId = AI_AVATAR_BY_NAME[p.name] || AI_AVATAR_BY_NAME[baseName] || Object.values(AI_AVATAR_BY_NAME)[idx % Object.values(AI_AVATAR_BY_NAME).length];
+        return {
+          sessionId: `tai-${p.id}`,
+          socketId: null,
+          name: p.name,
+          memberId: authService.getAIMemberId(p.name) || null,
+          tournamentParticipantId: p.id,
+          avatarId,
+          level: 1,
+          coins: 0,
+          isAI: true,
+          connected: true,
+          hasLeft: false,
+          hasMelded: false,
+          holdTurns: 0,
+          recentPlayStreak: 0,
+          rack: [],
+        };
+      });
 
     const room = {
       code,
@@ -190,11 +194,7 @@ const lobbyMessages = [];
 const MAX_LOBBY_MESSAGES = 60;
 
 // ==================== LOBBY CHAT & ROOM LIST HELPERS ====================
-const AI_DEFAULT_AVATARS = {
-  Congo: 'avatar_15',
-  Daphne: 'avatar_12',
-  Vera: 'avatar_27',
-};
+const AI_DEFAULT_AVATARS = AI_AVATAR_BY_NAME;
 
 function getLobbyUsersList() {
   const bySid = new Map();
@@ -352,7 +352,9 @@ function buildRoomPayloadFor(room, targetSessionId) {
       sessionId: p.sessionId,
       name: p.name,
       isAI: p.isAI,
-      avatarId: p.isAI ? (AI_DEFAULT_AVATARS[p.name] || 'avatar_01') : (p.avatarId || null),
+      avatarId: p.isAI
+        ? (p.avatarId || AI_DEFAULT_AVATARS[p.name] || AI_DEFAULT_AVATARS[String(p.name || '').replace(/\s*#\d+$/, '')] || 'avatar_01')
+        : (p.avatarId || null),
       isMember: Boolean(p.memberId),
       level: p.level || null,
       coins: typeof p.coins === 'number' ? p.coins : null,
@@ -657,6 +659,7 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
   if (fillWithAI) {
     const reusedAIs = isPlayAgain ? [...prevExistingAIs] : [];
     const usedNames = new Set(room.players.map((p) => p.name));
+    const shuffledAINames = [...AI_NAMES].sort(() => Math.random() - 0.5);
     let aiIdx = 0;
 
     while (room.players.length < room.maxPlayers) {
@@ -671,15 +674,13 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
         usedNames.add(aiPlayer.name);
         room.players.push(aiPlayer);
       } else {
-        let aiName = AI_NAMES[aiIdx % AI_NAMES.length];
-        if (usedNames.has(aiName)) {
-          aiName = AI_NAMES.find((n) => !usedNames.has(n)) || `AI-${aiIdx + 1}`;
-        }
+        let aiName = shuffledAINames.find((n) => !usedNames.has(n)) || `AI-${aiIdx + 1}`;
         usedNames.add(aiName);
         room.players.push({
           sessionId: `ai-${Date.now()}-${aiIdx}-${Math.random().toString(36).slice(2, 5)}`,
           socketId: null,
           name: aiName,
+          avatarId: AI_DEFAULT_AVATARS[aiName] || 'avatar_01',
           isAI: true,
           connected: true,
           hasLeft: false,
@@ -1938,6 +1939,7 @@ io.on('connection', (socket) => {
       existing.connected = true;
       existing.hasLeft = false;
       if (cleanName) existing.name = cleanName;
+      if (identity.avatarId) existing.avatarId = identity.avatarId;
       if (Array.isArray(room.spectators)) {
         room.spectators = room.spectators.filter((s) => s.sessionId !== sid);
       }
@@ -2027,6 +2029,7 @@ io.on('connection', (socket) => {
       socketId: socket.id,
       name: cleanName,
       memberId: identity.memberId,
+      avatarId: identity.avatarId || null,
       tournamentParticipantId: matchedTournamentPlayer ? matchedTournamentPlayer.id : null,
       level: identity.level,
       coins: identity.coins,

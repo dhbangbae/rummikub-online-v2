@@ -2604,12 +2604,15 @@
         const av = AVATAR_STYLES[idx % AVATAR_STYLES.length];
         const row = document.createElement('div');
         row.className = 'flex items-center justify-between px-3 py-2 rounded-xl bg-blue-950/75 border border-blue-700/60';
+        const waitAvatarHtml = p.avatarId
+          ? `<img src="/images/avatars/${escapeHtml(p.avatarId)}.png" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover rounded-full" />`
+          : (p.isAI ? av.emoji : '🧑');
         row.innerHTML = `
           <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-full bg-gradient-to-b ${av.bg} flex items-center justify-center text-base">${p.isAI ? av.emoji : '🧑'}</div>
+            <div class="w-8 h-8 rounded-full bg-gradient-to-b ${av.bg} flex items-center justify-center text-base overflow-hidden shrink-0">${waitAvatarHtml}</div>
             <div class="font-extrabold text-sm text-white">${escapeHtml(p.name)} ${p.sessionId === sessionId ? '<span class="text-amber-300 text-xs">(나)</span>' : ''}</div>
           </div>
-          <span class="text-[11px] font-bold ${p.isHost ? 'text-amber-300' : 'text-blue-200/75'}">${p.isHost ? '👑 방장' : '참가자'}</span>
+          <span class="text-[11px] font-bold ${p.isHost ? 'text-amber-300' : 'text-blue-200/75'}">${p.isHost ? '👑 방장' : (p.isAI ? '🤖 AI' : '참가자')}</span>
         `;
         waitingPlayersList.appendChild(row);
       });

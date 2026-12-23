@@ -7,11 +7,38 @@ const GRID_ROWS = 8;
 const TURN_SECONDS = 40;
 const REDEAL_DECISION_SECONDS = 15;
 const MAX_CONSECUTIVE_REDEALS = 15;
-const AI_NAMES = ['Congo', 'Daphne', 'Vera'];
+const AI_NAMES = [
+  'Congo',
+  'Daphne',
+  'Vera',
+  'Bruno',
+  'Chloe',
+  'Felix',
+  'Luna',
+  'Marco',
+  'Sora',
+];
 const AI_PERSONA_BY_NAME = {
   Congo: 'tempo',
   Daphne: 'balanced',
   Vera: 'sniper',
+  Bruno: 'tempo',
+  Chloe: 'balanced',
+  Felix: 'sniper',
+  Luna: 'tempo',
+  Marco: 'balanced',
+  Sora: 'sniper',
+};
+const AI_AVATAR_BY_NAME = {
+  Congo: 'avatar_15',
+  Daphne: 'avatar_12',
+  Vera: 'avatar_27',
+  Bruno: 'avatar_01',
+  Chloe: 'avatar_08',
+  Felix: 'avatar_05',
+  Luna: 'avatar_11',
+  Marco: 'avatar_03',
+  Sora: 'avatar_18',
 };
 const AI_STYLES = ['tempo', 'balanced', 'sniper'];
 const JOKER_TYPE = 52;
@@ -50,6 +77,7 @@ module.exports = {
   MAX_CONSECUTIVE_REDEALS,
   AI_NAMES,
   AI_PERSONA_BY_NAME,
+  AI_AVATAR_BY_NAME,
   AI_STYLES,
   JOKER_TYPE,
   ROTATION_PATTERNS,

@@ -4,7 +4,7 @@ const express = require('express');
 const db = require('../services/firebase');
 const solapi = require('../services/solapi');
 const authService = require('../services/authService');
-const { TOURNAMENT_ADMIN_PASSWORD } = require('../config/constants');
+const { TOURNAMENT_ADMIN_PASSWORD, AI_NAMES } = require('../config/constants');
 
 const { COLLECTIONS } = db;
 
@@ -444,6 +444,38 @@ function createTournamentRouter(io, gameManager) {
 
       if (participants.length < 2) {
         return res.status(400).json({ error: '대진 추첨을 위해 승인(확정)된 참가자가 최소 2명 이상 필요합니다.' });
+      }
+
+      // 조추첨 시 AI 슬롯에 9명의 개성 AI 중 랜덤으로 배정 (이미 9명 중 하나로 배정된 경우 유지)
+      const knownAISet = new Set(AI_NAMES);
+      const aiSlotsToAssign = participants.filter(
+        (u) => u.isAI && !knownAISet.has(String(u.name || '').replace(/\s*#\d+$/, ''))
+      );
+      if (aiSlotsToAssign.length > 0) {
+        const shuffledPool = [...AI_NAMES].sort(() => Math.random() - 0.5);
+        const nameUseCounts = new Map();
+        for (const p of participants) {
+          if (p.isAI) {
+            const base = String(p.name || '').replace(/\s*#\d+$/, '');
+            if (knownAISet.has(base)) {
+              nameUseCounts.set(base, (nameUseCounts.get(base) || 0) + 1);
+            }
+          }
+        }
+        let cursor = 0;
+        for (const aiUser of aiSlotsToAssign) {
+          const baseName = shuffledPool[cursor % shuffledPool.length];
+          cursor++;
+          const prevCount = nameUseCounts.get(baseName) || 0;
+          nameUseCounts.set(baseName, prevCount + 1);
+          const assignedName = prevCount === 0 ? baseName : `${baseName} #${prevCount + 1}`;
+          aiUser.name = assignedName;
+          aiUser.nickname = assignedName;
+          await db.updateDocById(COLLECTIONS.TOURNAMENT_APPS, aiUser.id, {
+            name: assignedName,
+            nickname: assignedName,
+          });
+        }
       }
 
       const targetGames = getTargetGamesForRound(settings, roundNum);
