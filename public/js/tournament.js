@@ -286,7 +286,8 @@ window.RummiTournament = (() => {
 
     const noticeTitle = (tState.settings.popupTitle || '루미큐브 온라인 토너먼트').trim();
     const noticeDate = (tState.settings.popupDate || '').trim();
-    const noticeCapacity = (tState.settings.noticeCapacity || '').trim() || `${maxCap}명`;
+    const totalConfirmed = humanAcceptedList.length + aiAcceptedList.length;
+    const noticeCapacityCustom = (tState.settings.noticeCapacity || '').trim();
     const noticeContent = (tState.settings.popupContent || '').trim();
 
     container.innerHTML = `
@@ -301,7 +302,7 @@ window.RummiTournament = (() => {
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span class="px-2.5 py-1 rounded-xl bg-slate-950/65 border border-sky-400/35 text-sky-200">📅 일시: <b class="text-white">${esc(noticeDate || '추후 공지')}</b></span>
-            <span class="px-2.5 py-1 rounded-xl bg-slate-950/65 border border-emerald-400/35 text-emerald-200">👥 참가인원: <b class="text-white">${esc(noticeCapacity)}</b> <span class="text-[11px] text-emerald-200/80">(유저 ${humanActiveCount} · AI ${aiAcceptedList.length})</span></span>
+            <span class="px-2.5 py-1 rounded-xl bg-slate-950/65 border border-emerald-400/35 text-emerald-200">👥 참가인원: <b class="text-white">${totalConfirmed} / ${maxCap}명</b> <span class="text-[11px] text-emerald-200/80">(유저 ${humanAcceptedList.length} + AI ${aiAcceptedList.length}${noticeCapacityCustom ? ` · ${esc(noticeCapacityCustom)}` : ''})</span></span>
           </div>
           ${noticeContent ? `
             <div class="p-3 rounded-xl bg-slate-950/55 border border-blue-400/25 text-xs text-blue-100 whitespace-pre-line leading-relaxed">${esc(noticeContent)}</div>
@@ -314,7 +315,7 @@ window.RummiTournament = (() => {
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-black text-amber-300">📝 온라인 대회 참가 신청</h3>
             <span class="px-2 py-0.5 rounded-full bg-slate-950/70 border border-amber-400/40 text-[11px] font-bold text-amber-200">
-              유저 ${humanActiveCount}명 · AI ${aiAcceptedList.length}명 / 정원 ${maxCap}명
+              ${totalConfirmed} / ${maxCap}명 (유저 ${humanAcceptedList.length} + AI ${aiAcceptedList.length})
             </span>
           </div>
           <p class="text-[11px] text-blue-200/80 leading-relaxed">
