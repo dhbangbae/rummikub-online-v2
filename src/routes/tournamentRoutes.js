@@ -199,14 +199,12 @@ function createTournamentRouter(io, gameManager) {
   async function syncTournamentAIFillers(targetCapacity) {
     const cap = Math.max(2, Math.min(128, parseInt(targetCapacity, 10) || 32));
     const apps = await db.listDocs(COLLECTIONS.TOURNAMENT_APPS);
-    const humanActive = apps.filter(
-      (a) => !a.isAI && (a.status === 'accepted' || (a.status === 'pending' && !a.isWaitlist))
-    );
+    const humanAccepted = apps.filter((a) => !a.isAI && a.status === 'accepted');
     const aiApps = apps
       .filter((a) => Boolean(a.isAI))
       .sort((a, b) => (Number(a.aiSlotNumber || 0) - Number(b.aiSlotNumber || 0)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 
-    const neededAI = Math.max(0, cap - humanActive.length);
+    const neededAI = Math.max(0, cap - humanAccepted.length);
     if (aiApps.length < neededAI) {
       const usedNums = new Set(aiApps.map((a) => Number(a.aiSlotNumber || 0)).filter((n) => n > 0));
       let nextNum = 1;
@@ -278,16 +276,12 @@ function createTournamentRouter(io, gameManager) {
         nickname: member.nickname || cleanName,
         phone: cleanPhone,
         memberId: member.id,
-        status: isWaitlist ? 'pending' : 'accepted',
+        status: 'pending',
         isVerified: true,
         isWaitlist,
         isManual: false,
         isAI: false,
       });
-
-      if (!isWaitlist) {
-        await syncTournamentAIFillers(maxCapacity);
-      }
 
       await broadcastTournamentUpdate();
       res.status(201).json({
@@ -297,7 +291,7 @@ function createTournamentRouter(io, gameManager) {
         application: created,
         message: isWaitlist
           ? `정원(${maxCapacity}명)이 초과되어 예비 명단으로 신청되었습니다.`
-          : '온라인 대회 참가 확정! (AI 1명과 교체되어 명단에 등록되었습니다.)',
+          : '대회 참가 신청이 완료되었습니다! 관리자 승인 후 AI와 교체되어 참가 확정됩니다.',
       });
     } catch (err) {
       res.status(400).json({ error: err.message || '참가 신청에 실패했습니다.' });
@@ -408,6 +402,8 @@ function createTournamentRouter(io, gameManager) {
         status: 'accepted',
         isWaitlist: false,
       });
+      const full = await getTournamentFullState();
+      await syncTournamentAIFillers(full.settings.maxParticipants || 32);
       await broadcastTournamentUpdate();
       res.json({ ok: true });
     } catch (err) {
