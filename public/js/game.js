@@ -672,6 +672,18 @@
           const modeTag = isChallenge
             ? `☕챌린지(${r.challengeStreak || 0}/4연승) · `
             : (r.isTournamentRoom ? '🏆대회 · ' : '');
+          const setNum = Number(r.currentSetNumber || 1);
+          const targetSets = r.targetSets ? Number(r.targetSets) : null;
+          let phaseStatusText = '대기중';
+          if (!isWaiting) {
+            if (r.isTournamentCompleted && targetSets) {
+              phaseStatusText = `${targetSets}/${targetSets}세트 완료`;
+            } else if (r.phase === 'gameover') {
+              phaseStatusText = targetSets ? `${setNum}/${targetSets}세트 종료` : `${setNum}세트 종료`;
+            } else {
+              phaseStatusText = targetSets ? `${setNum}/${targetSets}세트 진행중` : `${setNum}세트 진행중`;
+            }
+          }
           const roomTitleText = r.isTournamentRoom ? escapeHtml(r.hostName) : `${escapeHtml(r.hostName)}님의 방`;
           const row = document.createElement('button');
           row.type = 'button';
@@ -694,7 +706,7 @@
           row.innerHTML = `
             <div class="min-w-0">
               <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded ${isChallenge ? 'bg-emerald-400/20 border-emerald-400/55 text-emerald-200' : 'bg-amber-400/20 border-amber-400/50 text-amber-300'} border font-medium text-[10px] tracking-wider shrink-0">${escapeHtml(r.code)}</span><span class="font-medium text-xs text-white truncate">${roomTitleText}</span></div>
-              <div class="text-[10px] ${isChallenge ? 'text-emerald-200/85' : 'text-blue-200/75'} mt-0.5 truncate">${modeTag}${isWaiting ? '대기중' : '진행중'} · ${r.playerCount}/${r.maxPlayers}명${specNote}</div>
+              <div class="text-[10px] ${isChallenge ? 'text-emerald-200/85' : 'text-blue-200/75'} mt-0.5 truncate">${modeTag}${phaseStatusText} · ${r.playerCount}/${r.maxPlayers}명${specNote}</div>
             </div>
             <span class="px-2 py-1 rounded-lg text-[11px] font-medium shrink-0 ${actionBadgeCls}">${actionLabel}</span>
           `;

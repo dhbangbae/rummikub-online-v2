@@ -143,10 +143,12 @@ function attachGameHandlers(io, options = {}) {
           match.status !== 'completed' &&
           Number(match.setsPlayed || 0) < goalExisting
         ) {
+          const alreadyPlayed = Array.isArray(existing.setScoreHistory) ? existing.setScoreHistory.length : 0;
           existing.aiAutoPlayTimeout = setTimeout(() => {
             existing.aiAutoPlayTimeout = null;
             if (rooms.get(existing.code) !== existing || existing.phase !== 'waiting' || existing.players.length < 2) return;
-            startGameInRoom(existing, false, false, 'tournament');
+            startGameInRoom(existing, false, alreadyPlayed > 0, 'tournament');
+            broadcastLobbyUpdate();
           }, 1500);
         }
         return existing;
@@ -190,6 +192,60 @@ function attachGameHandlers(io, options = {}) {
         };
       });
 
+    // 서버 재시작/복구 시 DB(match.results, match.setsPlayed)에 이미 완료된 세트 기록이 있으면 그대로 복원
+    const prevSetsPlayed = Math.max(0, Number(match.setsPlayed || 0));
+    const restoredSetHistory = [];
+    const baseSeatSids = allowedPlayers.map((ap) => (ap.isAI ? `tai-${ap.id}` : `tpart-${ap.id}`));
+    let restoredLastWinnerSid = null;
+
+    if (prevSetsPlayed > 0 && allowedPlayers.length >= 2) {
+      for (let sIdx = 0; sIdx < prevSetsPlayed; sIdx++) {
+        const scoresBySessionId = {};
+        const scoresByParticipantId = {};
+        const scoresByName = {};
+        let bestScore = -Infinity;
+        let winSid = baseSeatSids[0];
+        let winName = allowedPlayers[0].name;
+
+        allowedPlayers.forEach((ap, pIdx) => {
+          const sidKey = baseSeatSids[pIdx];
+          const rObj = match.results ? match.results[ap.id] : null;
+          let val = 0;
+          if (rObj && Array.isArray(rObj.setScores) && typeof rObj.setScores[sIdx] === 'number') {
+            val = rObj.setScores[sIdx];
+          } else if (rObj && prevSetsPlayed === 1 && sIdx === 0 && typeof rObj.score === 'number') {
+            val = rObj.score;
+          }
+          scoresBySessionId[sidKey] = val;
+          scoresByParticipantId[ap.id] = val;
+          scoresByName[ap.name] = val;
+          if (val > bestScore) {
+            bestScore = val;
+            winSid = sidKey;
+            winName = ap.name;
+          }
+        });
+
+        restoredLastWinnerSid = winSid;
+        restoredSetHistory.push({
+          setNumber: sIdx + 1,
+          winnerSessionId: winSid,
+          winnerName: winName,
+          scoresBySessionId,
+          scoresByParticipantId,
+          scoresByName,
+        });
+      }
+    }
+
+    const restoredRotationState = (prevSetsPlayed > 0 && allowedPlayers.length === 4)
+      ? {
+          cycle: Math.floor((prevSetsPlayed - 1) / 4) + 1,
+          gameInCycle: ((prevSetsPlayed - 1) % 4) + 1,
+          baseOrder: [...baseSeatSids],
+        }
+      : null;
+
     const room = {
       code,
       createdAt: Date.now(),
@@ -232,22 +288,23 @@ function attachGameHandlers(io, options = {}) {
       cleanupTimeout: null,
       messages: [],
       gameOverData: null,
-      setScoreHistory: [],
-      rotationState: null,
-      lastPlayerSessionIds: [],
-      lastWinnerSessionId: null,
+      setScoreHistory: restoredSetHistory,
+      rotationState: restoredRotationState,
+      lastPlayerSessionIds: prevSetsPlayed > 0 ? [...baseSeatSids] : [],
+      lastWinnerSessionId: restoredLastWinnerSid,
     };
 
     rooms.set(code, room);
     broadcastLobbyUpdate();
 
-    // 대회 한정: AI끼리만 배정된 테이블은 자동으로 1세트 시작
+    // 대회 한정: AI끼리만 배정된 테이블은 자동으로 다음 세트(첫 세트 또는 복구된 다음 세트) 시작
     const goal = Number(targetGames) || 4;
-    if (isAllAITournamentRoom(room) && match.status !== 'completed' && Number(match.setsPlayed || 0) < goal) {
+    if (isAllAITournamentRoom(room) && match.status !== 'completed' && prevSetsPlayed < goal) {
       room.aiAutoPlayTimeout = setTimeout(() => {
         room.aiAutoPlayTimeout = null;
         if (rooms.get(room.code) !== room || room.phase !== 'waiting' || room.players.length < 2) return;
-        startGameInRoom(room, false, false, 'tournament');
+        startGameInRoom(room, false, prevSetsPlayed > 0, 'tournament');
+        broadcastLobbyUpdate();
       }, 2000);
     }
 
@@ -297,10 +354,17 @@ function getPublicRoomsList() {
     const activePlayerSessionIds = room.players
       .filter((p) => !p.isAI)
       .map((p) => p.sessionId);
+    const finishedSets = Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 0;
+    const currentSetNumber = room.phase === 'playing' ? finishedSets + 1 : Math.max(1, finishedSets);
+    const targetSets = room.isTournamentRoom && room.tournamentMeta ? Number(room.tournamentMeta.targetGames || 4) : null;
+    const isTournamentCompleted = Boolean(targetSets && room.phase === 'gameover' && finishedSets >= targetSets);
     list.push({
       code: room.code,
       phase: room.phase,
       gameMode: room.gameMode || 'practice',
+      currentSetNumber,
+      targetSets,
+      isTournamentCompleted,
       isChallengeRoom: Boolean(room.isChallengeRoom),
       challengeStreak: room.isChallengeRoom ? Number(room.challengeStreak || 0) : 0,
       isTournamentRoom: Boolean(room.isTournamentRoom),
@@ -868,7 +932,7 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
       room.players = rotatePlayersToWinner(room.players, room.lastWinnerSessionId);
     }
     room.rotationState = null;
-    if (!sameParticipants) {
+    if (!sameParticipants && !isPlayAgain) {
       room.setScoreHistory = [];
     }
     room.lastWinnerSessionId = null;
@@ -906,7 +970,7 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
     if (hasPrevWinner) {
       room.players = rotatePlayersToWinner(room.players, room.lastWinnerSessionId);
     }
-    if (!sameParticipants) {
+    if (!sameParticipants && !room.isTournamentRoom && !isPlayAgain) {
       room.setScoreHistory = [];
       if (!hasPrevWinner) room.lastWinnerSessionId = null;
     }
@@ -1292,25 +1356,43 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
   if (!Array.isArray(room.setScoreHistory)) room.setScoreHistory = [];
   const setNumber = room.setScoreHistory.length + 1;
   const scoresBySessionId = {};
+  const scoresByParticipantId = {};
+  const scoresByName = {};
   for (const r of result.rows) {
     scoresBySessionId[r.sessionId] = r.adjustedScore;
+    scoresByName[r.name] = r.adjustedScore;
+    const pl = room.players.find((x) => x.sessionId === r.sessionId);
+    if (pl && pl.tournamentParticipantId) {
+      scoresByParticipantId[pl.tournamentParticipantId] = r.adjustedScore;
+    }
   }
   room.setScoreHistory.push({
     setNumber,
     winnerSessionId: result.winner.sessionId,
     winnerName: result.winner.name,
     scoresBySessionId,
+    scoresByParticipantId,
+    scoresByName,
   });
 
   const rowBySid = new Map(result.rows.map((r) => [r.sessionId, r]));
   const standings = room.players.map((p) => {
-    const setScores = room.setScoreHistory.map((s) =>
-      Object.prototype.hasOwnProperty.call(s.scoresBySessionId, p.sessionId)
-        ? s.scoresBySessionId[p.sessionId]
-        : null
-    );
+    const setScores = room.setScoreHistory.map((s) => {
+      if (s.scoresBySessionId && Object.prototype.hasOwnProperty.call(s.scoresBySessionId, p.sessionId)) {
+        return s.scoresBySessionId[p.sessionId];
+      }
+      if (p.tournamentParticipantId && s.scoresByParticipantId && Object.prototype.hasOwnProperty.call(s.scoresByParticipantId, p.tournamentParticipantId)) {
+        return s.scoresByParticipantId[p.tournamentParticipantId];
+      }
+      if (s.scoresByName && Object.prototype.hasOwnProperty.call(s.scoresByName, p.name)) {
+        return s.scoresByName[p.name];
+      }
+      return null;
+    });
     const totalScore = setScores.reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0);
-    const wins = room.setScoreHistory.filter((s) => s.winnerSessionId === p.sessionId).length;
+    const wins = room.setScoreHistory.filter(
+      (s) => s.winnerSessionId === p.sessionId || (s.winnerName && s.winnerName === p.name)
+    ).length;
     const curRow = rowBySid.get(p.sessionId);
     return {
       sessionId: p.sessionId,
@@ -1444,6 +1526,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
 
   pushLobbySystemMessage(`🏆 게임방 [${room.code}] ${modePrefix}${setNumber}세트 종료! ${withBracketNimi(result.winner.name)} 승리했습니다!${gainText}`);
   broadcastRoom(room);
+  broadcastLobbyUpdate();
 
   // 회원 루미코인 및 레벨 자동 정산 (0 이하 하락 방지, 1만 단위 레벨업, 최고 레벨 유지)
   settleMemberCoinsAndLevels(room, result).catch((err) => {
@@ -1466,6 +1549,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
         room.aiAutoPlayTimeout = null;
         if (rooms.get(room.code) !== room || room.phase !== 'gameover') return;
         startGameInRoom(room, false, true, 'tournament');
+        broadcastLobbyUpdate();
       }, 3500);
     }
   }
@@ -2024,6 +2108,24 @@ io.on('connection', (socket) => {
       matchedTournamentPlayer = matchTournamentPlayer(room.tournamentMeta.allowedPlayers, identity);
       if (!matchedTournamentPlayer) {
         forceTournamentSpectator = true;
+      } else {
+        const placeholderSid = `tpart-${matchedTournamentPlayer.id}`;
+        if (room.lastWinnerSessionId === placeholderSid) room.lastWinnerSessionId = sid;
+        if (room.rotationState && Array.isArray(room.rotationState.baseOrder)) {
+          room.rotationState.baseOrder = room.rotationState.baseOrder.map((id) => (id === placeholderSid ? sid : id));
+        }
+        if (Array.isArray(room.lastPlayerSessionIds)) {
+          room.lastPlayerSessionIds = room.lastPlayerSessionIds.map((id) => (id === placeholderSid ? sid : id));
+        }
+        if (Array.isArray(room.setScoreHistory)) {
+          for (const entry of room.setScoreHistory) {
+            if (entry.winnerSessionId === placeholderSid) entry.winnerSessionId = sid;
+            if (entry.scoresBySessionId && Object.prototype.hasOwnProperty.call(entry.scoresBySessionId, placeholderSid)) {
+              entry.scoresBySessionId[sid] = entry.scoresBySessionId[placeholderSid];
+              delete entry.scoresBySessionId[placeholderSid];
+            }
+          }
+        }
       }
     }
 
@@ -2219,7 +2321,8 @@ io.on('connection', (socket) => {
     const mode = gameMode === 'tournament'
       ? 'tournament'
       : (gameMode === 'practice' ? 'practice' : (room.gameMode || 'practice'));
-    const res = startGameInRoom(room, Boolean(fillWithAI), false, mode);
+    const hasPrevHistory = Array.isArray(room.setScoreHistory) && room.setScoreHistory.length > 0;
+    const res = startGameInRoom(room, Boolean(fillWithAI), Boolean(room.isTournamentRoom && hasPrevHistory), mode);
     if (res.error) return cb(res);
     cb({ ok: true });
     broadcastLobbyUpdate();
