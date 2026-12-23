@@ -2822,6 +2822,10 @@
         playAgainBtn.textContent = data.challengeData.wonThisSet && !data.challengeData.completed
           ? `🔥 다음 연승 도전 (${data.challengeData.streak + 1}/4승)`
           : '🔄 1승부터 다시 도전하기';
+      } else if (isTournament && data.nextOrderPreview && !data.nextOrderPreview.isReshuffle) {
+        playAgainBtn.textContent = data.nextOrderPreview.nextSet
+          ? `이어서 하기 (${data.nextOrderPreview.nextSet}세트)`
+          : '이어서 하기';
       } else {
         playAgainBtn.textContent = '다시 하기';
       }
