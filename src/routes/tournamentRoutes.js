@@ -66,6 +66,7 @@ function sanitizeStateForPublic(full, isAdmin = false) {
       isVerified: Boolean(a.isVerified),
       isWaitlist: Boolean(a.isWaitlist),
       isManual: Boolean(a.isManual),
+      isAI: Boolean(a.isAI),
       memberId: a.memberId || null,
       createdAt: a.createdAt || null,
     })),
@@ -82,6 +83,7 @@ function sanitizeStateForPublic(full, isAdmin = false) {
         name: p.name,
         nickname: p.nickname || p.name,
         memberId: p.memberId || null,
+        isAI: Boolean(p.isAI),
       })),
       results: m.results || {},
     })),
@@ -122,7 +124,7 @@ function createTournamentRouter(io, gameManager) {
 
     for (const st of standings) {
       const playerObj = room.players.find((p) => p.sessionId === st.sessionId);
-      if (!playerObj || playerObj.isAI) continue;
+      if (!playerObj) continue;
 
       let participantId = playerObj.tournamentParticipantId;
       if (!participantId) {
@@ -194,10 +196,53 @@ function createTournamentRouter(io, gameManager) {
     }
   });
 
-  // 온라인 대회 참가 신청 (로그인한 회원 원클릭 신청 — 카카오/일반 회원 모두 지원)
+  async function syncTournamentAIFillers(targetCapacity) {
+    const cap = Math.max(2, Math.min(128, parseInt(targetCapacity, 10) || 32));
+    const apps = await db.listDocs(COLLECTIONS.TOURNAMENT_APPS);
+    const humanActive = apps.filter(
+      (a) => !a.isAI && (a.status === 'accepted' || (a.status === 'pending' && !a.isWaitlist))
+    );
+    const aiApps = apps
+      .filter((a) => Boolean(a.isAI))
+      .sort((a, b) => (Number(a.aiSlotNumber || 0) - Number(b.aiSlotNumber || 0)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+
+    const neededAI = Math.max(0, cap - humanActive.length);
+    if (aiApps.length < neededAI) {
+      const usedNums = new Set(aiApps.map((a) => Number(a.aiSlotNumber || 0)).filter((n) => n > 0));
+      let nextNum = 1;
+      const toCreate = neededAI - aiApps.length;
+      for (let i = 0; i < toCreate; i++) {
+        while (usedNums.has(nextNum)) nextNum++;
+        usedNums.add(nextNum);
+        const aiName = `AI-${nextNum}`;
+        await db.createDoc(COLLECTIONS.TOURNAMENT_APPS, {
+          name: aiName,
+          nickname: aiName,
+          phone: '',
+          memberId: null,
+          status: 'accepted',
+          isVerified: true,
+          isWaitlist: false,
+          isManual: false,
+          isAI: true,
+          aiSlotNumber: nextNum,
+        });
+      }
+    } else if (aiApps.length > neededAI) {
+      const toRemove = aiApps.slice(neededAI);
+      for (const rem of toRemove) {
+        await db.deleteDocById(COLLECTIONS.TOURNAMENT_APPS, rem.id);
+      }
+    }
+  }
+
+  // 온라인 대회 참가 신청 (로그인한 회원 원클릭 신청 — AI 1명을 실제 플레이어로 즉시 교체)
   router.post('/apply', async (req, res) => {
     try {
       const full = await getTournamentFullState();
+      if (!full.settings.tournamentActive) {
+        return res.status(400).json({ error: '현재는 대회가 비활성화 상태입니다.' });
+      }
       const member = await getRequestMember(req);
       if (!member) {
         return res.status(401).json({ error: '로그인한 회원만 대회 참가 신청을 할 수 있습니다.' });
@@ -212,30 +257,37 @@ function createTournamentRouter(io, gameManager) {
       const cleanLower = cleanName.toLowerCase();
       const dup = full.applications.find(
         (a) =>
-          (a.memberId && a.memberId === member.id) ||
-          (cleanPhone.length === 11 && a.phone && a.phone === cleanPhone) ||
-          String(a.name || '').trim().toLowerCase() === cleanLower
+          !a.isAI && (
+            (a.memberId && a.memberId === member.id) ||
+            (cleanPhone.length === 11 && a.phone && a.phone === cleanPhone) ||
+            String(a.name || '').trim().toLowerCase() === cleanLower
+          )
       );
       if (dup) {
         return res.status(409).json({ error: '이미 대회 참가 신청 내역이 존재합니다.' });
       }
 
       const maxCapacity = Number(full.settings.maxParticipants) || 32;
-      const activeCount = full.applications.filter(
-        (a) => a.status === 'accepted' || (a.status === 'pending' && !a.isWaitlist)
+      const humanActiveCount = full.applications.filter(
+        (a) => !a.isAI && (a.status === 'accepted' || (a.status === 'pending' && !a.isWaitlist))
       ).length;
-      const isWaitlist = activeCount >= maxCapacity;
+      const isWaitlist = humanActiveCount >= maxCapacity;
 
       const created = await db.createDoc(COLLECTIONS.TOURNAMENT_APPS, {
         name: cleanName,
         nickname: member.nickname || cleanName,
         phone: cleanPhone,
         memberId: member.id,
-        status: 'pending',
+        status: isWaitlist ? 'pending' : 'accepted',
         isVerified: true,
         isWaitlist,
         isManual: false,
+        isAI: false,
       });
+
+      if (!isWaitlist) {
+        await syncTournamentAIFillers(maxCapacity);
+      }
 
       await broadcastTournamentUpdate();
       res.status(201).json({
@@ -245,7 +297,7 @@ function createTournamentRouter(io, gameManager) {
         application: created,
         message: isWaitlist
           ? `정원(${maxCapacity}명)이 초과되어 예비 명단으로 신청되었습니다.`
-          : '온라인 대회 참가 신청이 완료되었습니다! 관리자 승인 후 대진에 배정됩니다.',
+          : '온라인 대회 참가 확정! (AI 1명과 교체되어 명단에 등록되었습니다.)',
       });
     } catch (err) {
       res.status(400).json({ error: err.message || '참가 신청에 실패했습니다.' });
@@ -300,8 +352,12 @@ function createTournamentRouter(io, gameManager) {
     try {
       const patch = req.body || {};
       const updated = await db.setDocMerge(COLLECTIONS.TOURNAMENT_SETTINGS, 'global', patch);
+      const merged = { ...DEFAULT_SETTINGS, ...(updated || {}) };
+      if (patch.maxParticipants !== undefined || patch.tournamentActive === true) {
+        await syncTournamentAIFillers(merged.maxParticipants);
+      }
       await broadcastTournamentUpdate();
-      res.json({ ok: true, settings: { ...DEFAULT_SETTINGS, ...(updated || {}) } });
+      res.json({ ok: true, settings: merged });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -335,8 +391,10 @@ function createTournamentRouter(io, gameManager) {
         isVerified: true,
         isWaitlist: false,
         isManual: true,
+        isAI: false,
       });
 
+      await syncTournamentAIFillers(full.settings.maxParticipants || 32);
       await broadcastTournamentUpdate();
       res.status(201).json({ ok: true, application: created, message: `[${cleanName}]님이 참가자로 추가되었습니다.` });
     } catch (err) {
@@ -359,7 +417,12 @@ function createTournamentRouter(io, gameManager) {
 
   router.delete('/admin/applications/:id', requireAdmin, async (req, res) => {
     try {
+      const existing = await db.getDocById(COLLECTIONS.TOURNAMENT_APPS, req.params.id);
       await db.deleteDocById(COLLECTIONS.TOURNAMENT_APPS, req.params.id);
+      if (existing && !existing.isAI) {
+        const full = await getTournamentFullState();
+        await syncTournamentAIFillers(full.settings.maxParticipants || 32);
+      }
       await broadcastTournamentUpdate();
       res.json({ ok: true });
     } catch (err) {
@@ -484,6 +547,7 @@ function createTournamentRouter(io, gameManager) {
           name: u.name,
           nickname: u.nickname || u.name,
           memberId: u.memberId || null,
+          isAI: Boolean(u.isAI),
         }));
         const created = await db.createDoc(COLLECTIONS.TOURNAMENT_MATCHES, {
           round: roundNum,

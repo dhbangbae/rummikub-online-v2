@@ -95,6 +95,17 @@ window.RummiTournament = (() => {
     return data;
   }
 
+  function syncTournamentButtonVisibility(active) {
+    const btn = document.getElementById('btnOpenTournamentFromLobby');
+    if (btn) btn.classList.toggle('hidden', !active);
+    if (!active && !isAdmin) {
+      const modal = document.getElementById('tournamentModal');
+      if (modal && !modal.classList.contains('hidden')) {
+        modal.classList.add('hidden');
+      }
+    }
+  }
+
   async function refreshState(alsoHistory = false) {
     try {
       const data = await tFetch('/api/tournament/state');
@@ -108,6 +119,7 @@ window.RummiTournament = (() => {
         adminPassword = '';
         sessionStorage.removeItem('rummi_t_admin_pwd');
       }
+      syncTournamentButtonVisibility(Boolean(tState.settings && tState.settings.tournamentActive));
       if (alsoHistory && isAdmin) {
         const h = await tFetch('/api/tournament/admin/history').catch(() => ({ history: [] }));
         backupHistory = h.history || [];
@@ -238,14 +250,18 @@ window.RummiTournament = (() => {
     const member = window.RummiAuth ? window.RummiAuth.getMember() : null;
     const maxCap = tState.settings.maxParticipants || 32;
     const acceptedList = tState.applications.filter((a) => a.status === 'accepted');
-    const pendingList = tState.applications.filter((a) => a.status === 'pending' && !a.isWaitlist);
-    const waitlist = tState.applications.filter((a) => a.status === 'pending' && a.isWaitlist);
-    const activeCount = acceptedList.length + pendingList.length;
+    const humanAcceptedList = acceptedList.filter((a) => !a.isAI);
+    const aiAcceptedList = acceptedList.filter((a) => a.isAI);
+    const pendingList = tState.applications.filter((a) => a.status === 'pending' && !a.isWaitlist && !a.isAI);
+    const waitlist = tState.applications.filter((a) => a.status === 'pending' && a.isWaitlist && !a.isAI);
+    const humanActiveCount = humanAcceptedList.length + pendingList.length;
     const myApp = member
       ? tState.applications.find(
           (a) =>
-            (a.memberId && a.memberId === member.id) ||
-            String(a.name || '').trim().toLowerCase() === String(member.nickname || '').trim().toLowerCase()
+            !a.isAI && (
+              (a.memberId && a.memberId === member.id) ||
+              String(a.name || '').trim().toLowerCase() === String(member.nickname || '').trim().toLowerCase()
+            )
         )
       : null;
 
@@ -275,7 +291,7 @@ window.RummiTournament = (() => {
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-black text-amber-300">📝 온라인 대회 참가 신청</h3>
             <span class="px-2 py-0.5 rounded-full bg-slate-950/70 border border-amber-400/40 text-[11px] font-bold text-amber-200">
-              신청 ${activeCount} / ${maxCap}명
+              유저 ${humanActiveCount}명 · AI ${aiAcceptedList.length}명 / 정원 ${maxCap}명
             </span>
           </div>
           <p class="text-[11px] text-blue-200/80 leading-relaxed">
@@ -308,9 +324,11 @@ window.RummiTournament = (() => {
           <h3 class="text-sm font-black text-emerald-300">👥 대회 참가자 현황</h3>
           <div class="space-y-3">
             <div>
-              <div class="text-xs font-black text-emerald-200 mb-1.5">🟢 참가 확정자 (${acceptedList.length}명)</div>
+              <div class="text-xs font-black text-emerald-200 mb-1.5">🟢 참가 확정자 (${acceptedList.length}명 · 유저 ${humanAcceptedList.length} / AI ${aiAcceptedList.length})</div>
               <div class="flex flex-wrap gap-1.5">
-                ${acceptedList.map((u) => `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 text-xs font-bold">${esc(u.name)}</span>`).join('') || '<span class="text-xs text-blue-200/50">아직 확정된 참가자가 없습니다.</span>'}
+                ${humanAcceptedList.map((u) => `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 text-xs font-bold">👤 ${esc(u.name)}</span>`).join('')}
+                ${aiAcceptedList.map((u) => `<span class="px-2.5 py-1 rounded-lg bg-slate-800/75 border border-blue-400/30 text-blue-200/80 text-xs font-medium">🤖 ${esc(u.name)}</span>`).join('')}
+                ${acceptedList.length === 0 ? '<span class="text-xs text-blue-200/50">아직 확정된 참가자가 없습니다.</span>' : ''}
               </div>
             </div>
             <div>
@@ -397,8 +415,9 @@ window.RummiTournament = (() => {
                           ${Array.from({ length: target }, (_, gIdx) => {
                             const pIdx = seat.pIndices[gIdx % seat.pIndices.length];
                             const p = m.players ? m.players[pIdx] : null;
-                            const isMe = p && isPlayerMe(p);
-                            return `<td class="p-2 font-bold whitespace-nowrap ${isMe ? 'text-amber-300 bg-amber-400/15' : 'text-white'}">${p ? esc(p.name) : '-'}${isMe ? ' <span class="text-[9px] text-amber-300">(나)</span>' : ''}</td>`;
+                            const isMe = p && !p.isAI && isPlayerMe(p);
+                            const label = p ? `${p.isAI ? '🤖 ' : ''}${esc(p.name)}` : '-';
+                            return `<td class="p-2 font-bold whitespace-nowrap ${isMe ? 'text-amber-300 bg-amber-400/15' : (p && p.isAI ? 'text-blue-200/80' : 'text-white')}">${label}${isMe ? ' <span class="text-[9px] text-amber-300">(나)</span>' : ''}</td>`;
                           }).join('')}
                         </tr>
                       `).join('')}
@@ -946,12 +965,21 @@ window.RummiTournament = (() => {
         else renderActiveTab();
       });
     });
+
+    // 초기 로비 진입 시 대회 활성화 상태에 맞춰 상단 대회참가 버튼 표시/숨김 동기화
+    refreshState(false);
   }
 
-  function onSocketUpdate() {
+  function onSocketUpdate(payload) {
+    if (payload && typeof payload.tournamentActive === 'boolean') {
+      tState.settings = { ...(tState.settings || {}), tournamentActive: payload.tournamentActive };
+      syncTournamentButtonVisibility(payload.tournamentActive);
+    }
     const modal = document.getElementById('tournamentModal');
     if (modal && !modal.classList.contains('hidden')) {
       refreshState(isAdmin && activeTab === 'admin');
+    } else if (!payload || typeof payload.tournamentActive !== 'boolean') {
+      refreshState(false);
     }
   }
 

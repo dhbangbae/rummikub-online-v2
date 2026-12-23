@@ -76,7 +76,29 @@ function attachGameHandlers(io, options = {}) {
       name: p.name,
       nickname: p.nickname || '',
       memberId: p.memberId || null,
+      isAI: Boolean(p.isAI),
     }));
+
+    const AI_TOURNAMENT_AVATARS = ['avatar_15', 'avatar_12', 'avatar_27'];
+    const initialAIPlayers = allowedPlayers
+      .filter((p) => p.isAI)
+      .map((p, idx) => ({
+        sessionId: `tai-${p.id}`,
+        socketId: null,
+        name: p.name,
+        memberId: null,
+        tournamentParticipantId: p.id,
+        avatarId: AI_TOURNAMENT_AVATARS[idx % AI_TOURNAMENT_AVATARS.length],
+        level: 1,
+        coins: 0,
+        isAI: true,
+        connected: true,
+        hasLeft: false,
+        hasMelded: false,
+        holdTurns: 0,
+        recentPlayStreak: 0,
+        rack: [],
+      }));
 
     const room = {
       code,
@@ -95,7 +117,7 @@ function attachGameHandlers(io, options = {}) {
         allowedPlayers,
       },
       hostSessionId: null,
-      players: [],
+      players: initialAIPlayers,
       spectators: [],
       pool: [],
       board: createEmptyBoard(),

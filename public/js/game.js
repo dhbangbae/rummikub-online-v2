@@ -3009,8 +3009,8 @@
         if (window.RummiAuth) window.RummiAuth.showAuthError(msg);
         showToast(msg, 'error');
       });
-      socket.on('tournament:update', () => {
-        if (window.RummiTournament) window.RummiTournament.onSocketUpdate();
+      socket.on('tournament:update', (payload) => {
+        if (window.RummiTournament) window.RummiTournament.onSocketUpdate(payload);
       });
       socket.on('lobby:update', ({ users, rooms }) => { renderLobbyUsers(users); renderOpenRooms(rooms); });
       socket.on('lobby:chatMessage', (msg) => appendLobbyChatMessage(msg, true));
