@@ -575,7 +575,7 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
   room.players = room.players.filter((p) => !p.isAI && !p.hasLeft && p.connected);
 
   const promotedNames = [];
-  if (!room.isChallengeRoom && Array.isArray(room.spectators) && room.spectators.length > 0) {
+  if (!room.isChallengeRoom && !room.isTournamentRoom && Array.isArray(room.spectators) && room.spectators.length > 0) {
     const remainingSpectators = [];
     for (const s of room.spectators) {
       if (!s.connected) continue;
@@ -1813,10 +1813,11 @@ io.on('connection', (socket) => {
     const sid = String(sessionId || socket.id);
 
     let matchedTournamentPlayer = null;
+    let forceTournamentSpectator = false;
     if (room.isTournamentRoom && room.tournamentMeta) {
       matchedTournamentPlayer = matchTournamentPlayer(room.tournamentMeta.allowedPlayers, identity);
       if (!matchedTournamentPlayer) {
-        return cb({ error: '이 방은 해당 테이블에 배정된 대회 참가자만 입장할 수 있습니다.' });
+        forceTournamentSpectator = true;
       }
     }
 
@@ -1856,7 +1857,7 @@ io.on('connection', (socket) => {
       }
     }
 
-    if (!existing && room.phase === 'waiting' && room.players.length >= room.maxPlayers) {
+    if (!existing && !forceTournamentSpectator && room.phase === 'waiting' && room.players.length >= room.maxPlayers) {
       return cb({ error: '방 정원이 가득 찼습니다.' });
     }
 
@@ -1929,7 +1930,7 @@ io.on('connection', (socket) => {
       return;
     }
 
-    if (room.phase !== 'waiting') {
+    if (forceTournamentSpectator || room.phase !== 'waiting') {
       if (!Array.isArray(room.spectators)) room.spectators = [];
       const existingSpec = room.spectators.find((s) => s.sessionId === sid);
       if (existingSpec) {

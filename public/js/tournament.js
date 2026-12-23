@@ -160,8 +160,7 @@ window.RummiTournament = (() => {
 
   function updateTabButtons() {
     const tabBar = document.getElementById('tournamentTabBar');
-    const canSeeTabs = Boolean(tState.settings.tournamentActive) || isAdmin;
-    if (tabBar) tabBar.classList.toggle('hidden', !canSeeTabs);
+    if (tabBar) tabBar.classList.remove('hidden');
 
     ['apply', 'bracket', 'rank', 'admin'].forEach((t) => {
       const btn = document.getElementById(`tTabBtn_${t}`);
@@ -234,7 +233,7 @@ window.RummiTournament = (() => {
     });
   }
 
-  // ==================== TAB 1: 참가신청 (출석체크 없음) ====================
+  // ==================== TAB 1: 참가신청 ====================
   function renderApplyTab(container) {
     const member = window.RummiAuth ? window.RummiAuth.getMember() : null;
     const maxCap = tState.settings.maxParticipants || 32;
@@ -242,6 +241,32 @@ window.RummiTournament = (() => {
     const pendingList = tState.applications.filter((a) => a.status === 'pending' && !a.isWaitlist);
     const waitlist = tState.applications.filter((a) => a.status === 'pending' && a.isWaitlist);
     const activeCount = acceptedList.length + pendingList.length;
+    const myApp = member
+      ? tState.applications.find(
+          (a) =>
+            (a.memberId && a.memberId === member.id) ||
+            String(a.name || '').trim().toLowerCase() === String(member.nickname || '').trim().toLowerCase()
+        )
+      : null;
+
+    const myStatusHtml = myApp
+      ? `<div class="p-3 rounded-xl ${
+          myApp.status === 'accepted'
+            ? 'bg-emerald-500/15 border border-emerald-400/50 text-emerald-100'
+            : myApp.isWaitlist
+              ? 'bg-slate-800/70 border border-slate-500/50 text-slate-200'
+              : 'bg-amber-500/15 border border-amber-400/50 text-amber-100'
+        } text-xs space-y-1">
+          <div class="font-bold">${
+            myApp.status === 'accepted'
+              ? '🟢 대회 참가가 확정되었습니다!'
+              : myApp.isWaitlist
+                ? '⚪ 예비 명단에 등록되었습니다.'
+                : '🟡 대회 참가 신청 완료 (관리자 승인 대기중)'
+          }</div>
+          <div>신청 닉네임: <b class="text-amber-300">${esc(myApp.name)}</b></div>
+        </div>`
+      : '';
 
     container.innerHTML = `
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -254,34 +279,26 @@ window.RummiTournament = (() => {
             </span>
           </div>
           <p class="text-[11px] text-blue-200/80 leading-relaxed">
-            별도 출석체크 없이 신청 확정 후 대진이 추첨되면 <b class="text-amber-300">대진표 탭에서 내 전용 게임방으로 바로 입장</b>할 수 있습니다.
+            로그인한 회원은 누구나 원클릭으로 신청할 수 있으며, 대진이 추첨되면 <b class="text-amber-300">대진표 탭에서 방을 클릭해 입장하거나 관전</b>할 수 있습니다.
           </p>
           ${member ? `
             <div class="p-3 rounded-xl bg-emerald-950/50 border border-emerald-400/40 text-xs text-emerald-100 space-y-1">
-              <div class="font-black">✅ 회원 로그인 상태 (SMS 재인증 생략)</div>
-              <div>닉네임: <b class="text-amber-300">${esc(member.nickname)}</b> · 전화번호: <b>${esc(member.phoneMasked)}</b></div>
+              <div class="font-black">✅ 회원 로그인 상태</div>
+              <div>닉네임: <b class="text-amber-300">${esc(member.nickname)}</b>${member.phoneMasked ? ` · ${esc(member.phoneMasked)}` : ''}</div>
             </div>
-            <div class="space-y-2">
-              <label class="block text-[11px] font-bold text-blue-200">참가 닉네임</label>
-              <input id="tApplyName" type="text" value="${esc(member.nickname)}" maxlength="20" class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/50 text-white text-sm font-bold outline-none focus:border-amber-400" />
-              <button id="btnTSubmitMemberApply" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow transition">
-                🏆 원클릭 대회 참가 신청하기
-              </button>
-            </div>
+            ${myStatusHtml || `
+              <div class="space-y-2">
+                <label class="block text-[11px] font-bold text-blue-200">참가 닉네임</label>
+                <input id="tApplyName" type="text" value="${esc(member.nickname)}" maxlength="20" class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/50 text-white text-sm font-bold outline-none focus:border-amber-400" />
+                <button id="btnTSubmitMemberApply" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow transition">
+                  🏆 원클릭 대회 참가 신청하기
+                </button>
+              </div>
+            `}
           ` : `
-            <div class="space-y-2">
-              <input id="tApplyName" type="text" placeholder="게임에서 사용할 닉네임" maxlength="20" class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/50 text-white text-xs font-bold outline-none" />
-              <div class="flex gap-1.5">
-                <input id="tApplyPhone" type="tel" placeholder="휴대폰 11자리 (010...)" maxlength="11" class="flex-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/50 text-white text-xs font-bold outline-none" />
-                <button id="btnTSendSms" type="button" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs shrink-0">인증요청</button>
-              </div>
-              <div class="flex gap-1.5">
-                <input id="tApplyCode" type="text" placeholder="인증번호 6자리" maxlength="6" class="flex-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/50 text-white text-xs font-bold outline-none" />
-                <button id="btnTVerifySms" type="button" class="px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs shrink-0">인증확인</button>
-              </div>
-              <button id="btnTSubmitGuestApply" type="button" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm shadow transition">
-                신청서 제출
-              </button>
+            <div class="p-4 rounded-xl bg-slate-950/60 border border-amber-400/35 text-center space-y-1.5">
+              <div class="text-xs font-bold text-amber-200">🔒 로그인 후 참가 신청 가능</div>
+              <p class="text-[11px] text-blue-200/75">카카오 로그인 또는 기존 회원 로그인 후 대회 참가 신청을 할 수 있습니다. 참가자 명단과 대진표는 로그인 없이도 확인할 수 있습니다.</p>
             </div>
           `}
         </div>
@@ -326,42 +343,6 @@ window.RummiTournament = (() => {
         refreshState();
       } catch (err) { toast(err.message, 'error'); }
     });
-
-    document.getElementById('btnTSendSms')?.addEventListener('click', async () => {
-      const phone = (document.getElementById('tApplyPhone')?.value || '').replace(/[^0-9]/g, '');
-      try {
-        const res = await tFetch('/api/auth/send-code', {
-          method: 'POST',
-          body: JSON.stringify({ phone, purpose: 'tournament' }),
-        });
-        toast(res.devMode && res.devCode ? `[테스트] 인증번호: ${res.devCode}` : '인증번호가 발송되었습니다.', 'success');
-      } catch (err) { toast(err.message, 'error'); }
-    });
-
-    document.getElementById('btnTVerifySms')?.addEventListener('click', async () => {
-      const phone = (document.getElementById('tApplyPhone')?.value || '').replace(/[^0-9]/g, '');
-      const code = (document.getElementById('tApplyCode')?.value || '').trim();
-      try {
-        await tFetch('/api/auth/verify-code', { method: 'POST', body: JSON.stringify({ phone, code }) });
-        applySmsVerifiedPhone = phone;
-        toast('휴대폰 인증이 완료되었습니다!', 'success');
-      } catch (err) { toast(err.message, 'error'); }
-    });
-
-    document.getElementById('btnTSubmitGuestApply')?.addEventListener('click', async () => {
-      const name = (document.getElementById('tApplyName')?.value || '').trim();
-      const phone = (document.getElementById('tApplyPhone')?.value || '').replace(/[^0-9]/g, '');
-      if (applySmsVerifiedPhone !== phone) return toast('먼저 휴대폰 인증번호 확인을 완료해 주세요.', 'error');
-      try {
-        const res = await tFetch('/api/tournament/apply', {
-          method: 'POST',
-          body: JSON.stringify({ name, phone }),
-        });
-        applySmsVerifiedPhone = '';
-        toast(res.message, 'success');
-        refreshState();
-      } catch (err) { toast(err.message, 'error'); }
-    });
   }
 
   // ==================== TAB 2: 대진표 / 온라인 대회방 입장 ====================
@@ -398,7 +379,7 @@ window.RummiTournament = (() => {
                     <span class="font-black text-sm text-amber-300">${m.round === 3 ? '🏆 결승전' : `${m.round}라운드`} · 테이블 ${m.tableNumber}</span>
                     ${statusBadge}
                   </div>
-                  ${m.roomCode ? `<span class="text-[11px] font-black text-amber-200 bg-slate-950/75 border border-amber-400/40 px-2 py-0.5 rounded-lg tracking-wider">방 ${esc(m.roomCode)}</span>` : ''}
+                  ${m.roomCode ? `<button type="button" data-enter-match="${m.id}" class="btn-t-enter-room text-[11px] font-black text-amber-200 bg-slate-950/75 hover:bg-amber-400/20 border border-amber-400/40 px-2 py-0.5 rounded-lg tracking-wider transition">방 ${esc(m.roomCode)}</button>` : ''}
                 </div>
 
                 <div class="overflow-x-auto">
@@ -431,9 +412,9 @@ window.RummiTournament = (() => {
                       🎮 내 대회방 입장하기 ${m.roomCode ? `(방 ${esc(m.roomCode)})` : ''}
                     </button>
                   ` : `
-                    <div class="w-full py-2 rounded-xl bg-slate-950/50 border border-blue-500/20 text-center text-[11px] font-bold text-blue-200/60">
-                      🔒 이 테이블에 배정된 참가자만 입장 가능
-                    </div>
+                    <button type="button" data-enter-match="${m.id}" class="btn-t-enter-room w-full py-2.5 rounded-xl bg-sky-900/75 hover:bg-sky-800/85 border border-sky-400/50 text-sky-100 font-bold text-xs sm:text-sm shadow transition active:scale-[0.99]">
+                      👀 게임방 참관(관전) 입장하기 ${m.roomCode ? `(방 ${esc(m.roomCode)})` : ''}
+                    </button>
                   `}
                 </div>
               </div>
@@ -936,16 +917,6 @@ window.RummiTournament = (() => {
     const body = document.getElementById('tournamentModalBody');
     if (!body) return;
     updateTabButtons();
-
-    // 진행중인 대회가 없고 관리자도 아닌 경우
-    if (!tState.settings.tournamentActive && !isAdmin) {
-      if (showingAdminLoginWhenInactive) {
-        renderAdminTab(body);
-      } else {
-        renderInactiveView(body);
-      }
-      return;
-    }
 
     if (activeTab === 'apply') renderApplyTab(body);
     else if (activeTab === 'bracket') renderBracketTab(body);

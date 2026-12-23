@@ -9,7 +9,7 @@ const { TOURNAMENT_ADMIN_PASSWORD } = require('../config/constants');
 const { COLLECTIONS } = db;
 
 const DEFAULT_SETTINGS = {
-  tournamentActive: false, // 진행중인 대회가 켜져 있을 때만 일반 사용자 입장 가능
+  tournamentActive: true,
   round1Games: 4,
   round2Games: 4,
   finalGames: 1,
@@ -194,33 +194,27 @@ function createTournamentRouter(io, gameManager) {
     }
   });
 
-  // 온라인 대회 참가 신청 (회원 원클릭 신청 / 비회원 SMS 인증 신청)
+  // 온라인 대회 참가 신청 (로그인한 회원 원클릭 신청 — 카카오/일반 회원 모두 지원)
   router.post('/apply', async (req, res) => {
     try {
       const full = await getTournamentFullState();
-      if (!full.settings.tournamentActive) {
-        return res.status(400).json({ error: '현재는 진행중인 대회가 없습니다.' });
-      }
-
       const member = await getRequestMember(req);
-      const { name, phone } = req.body || {};
-
-      const cleanName = String(name || (member ? member.nickname : '')).trim().slice(0, 20);
-      const cleanPhone = solapi.normalizePhone(phone || (member ? member.phone : ''));
-
-      if (!cleanName) return res.status(400).json({ error: '닉네임(또는 이름)을 입력해 주세요.' });
-      if (cleanPhone.length !== 11) return res.status(400).json({ error: '전화번호 11자리를 정확히 입력해 주세요.' });
-
-      const verifiedByMember = Boolean(member && member.phone === cleanPhone);
-      const verifiedBySms = solapi.isPhoneVerified(cleanPhone);
-
-      if (!verifiedByMember && !verifiedBySms) {
-        return res.status(400).json({ error: '휴대폰 본인인증을 완료하거나 회원 로그인 후 신청해 주세요.' });
+      if (!member) {
+        return res.status(401).json({ error: '로그인한 회원만 대회 참가 신청을 할 수 있습니다.' });
       }
+
+      const { name, phone } = req.body || {};
+      const cleanName = String(name || member.nickname || '').trim().slice(0, 20);
+      const cleanPhone = solapi.normalizePhone(phone || member.phone || '');
+
+      if (!cleanName) return res.status(400).json({ error: '참가할 닉네임을 입력해 주세요.' });
 
       const cleanLower = cleanName.toLowerCase();
       const dup = full.applications.find(
-        (a) => (a.phone && a.phone === cleanPhone) || String(a.name || '').trim().toLowerCase() === cleanLower
+        (a) =>
+          (a.memberId && a.memberId === member.id) ||
+          (cleanPhone.length === 11 && a.phone && a.phone === cleanPhone) ||
+          String(a.name || '').trim().toLowerCase() === cleanLower
       );
       if (dup) {
         return res.status(409).json({ error: '이미 대회 참가 신청 내역이 존재합니다.' });
@@ -234,16 +228,14 @@ function createTournamentRouter(io, gameManager) {
 
       const created = await db.createDoc(COLLECTIONS.TOURNAMENT_APPS, {
         name: cleanName,
-        nickname: member ? member.nickname : cleanName,
+        nickname: member.nickname || cleanName,
         phone: cleanPhone,
-        memberId: member ? member.id : null,
+        memberId: member.id,
         status: 'pending',
         isVerified: true,
         isWaitlist,
         isManual: false,
       });
-
-      if (verifiedBySms) solapi.consumePhoneVerification(cleanPhone);
 
       await broadcastTournamentUpdate();
       res.status(201).json({
@@ -260,14 +252,10 @@ function createTournamentRouter(io, gameManager) {
     }
   });
 
-  // 본인 배정 대회방 입장 요청 (배정된 참가자만 허용 + 서버 재시작 시 방 자동 복구)
+  // 대회방 입장 / 관전 요청 (배정 참가자는 플레이어로, 그 외 유저는 관전자로 입장)
   router.post('/matches/:id/enter-room', async (req, res) => {
     try {
       const full = await getTournamentFullState();
-      if (!full.settings.tournamentActive) {
-        return res.status(400).json({ error: '현재는 진행중인 대회가 없습니다.' });
-      }
-
       const match = await db.getDocById(COLLECTIONS.TOURNAMENT_MATCHES, req.params.id);
       if (!match) return res.status(404).json({ error: '해당 대진 정보를 찾을 수 없습니다.' });
 
@@ -284,10 +272,6 @@ function createTournamentRouter(io, gameManager) {
         );
       });
 
-      if (!allowed) {
-        return res.status(403).json({ error: '이 테이블에 배정된 대회 참가자만 입장할 수 있습니다.' });
-      }
-
       const targetGames = match.targetGames || getTargetGamesForRound(full.settings, match.round);
       const room = gameManager.createOrEnsureTournamentRoom(match, targetGames);
       if (!room) return res.status(500).json({ error: '대회 게임방을 생성하지 못했습니다.' });
@@ -297,7 +281,7 @@ function createTournamentRouter(io, gameManager) {
         await broadcastTournamentUpdate();
       }
 
-      res.json({ ok: true, roomCode: room.code });
+      res.json({ ok: true, roomCode: room.code, isSpectator: !allowed });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
