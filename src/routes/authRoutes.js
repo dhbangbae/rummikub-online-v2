@@ -258,7 +258,8 @@ function createAuthRouter() {
       const mode = String(req.query.mode || 'all');
       const scope = String(req.query.scope || 'all');
       const queryMemberId = req.query.memberId ? String(req.query.memberId).trim() : '';
-      const limit = Number(req.query.limit || 50);
+      const defaultLimit = (!queryMemberId && scope === 'mine') ? 10 : 100;
+      const limit = Number(req.query.limit || defaultLimit);
       let memberId = queryMemberId || null;
 
       if (!memberId && scope === 'mine') {

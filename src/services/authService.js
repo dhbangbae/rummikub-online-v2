@@ -670,9 +670,9 @@ async function recordGameHistory(entry) {
 /**
  * 게임 결과 및 점수 기록 조회
  */
-async function getGameHistory({ mode = 'all', memberId = null, limit = 50 } = {}) {
+async function getGameHistory({ mode = 'all', memberId = null, limit = 100 } = {}) {
   const allDocs = await db.listDocs(COLLECTIONS.GAME_HISTORY);
-  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 50));
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 100));
 
   const sorted = allDocs
     .map((d) => ({

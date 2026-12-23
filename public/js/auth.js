@@ -469,7 +469,8 @@ window.RummiAuth = (() => {
       const targetParam = historyTargetMember && historyTargetMember.id
         ? `&memberId=${encodeURIComponent(historyTargetMember.id)}`
         : '';
-      const qs = `?mode=${encodeURIComponent(historyFilterMode)}&scope=${encodeURIComponent(historyFilterScope)}${targetParam}&limit=50`;
+      const limitVal = (!historyTargetMember && historyFilterScope === 'mine') ? 10 : 100;
+      const qs = `?mode=${encodeURIComponent(historyFilterMode)}&scope=${encodeURIComponent(historyFilterScope)}${targetParam}&limit=${limitVal}`;
       const data = await apiFetch(`/api/auth/history${qs}`);
       updateHistoryFilterButtons(data.counts || null);
 
