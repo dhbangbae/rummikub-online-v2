@@ -2626,6 +2626,11 @@
       if (modeDesc) modeDesc.textContent = isTournament ? '4세트 로테이션 · 승자 선' : '연속 플레이 시 승자 1번(선)';
       guestWaitMsg.textContent = `방장이 게임을 시작할 때까지 기다려 주세요... (진행 방식: ${isTournament ? '대회모드 · 4세트' : '연습모드'})`;
 
+      const btnStartRoomEl = document.getElementById('btnStartRoom');
+      const btnStartWithAIEl = document.getElementById('btnStartWithAI');
+      if (btnStartRoomEl) btnStartRoomEl.textContent = isTournament ? '1세트 시작' : '현재 인원으로 시작하기';
+      if (btnStartWithAIEl) btnStartWithAIEl.textContent = isTournament ? '🤖 빈 자리는 AI로 채우고 1세트 시작' : '🤖 빈 자리는 AI로 채우고 바로 시작';
+
       hostStartControls.classList.toggle('hidden', !isHost);
       guestWaitMsg.classList.toggle('hidden', isHost);
       btnCloseRoomWaiting.classList.toggle('hidden', !isHost);
@@ -2822,10 +2827,10 @@
         playAgainBtn.textContent = data.challengeData.wonThisSet && !data.challengeData.completed
           ? `🔥 다음 연승 도전 (${data.challengeData.streak + 1}/4승)`
           : '🔄 1승부터 다시 도전하기';
-      } else if (isTournament && data.nextOrderPreview && !data.nextOrderPreview.isReshuffle) {
-        playAgainBtn.textContent = data.nextOrderPreview.nextSet
-          ? `이어서 하기 (${data.nextOrderPreview.nextSet}세트)`
-          : '이어서 하기';
+      } else if (isTournament) {
+        playAgainBtn.textContent = (data.nextOrderPreview && !data.nextOrderPreview.isReshuffle && data.nextOrderPreview.nextSet)
+          ? `${data.nextOrderPreview.nextSet}세트 시작`
+          : '1세트 시작';
       } else {
         playAgainBtn.textContent = '다시 하기';
       }
