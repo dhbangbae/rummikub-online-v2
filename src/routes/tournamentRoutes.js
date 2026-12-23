@@ -202,43 +202,28 @@ function createTournamentRouter(io, gameManager) {
     const humanAccepted = apps.filter((a) => !a.isAI && a.status === 'accepted');
     const knownAISet = new Set(AI_NAMES);
 
-    // 기존 AI-1, AI-2 같은 임시 이름이 남아 있으면 9명 개성 AI 이름으로 자동 교체
-    const aiApps = apps.filter((a) => Boolean(a.isAI));
-    const usedBaseCounts = new Map();
-    for (const a of aiApps) {
-      const base = String(a.name || '').replace(/\s*#\d+$/, '');
-      if (knownAISet.has(base)) {
-        usedBaseCounts.set(base, (usedBaseCounts.get(base) || 0) + 1);
+    // 중복 이름(#2 등)이나 옛날 임시 이름(AI-1 등)은 정리하고, 고유 AI 캐릭터(최대 AI_NAMES.length명)만 유지
+    const rawAIApps = apps.filter((a) => Boolean(a.isAI));
+    const keptAIApps = [];
+    const usedNames = new Set();
+
+    for (const a of rawAIApps) {
+      const name = String(a.name || '').trim();
+      if (knownAISet.has(name) && !usedNames.has(name)) {
+        usedNames.add(name);
+        keptAIApps.push(a);
+      } else {
+        await db.deleteDocById(COLLECTIONS.TOURNAMENT_APPS, a.id);
       }
     }
 
-    const pickNextRandomAIName = () => {
-      const minCount = Math.min(...AI_NAMES.map((n) => usedBaseCounts.get(n) || 0));
-      const candidates = AI_NAMES.filter((n) => (usedBaseCounts.get(n) || 0) === minCount);
-      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-      const prev = usedBaseCounts.get(chosen) || 0;
-      usedBaseCounts.set(chosen, prev + 1);
-      return prev === 0 ? chosen : `${chosen} #${prev + 1}`;
-    };
-
-    for (const a of aiApps) {
-      const base = String(a.name || '').replace(/\s*#\d+$/, '');
-      if (!knownAISet.has(base)) {
-        const newName = pickNextRandomAIName();
-        a.name = newName;
-        a.nickname = newName;
-        await db.updateDocById(COLLECTIONS.TOURNAMENT_APPS, a.id, {
-          name: newName,
-          nickname: newName,
-        });
-      }
-    }
-
-    const neededAI = Math.max(0, cap - humanAccepted.length);
-    if (aiApps.length < neededAI) {
-      const toCreate = neededAI - aiApps.length;
+    const neededAI = Math.min(AI_NAMES.length, Math.max(0, cap - humanAccepted.length));
+    if (keptAIApps.length < neededAI) {
+      const available = AI_NAMES.filter((n) => !usedNames.has(n)).sort(() => Math.random() - 0.5);
+      const toCreate = Math.min(available.length, neededAI - keptAIApps.length);
       for (let i = 0; i < toCreate; i++) {
-        const aiName = pickNextRandomAIName();
+        const aiName = available[i];
+        usedNames.add(aiName);
         await db.createDoc(COLLECTIONS.TOURNAMENT_APPS, {
           name: aiName,
           nickname: aiName,
@@ -251,10 +236,10 @@ function createTournamentRouter(io, gameManager) {
           isAI: true,
         });
       }
-    } else if (aiApps.length > neededAI) {
+    } else if (keptAIApps.length > neededAI) {
       // 실제 유저가 참가하면 현재 AI 중에서 무작위로 제거
-      const shuffledAI = [...aiApps].sort(() => Math.random() - 0.5);
-      const removeCount = aiApps.length - neededAI;
+      const shuffledAI = [...keptAIApps].sort(() => Math.random() - 0.5);
+      const removeCount = keptAIApps.length - neededAI;
       for (let i = 0; i < removeCount; i++) {
         await db.deleteDocById(COLLECTIONS.TOURNAMENT_APPS, shuffledAI[i].id);
       }
@@ -473,36 +458,21 @@ function createTournamentRouter(io, gameManager) {
         return res.status(400).json({ error: '대진 추첨을 위해 승인(확정)된 참가자가 최소 2명 이상 필요합니다.' });
       }
 
-      // 조추첨 시 AI 슬롯에 9명의 개성 AI 중 랜덤으로 배정 (이미 9명 중 하나로 배정된 경우 유지)
+      // 조추첨 전 AI 슬롯이 모두 고유 AI 캐릭터(최대 AI_NAMES.length명)로 정리되어 있는지 보장
       const knownAISet = new Set(AI_NAMES);
-      const aiSlotsToAssign = participants.filter(
-        (u) => u.isAI && !knownAISet.has(String(u.name || '').replace(/\s*#\d+$/, ''))
+      const usedAINames = new Set(
+        participants.filter((u) => u.isAI && knownAISet.has(u.name)).map((u) => u.name)
       );
-      if (aiSlotsToAssign.length > 0) {
-        const shuffledPool = [...AI_NAMES].sort(() => Math.random() - 0.5);
-        const nameUseCounts = new Map();
-        for (const p of participants) {
-          if (p.isAI) {
-            const base = String(p.name || '').replace(/\s*#\d+$/, '');
-            if (knownAISet.has(base)) {
-              nameUseCounts.set(base, (nameUseCounts.get(base) || 0) + 1);
-            }
-          }
-        }
-        let cursor = 0;
-        for (const aiUser of aiSlotsToAssign) {
-          const baseName = shuffledPool[cursor % shuffledPool.length];
-          cursor++;
-          const prevCount = nameUseCounts.get(baseName) || 0;
-          nameUseCounts.set(baseName, prevCount + 1);
-          const assignedName = prevCount === 0 ? baseName : `${baseName} #${prevCount + 1}`;
-          aiUser.name = assignedName;
-          aiUser.nickname = assignedName;
-          await db.updateDocById(COLLECTIONS.TOURNAMENT_APPS, aiUser.id, {
-            name: assignedName,
-            nickname: assignedName,
-          });
-        }
+      const unusedAINames = AI_NAMES.filter((n) => !usedAINames.has(n)).sort(() => Math.random() - 0.5);
+      for (const aiUser of participants.filter((u) => u.isAI && !knownAISet.has(u.name))) {
+        const assignedName = unusedAINames.shift();
+        if (!assignedName) break;
+        aiUser.name = assignedName;
+        aiUser.nickname = assignedName;
+        await db.updateDocById(COLLECTIONS.TOURNAMENT_APPS, aiUser.id, {
+          name: assignedName,
+          nickname: assignedName,
+        });
       }
 
       const targetGames = getTargetGamesForRound(settings, roundNum);
