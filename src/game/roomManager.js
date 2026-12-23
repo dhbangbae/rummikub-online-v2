@@ -2263,7 +2263,7 @@ io.on('connection', (socket) => {
     try {
       const identity = await resolveIdentity(name, authToken);
       if (!identity.isMember || !identity.memberId) {
-        return cb({ error: '4연승 챌린지는 휴대폰 인증 회원가입 및 로그인 후에만 참여할 수 있습니다.' });
+        return cb({ error: '4연승 챌린지는 카카오 로그인 또는 회원 로그인 후에만 참여할 수 있습니다.' });
       }
       const cleanName = identity.name;
       const sid = String(sessionId || socket.id);

@@ -219,7 +219,7 @@ window.RummiChallenge = (() => {
         if (window.RummiAuth && typeof window.RummiAuth.setAuthTab === 'function') {
           window.RummiAuth.setAuthTab('signup');
         }
-        toast('4연승 챌린지는 휴대폰 인증 회원가입 후 참여할 수 있습니다!', 'info');
+        toast('4연승 챌린지는 로그인 후 참여할 수 있습니다!', 'info');
         return;
       }
       if (window.RummiGame && typeof window.RummiGame.startChallengeMode === 'function') {
