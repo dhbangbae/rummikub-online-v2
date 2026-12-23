@@ -426,17 +426,15 @@ window.RummiAuth = (() => {
         const badge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
         const losses = Math.max(0, Number(u.gamesPlayed || 0) - Number(u.wins || 0));
         const rating = Math.round(Number(u.rating ?? 1000));
-        const aiTag = u.isAI ? '<span class="px-1 py-0.5 rounded bg-violet-500/25 border border-violet-400/50 text-violet-200 text-[10px] leading-none shrink-0">🤖 AI</span>' : '';
         const statText = u.isAI
           ? `${u.wins}승 ${losses}패`
           : `${u.wins}승 ${losses}패, ${formatCoins(u.coins)} P`;
         return `
           <button type="button" data-rank-member-id="${escapeHtml(u.id)}" data-rank-member-nick="${escapeHtml(u.nickname)}" class="rank-member-row w-full text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border transition cursor-pointer hover:border-sky-400/75 hover:bg-blue-900/65 active:scale-[0.99] ${
-            isMe ? 'bg-amber-400/15 border-amber-400/60' : u.isAI ? 'bg-indigo-950/55 border-violet-500/35' : 'bg-blue-950/60 border-blue-700/40'
+            isMe ? 'bg-amber-400/15 border-amber-400/60' : 'bg-blue-950/60 border-blue-700/40'
           }" title="엘로(Elo) 레이팅 ${rating}점 · 클릭 시 전체 경기 기록 보기">
             <div class="flex items-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
               <span class="w-5 text-center font-medium text-xs shrink-0 ${idx < 3 ? 'text-amber-300' : 'text-blue-200/70'}">${badge}</span>
-              ${aiTag}
               <span class="text-xs text-white truncate">${escapeHtml(u.nickname)}</span>
               <span class="text-[11px] text-blue-200/85 tabular-nums shrink-0">${statText}</span>
             </div>
@@ -527,7 +525,7 @@ window.RummiAuth = (() => {
           }
           return `
             <div class="flex items-center justify-between gap-2 text-[11px] py-0.5 ${isHighlighted ? 'text-amber-200' : 'text-blue-100/85'}">
-              <span class="truncate">${r.isAI ? '🤖' : '👤'} ${escapeHtml(r.name)}${r.isWinner ? ' 👑' : ''} <span class="text-blue-300/65">(남은 패 ${r.leftCount}장)</span></span>
+              <span class="truncate">👤 ${escapeHtml(r.name)}${r.isWinner ? ' 👑' : ''} <span class="text-blue-300/65">(남은 패 ${r.leftCount}장)</span></span>
               <span class="shrink-0 tabular-nums"><span class="${scoreCls}">${scoreSign}${r.adjustedScore}점</span>${ratingPart}${coinPart}</span>
             </div>
           `;
@@ -542,7 +540,7 @@ window.RummiAuth = (() => {
               </div>
               <span class="text-[10px] text-blue-300/70 tabular-nums">${formatHistoryDate(rec.playedAt)}</span>
             </div>
-            <div class="text-xs text-amber-200">🏆 승자: ${rec.winnerIsAI ? '🤖 ' : ''}${escapeHtml(rec.winnerName)}${gainText}</div>
+            <div class="text-xs text-amber-200">🏆 승자: ${escapeHtml(rec.winnerName)}${gainText}</div>
             <div class="pt-1 border-t border-blue-500/20 space-y-0.5">${rowsHtml}</div>
           </div>
         `;

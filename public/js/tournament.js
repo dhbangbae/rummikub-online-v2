@@ -16,6 +16,7 @@ window.RummiTournament = (() => {
   let activeTab = 'apply'; // apply | bracket | rank | admin
   let activeRound = 1;
   let filterMyTable = false;
+  const expandedScoreMatchIds = new Set();
   let adminPassword = sessionStorage.getItem('rummi_t_admin_pwd') || '';
   let isAdmin = Boolean(adminPassword);
   let showingAdminLoginWhenInactive = false;
@@ -419,15 +420,90 @@ window.RummiTournament = (() => {
                 ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[10px] font-black">진행중 ${played}/${target}</span>`
                 : `<span class="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-black">대기중 (0/${target})</span>`;
 
+            const isScoreOpen = expandedScoreMatchIds.has(m.id);
+            const scoreBtnHtml = `<button type="button" data-toggle-score="${m.id}" class="btn-t-toggle-score px-2 py-0.5 rounded-full border text-[10px] font-bold transition ${
+              isScoreOpen
+                ? 'bg-sky-400 text-slate-950 border-sky-200 shadow'
+                : 'bg-slate-950/75 hover:bg-blue-900 text-sky-200 border-sky-400/45'
+            }">${isScoreOpen ? '▲ 점수닫기' : '📊 점수보기'}</button>`;
+
+            let scoreTableHtml = '';
+            if (isScoreOpen) {
+              const hasAnyResult = played > 0 || (m.results && Object.keys(m.results).length > 0);
+              if (!hasAnyResult) {
+                scoreTableHtml = '<div class="p-3 rounded-xl bg-slate-950/65 border border-sky-400/30 text-center text-[11px] text-blue-200/75">아직 종료된 세트가 없습니다.</div>';
+              } else {
+                const playerScoreRows = (m.players || []).map((p) => {
+                  const r = (m.results && m.results[p.id]) || {};
+                  const rawSetArr = Array.isArray(r.setScores) ? r.setScores : [];
+                  const setVals = Array.from({ length: target }, (_, idx) => {
+                    if (rawSetArr[idx] !== undefined && rawSetArr[idx] !== null && rawSetArr[idx] !== '') {
+                      return Number(rawSetArr[idx]);
+                    }
+                    if (rawSetArr.length === 0 && idx === 0 && typeof r.score === 'number' && played >= 1) {
+                      return Number(r.score);
+                    }
+                    return null;
+                  });
+                  const hasNumeric = setVals.some((v) => typeof v === 'number' && !Number.isNaN(v));
+                  const totalScore = hasNumeric
+                    ? setVals.reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0)
+                    : Number(r.score || 0);
+                  const wins = Number(r.wins || 0);
+                  return { player: p, setVals, wins, totalScore };
+                }).sort((a, b) => (b.wins - a.wins) || (b.totalScore - a.totalScore));
+
+                const fmtScore = (v) => {
+                  if (v === null || v === undefined || Number.isNaN(v)) return '<span class="text-slate-500">-</span>';
+                  if (v > 0) return `<span class="text-emerald-300">+${v}</span>`;
+                  if (v < 0) return `<span class="text-rose-300">${v}</span>`;
+                  return '<span class="text-slate-300">0</span>';
+                };
+
+                scoreTableHtml = `
+                  <div class="rounded-xl bg-slate-950/75 border border-sky-400/40 overflow-x-auto">
+                    <table class="w-full text-[11px] border-collapse text-center">
+                      <thead>
+                        <tr class="bg-sky-950/60 text-sky-200 border-b border-sky-400/25">
+                          <th class="py-1.5 px-2">순위</th>
+                          <th class="py-1.5 px-2 text-left">참가자</th>
+                          ${Array.from({ length: target }, (_, idx) => `<th class="py-1.5 px-1.5">${idx + 1}세트</th>`).join('')}
+                          <th class="py-1.5 px-1.5 text-amber-200">승</th>
+                          <th class="py-1.5 px-2 text-right text-emerald-200">합계</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-blue-900/50">
+                        ${playerScoreRows.map((row, rIdx) => {
+                          const isMe = !row.player.isAI && isPlayerMe(row.player);
+                          const rankLabel = rIdx === 0 ? '🥇' : rIdx === 1 ? '🥈' : rIdx === 2 ? '🥉' : `${rIdx + 1}`;
+                          return `
+                            <tr class="${isMe ? 'bg-amber-400/10' : ''}">
+                              <td class="py-1.5 px-2 font-bold text-amber-200">${rankLabel}</td>
+                              <td class="py-1.5 px-2 text-left font-bold whitespace-nowrap ${isMe ? 'text-amber-300' : 'text-white'}">${esc(row.player.name)}${isMe ? ' <span class="text-[9px]">(나)</span>' : ''}</td>
+                              ${row.setVals.map((v) => `<td class="py-1.5 px-1.5 font-bold tabular-nums whitespace-nowrap">${fmtScore(v)}</td>`).join('')}
+                              <td class="py-1.5 px-1.5 font-black text-amber-300 tabular-nums">${row.wins}</td>
+                              <td class="py-1.5 px-2 text-right font-black tabular-nums whitespace-nowrap">${fmtScore(row.totalScore)}</td>
+                            </tr>
+                          `;
+                        }).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                `;
+              }
+            }
+
             return `
               <div class="p-4 rounded-2xl bg-blue-950/65 border ${amIAssigned ? 'border-amber-400/75 shadow-lg shadow-amber-500/10' : 'border-blue-500/35'} space-y-3">
                 <div class="flex justify-between items-center border-b border-blue-500/25 pb-2 gap-2 flex-wrap">
-                  <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="font-black text-sm text-amber-300">${m.round === 3 ? '🏆 결승전' : `${m.round} 라운드`} ${m.tableNumber}번 테이블</span>
                     ${statusBadge}
+                    ${scoreBtnHtml}
                   </div>
                   ${m.roomCode ? `<button type="button" data-enter-match="${m.id}" class="btn-t-enter-room text-[11px] font-black text-amber-200 bg-slate-950/75 hover:bg-amber-400/20 border border-amber-400/40 px-2 py-0.5 rounded-lg tracking-wider transition">방 ${esc(m.roomCode)}</button>` : ''}
                 </div>
+                ${scoreTableHtml}
 
                 <div class="overflow-x-auto">
                   <table class="w-full text-center text-xs border-collapse">
@@ -500,6 +576,15 @@ window.RummiTournament = (() => {
     document.getElementById('btnTToggleMyTable')?.addEventListener('click', () => {
       filterMyTable = !filterMyTable;
       renderBracketTab(container);
+    });
+    container.querySelectorAll('.btn-t-toggle-score').forEach((b) => {
+      b.addEventListener('click', () => {
+        const mid = b.dataset.toggleScore;
+        if (!mid) return;
+        if (expandedScoreMatchIds.has(mid)) expandedScoreMatchIds.delete(mid);
+        else expandedScoreMatchIds.add(mid);
+        renderBracketTab(container);
+      });
     });
     container.querySelectorAll('.btn-t-enter-room').forEach((b) => {
       b.addEventListener('click', async () => {
