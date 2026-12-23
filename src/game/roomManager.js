@@ -740,7 +740,7 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
     const orderStr = room.players.map((p, i) => `${i + 1}.${p.name}`).join(' → ');
     const modeLabel = room.isChallengeRoom
       ? `☕ [챌린지 ${room.challengeStreak || 0}/4연승 · ${setNum}세트]`
-      : `🎲 [연습모드 ${setNum}세트]`;
+      : `🎲 [${setNum}세트]`;
     startOrderToastMsg = hasPrevWinner
       ? `${modeLabel} 전판 승자 ${withBracketNimi(room.players[0].name)} 1번(선): ${orderStr}`
       : `${modeLabel} 무작위 순서: ${orderStr}`;
@@ -1290,13 +1290,13 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
   };
 
   const gainText = result.totalLoserPenalty > 0 ? ` (+${result.totalLoserPenalty}점)` : '';
-  const modePrefix = room.isChallengeRoom ? '[챌린지]' : (gameMode === 'tournament' ? '[대회]' : '[연습]');
+  const modePrefix = room.isChallengeRoom ? '[챌린지] ' : (room.isTournamentRoom ? '[대회] ' : '');
   const winEntry = {
     id: `rmsg-win-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     type: 'system',
     senderName: '시스템',
     sessionId: null,
-    text: `🏆 ${modePrefix} ${withBracketNimi(result.winner.name)} ${setNumber}세트에서 승리했습니다!${gainText}`,
+    text: `🏆 ${modePrefix}${withBracketNimi(result.winner.name)} ${setNumber}세트에서 승리했습니다!${gainText}`,
     timestamp: Date.now(),
   };
   if (!Array.isArray(room.messages)) room.messages = [];
@@ -1306,7 +1306,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
   }
   io.to(room.code).emit('room:chatMessage', winEntry);
 
-  pushLobbySystemMessage(`🏆 게임방 [${room.code}] ${modePrefix} ${setNumber}세트 종료! ${withBracketNimi(result.winner.name)} 승리했습니다!${gainText}`);
+  pushLobbySystemMessage(`🏆 게임방 [${room.code}] ${modePrefix}${setNumber}세트 종료! ${withBracketNimi(result.winner.name)} 승리했습니다!${gainText}`);
   broadcastRoom(room);
 
   // 회원 루미코인 및 레벨 자동 정산 (0 이하 하락 방지, 1만 단위 레벨업, 최고 레벨 유지)

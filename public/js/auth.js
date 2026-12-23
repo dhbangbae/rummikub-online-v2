@@ -388,7 +388,7 @@ window.RummiAuth = (() => {
     document.querySelectorAll('.history-mode-btn').forEach((btn) => {
       const m = btn.dataset.historyMode;
       const active = m === historyFilterMode;
-      const baseLabel = m === 'challenge' ? '☕ 챌린지' : (m === 'practice' ? '🎲 연습' : (m === 'tournament' ? '🏆 대회' : '전체'));
+      const baseLabel = m === 'challenge' ? '☕ 챌린지' : '전체';
       const cnt = counts && typeof counts[m] === 'number' ? ` (${counts[m]})` : '';
       btn.textContent = `${baseLabel}${cnt}`;
       btn.className = active
@@ -500,14 +500,12 @@ window.RummiAuth = (() => {
       const highlightMemberId = historyTargetMember ? historyTargetMember.id : (currentMember ? currentMember.id : null);
 
       listEl.innerHTML = targetBannerHtml + records.map((rec) => {
-        const modeMeta = rec.gameMode === 'challenge'
-          ? { label: '☕ 챌린지', cls: 'bg-emerald-950/85 border-emerald-400/50 text-emerald-200' }
-          : rec.gameMode === 'tournament'
-            ? { label: '🏆 대회모드', cls: 'bg-amber-950/80 border-amber-400/55 text-amber-200' }
-            : { label: '🎲 연습모드', cls: 'bg-sky-950/80 border-sky-400/50 text-sky-200' };
-
-        const streakNote = rec.gameMode === 'challenge' && typeof rec.challengeStreak === 'number'
+        const isChallengeRec = rec.gameMode === 'challenge';
+        const streakNote = isChallengeRec && typeof rec.challengeStreak === 'number'
           ? ` · ${rec.challengeStreak}/4연승`
+          : '';
+        const modeBadgeHtml = isChallengeRec
+          ? `<span class="px-2 py-0.5 rounded-full border text-[10px] bg-emerald-950/85 border-emerald-400/50 text-emerald-200">☕ 챌린지${streakNote}</span>`
           : '';
         const gainText = rec.totalWinnerGain > 0 ? ` (+${rec.totalWinnerGain}점)` : '';
 
@@ -539,7 +537,7 @@ window.RummiAuth = (() => {
           <div class="rounded-xl bg-blue-950/65 border border-blue-500/35 p-3 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2 py-0.5 rounded-full border text-[10px] ${modeMeta.cls}">${modeMeta.label}${streakNote}</span>
+                ${modeBadgeHtml}
                 <span class="text-[10px] text-blue-200/75">방 ${escapeHtml(rec.roomCode)} · ${rec.setNumber || 1}세트</span>
               </div>
               <span class="text-[10px] text-blue-300/70 tabular-nums">${formatHistoryDate(rec.playedAt)}</span>

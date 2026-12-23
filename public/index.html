@@ -401,16 +401,6 @@
                 <div id="waitingPlayersList" class="space-y-1.5"></div>
               </div>
               <div id="hostStartControls" class="hidden space-y-2">
-                <div class="p-2.5 rounded-xl bg-blue-950/75 border border-blue-700/60 space-y-1.5">
-                  <div class="text-[11px] font-medium text-blue-200 flex items-center justify-between">
-                    <span>게임 진행 방식</span>
-                    <span id="gameModeDesc" class="text-[10px] text-amber-300 font-normal">연속 플레이 시 승자 1번(선)</span>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2" id="gameModeSelector">
-                    <button type="button" data-mode="practice" class="mode-opt py-2 rounded-lg font-medium text-xs border transition bg-amber-400 border-amber-200 text-slate-950 shadow">연습모드</button>
-                    <button type="button" data-mode="tournament" class="mode-opt py-2 rounded-lg font-medium text-xs border transition bg-blue-950/80 border-blue-700 text-blue-200 hover:bg-blue-900">대회모드 (4세트)</button>
-                  </div>
-                </div>
                 <button id="btnStartRoom" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-300 hover:to-emerald-500 text-slate-950 font-medium text-sm shadow-lg transition">현재 인원으로 시작하기</button>
                 <button id="btnStartWithAI" type="button" class="w-full py-2.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/60 text-amber-200 font-medium text-xs transition">🤖 빈 자리는 AI로 채우고 바로 시작</button>
               </div>
@@ -433,9 +423,6 @@
               <button id="btnRankTabHistory" type="button" class="flex-1 py-2 rounded-lg text-[11px] font-medium transition auth-tab-idle">📜 경기 기록</button>
             </div>
             <div id="leaderboardTabPanel" class="flex-1 min-h-0 flex flex-col overflow-hidden">
-              <div class="px-3 py-1.5 text-[10px] text-sky-200/90 bg-slate-950/30 border-b border-blue-500/20 shrink-0">
-                📊 <span class="text-amber-200">엘로(Elo) 레이팅</span> · 유저 및 AI 3명(Congo·Daphne·Vera) 1000점 시작
-              </div>
               <div id="leaderboardList" class="flex-1 min-h-0 p-2.5 overflow-y-auto custom-scroll space-y-1"></div>
             </div>
             <div id="historyTabPanel" class="hidden flex-1 min-h-0 flex-col overflow-hidden">
@@ -443,8 +430,6 @@
                 <div id="historyModeFilters" class="flex items-center gap-1 flex-wrap">
                   <button type="button" data-history-mode="all" class="history-mode-btn px-2 py-1 rounded-lg text-[10px] font-medium bg-amber-400 text-slate-950">전체</button>
                   <button type="button" data-history-mode="challenge" class="history-mode-btn px-2 py-1 rounded-lg text-[10px] font-medium bg-blue-950/80 text-emerald-200 border border-emerald-400/35">☕ 챌린지</button>
-                  <button type="button" data-history-mode="practice" class="history-mode-btn px-2 py-1 rounded-lg text-[10px] font-medium bg-blue-950/80 text-sky-200 border border-sky-400/35">🎲 연습</button>
-                  <button type="button" data-history-mode="tournament" class="history-mode-btn px-2 py-1 rounded-lg text-[10px] font-medium bg-blue-950/80 text-amber-200 border border-amber-400/35">🏆 대회</button>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   <button id="btnHistoryScopeAll" type="button" class="px-2 py-1 rounded-lg text-[10px] font-medium bg-sky-400 text-slate-950">전체 기록</button>

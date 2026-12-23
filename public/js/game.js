@@ -2008,7 +2008,7 @@
             rotationBadge.textContent = `🏆 대회 ${state.currentSetNumber || 1}세트`;
           }
         } else {
-          rotationBadge.textContent = `🎲 연습 ${state.currentSetNumber || 1}세트`;
+          rotationBadge.textContent = `🎲 ${state.currentSetNumber || 1}세트`;
         }
         rotationBadge.classList.remove('hidden');
       } else {
@@ -2619,15 +2619,7 @@
 
       const isHost = state.hostSessionId === sessionId;
       const isTournament = state.gameMode === 'tournament';
-      document.querySelectorAll('.mode-opt').forEach((b) => {
-        const active = b.dataset.mode === state.gameMode;
-        b.className = active
-          ? 'mode-opt py-2 rounded-lg font-extrabold text-xs border transition bg-amber-400 border-amber-200 text-slate-950 shadow-lg'
-          : 'mode-opt py-2 rounded-lg font-extrabold text-xs border transition bg-blue-950/80 border-blue-700 text-blue-200 hover:bg-blue-900';
-      });
-      const modeDesc = document.getElementById('gameModeDesc');
-      if (modeDesc) modeDesc.textContent = isTournament ? '4세트 로테이션 · 승자 선' : '연속 플레이 시 승자 1번(선)';
-      guestWaitMsg.textContent = `방장이 게임을 시작할 때까지 기다려 주세요... (진행 방식: ${isTournament ? '대회모드 · 4세트' : '연습모드'})`;
+      guestWaitMsg.textContent = '방장이 게임을 시작할 때까지 기다려 주세요...';
 
       const btnStartRoomEl = document.getElementById('btnStartRoom');
       const btnStartWithAIEl = document.getElementById('btnStartWithAI');
@@ -2647,7 +2639,7 @@
       const isMyWin = Boolean(data.winnerSessionId && data.winnerSessionId === sessionId);
       const trophyEl = document.getElementById('winnerTrophyIcon');
       const isTournament = data.gameMode === 'tournament';
-      const modePrefix = isTournament ? '[대회] ' : '[연습] ';
+      const modePrefix = isTournament ? '[대회] ' : '';
       const setLabel = data.rotationInfo
         ? `${modePrefix}${data.rotationInfo.cycle > 1 ? `${data.rotationInfo.cycle}회차 ` : ''}${data.rotationInfo.gameInCycle}세트 `
         : `${modePrefix}${data.setCount ? `${data.setCount}세트 ` : ''}`;
@@ -2775,7 +2767,7 @@
       detailBox.className = 'rounded-xl bg-blue-950/65 border border-blue-700/50 px-3 py-2 space-y-1 text-[11px]';
       const detailTitle = document.createElement('div');
       detailTitle.className = 'font-extrabold text-blue-200/90 flex items-center justify-between';
-      detailTitle.innerHTML = `<span>📋 ${data.isChallengeRoom ? '☕ 4연승 챌린지' : (isTournament ? '대회모드' : '연습모드')} · ${data.setCount || 1}세트 상세</span>${
+      detailTitle.innerHTML = `<span>📋 ${data.isChallengeRoom ? '☕ 4연승 챌린지 · ' : (isTournament ? '대회 · ' : '')}${data.setCount || 1}세트 상세</span>${
         data.rotationInfo ? `<span class="text-sky-300 font-bold">진행 순서: ${escapeHtml(data.rotationInfo.patternLabel)}</span>` : ''
       }`;
       detailBox.appendChild(detailTitle);
@@ -2811,8 +2803,8 @@
           nextBox.textContent = data.nextOrderPreview.challengeText;
         } else if (data.nextOrderPreview.isPractice) {
           nextBox.textContent = data.nextOrderPreview.winnerName
-            ? `🎲 [연습모드] 다음 ${data.nextOrderPreview.nextSet}세트는 전판 승자 ${data.nextOrderPreview.winnerName}님이 1번(선)으로 시작합니다.`
-            : `🎲 [연습모드] 다음 ${data.nextOrderPreview.nextSet}세트는 전판 승자가 1번(선)으로 시작합니다.`;
+            ? `🎲 다음 ${data.nextOrderPreview.nextSet}세트는 전판 승자 ${data.nextOrderPreview.winnerName}님이 1번(선)으로 시작합니다.`
+            : `🎲 다음 ${data.nextOrderPreview.nextSet}세트는 전판 승자가 1번(선)으로 시작합니다.`;
         } else if (data.nextOrderPreview.isReshuffle) {
           nextBox.textContent = `🎲 [대회모드] 4세트 완료! 다음 ${data.nextOrderPreview.cycle}회차 1세트는 기본 순서를 다시 추첨해 새로 집계합니다.`;
         } else {
