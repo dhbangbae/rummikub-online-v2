@@ -174,7 +174,7 @@ window.RummiTournament = (() => {
     const tabBar = document.getElementById('tournamentTabBar');
     if (tabBar) tabBar.classList.remove('hidden');
 
-    ['apply', 'bracket', 'rank', 'admin'].forEach((t) => {
+    ['apply', 'bracket', 'rank'].forEach((t) => {
       const btn = document.getElementById(`tTabBtn_${t}`);
       if (!btn) return;
       btn.className = t === activeTab
@@ -964,7 +964,7 @@ window.RummiTournament = (() => {
     if (activeTab === 'apply') renderApplyTab(body);
     else if (activeTab === 'bracket') renderBracketTab(body);
     else if (activeTab === 'rank') renderRankTab(body);
-    else if (activeTab === 'admin') renderAdminTab(body);
+    else renderApplyTab(body);
   }
 
   function wireEvents() {
@@ -981,12 +981,11 @@ window.RummiTournament = (() => {
       }
     });
 
-    ['apply', 'bracket', 'rank', 'admin'].forEach((t) => {
+    ['apply', 'bracket', 'rank'].forEach((t) => {
       document.getElementById(`tTabBtn_${t}`)?.addEventListener('click', () => {
         activeTab = t;
         updateTabButtons();
-        if (t === 'admin' && isAdmin) refreshState(true);
-        else renderActiveTab();
+        renderActiveTab();
       });
     });
 
