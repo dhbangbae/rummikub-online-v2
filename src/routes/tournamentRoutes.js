@@ -165,6 +165,26 @@ function createTournamentRouter(io, gameManager) {
     gameManager.setTournamentSetFinishedHandler(recordTournamentSetResult);
   }
 
+  // 서버 시작(또는 재배포) 시 미완료 상태인 대회방(특히 AI 전용 자동진행 테이블) 자동 복구 및 재개
+  if (gameManager && typeof gameManager.createOrEnsureTournamentRoom === 'function') {
+    setTimeout(async () => {
+      try {
+        const full = await getTournamentFullState();
+        if (!full.settings.tournamentActive) return;
+        for (const m of full.matches) {
+          const targetGames = m.targetGames || getTargetGamesForRound(full.settings, m.round);
+          if (m.status === 'completed' || Number(m.setsPlayed || 0) >= targetGames) continue;
+          const room = gameManager.createOrEnsureTournamentRoom(m, targetGames);
+          if (room && m.roomCode !== room.code) {
+            await db.updateDocById(COLLECTIONS.TOURNAMENT_MATCHES, m.id, { roomCode: room.code });
+          }
+        }
+      } catch (err) {
+        console.error('[TournamentStartupResumeError]', err.message);
+      }
+    }, 2500);
+  }
+
   function isAdminRequest(req) {
     const pwd = String(req.headers['x-admin-password'] || '');
     return pwd === TOURNAMENT_ADMIN_PASSWORD;

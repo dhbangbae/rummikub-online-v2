@@ -74,6 +74,20 @@ function attachGameHandlers(io, options = {}) {
     if (desiredCode && rooms.has(desiredCode)) {
       const existing = rooms.get(desiredCode);
       if (existing.tournamentMeta && existing.tournamentMeta.matchId === match.id) {
+        const goalExisting = Number(targetGames) || 4;
+        if (
+          isAllAITournamentRoom(existing) &&
+          existing.phase === 'waiting' &&
+          !existing.aiAutoPlayTimeout &&
+          match.status !== 'completed' &&
+          Number(match.setsPlayed || 0) < goalExisting
+        ) {
+          existing.aiAutoPlayTimeout = setTimeout(() => {
+            existing.aiAutoPlayTimeout = null;
+            if (rooms.get(existing.code) !== existing || existing.phase !== 'waiting' || existing.players.length < 2) return;
+            startGameInRoom(existing, false, false, 'tournament');
+          }, 1500);
+        }
         return existing;
       }
     }
@@ -627,7 +641,67 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
   const prevExistingAIs = room.players.filter((p) => p.isAI);
   const prevSessionIds = Array.isArray(room.lastPlayerSessionIds) ? room.lastPlayerSessionIds : [];
 
-  room.players = room.players.filter((p) => !p.isAI && !p.hasLeft && p.connected);
+  if (room.isTournamentRoom && room.tournamentMeta && Array.isArray(room.tournamentMeta.allowedPlayers)) {
+    // 공식 대회방: 연결된 실제 참가자 + 대진에 배정된 대회 AI 참가자를 모두 유지
+    const activeHumans = room.players.filter((p) => !p.isAI && !p.hasLeft && p.connected);
+    const tournamentAIs = [];
+    room.tournamentMeta.allowedPlayers.forEach((ap, idx) => {
+      if (!ap.isAI) return;
+      let aiP = prevExistingAIs.find((x) => x.tournamentParticipantId === ap.id || x.name === ap.name);
+      if (aiP) {
+        aiP.connected = true;
+        aiP.hasLeft = false;
+        aiP.hasMelded = false;
+        aiP.holdTurns = 0;
+        aiP.recentPlayStreak = 0;
+        aiP.rack = [];
+      } else {
+        const baseName = String(ap.name || '').replace(/\s*#\d+$/, '');
+        const avatarId = AI_AVATAR_BY_NAME[ap.name] || AI_AVATAR_BY_NAME[baseName] || Object.values(AI_AVATAR_BY_NAME)[idx % Object.values(AI_AVATAR_BY_NAME).length];
+        aiP = {
+          sessionId: `tai-${ap.id}`,
+          socketId: null,
+          name: ap.name,
+          memberId: authService.getAIMemberId(ap.name) || null,
+          tournamentParticipantId: ap.id,
+          avatarId,
+          level: 1,
+          coins: 0,
+          isAI: true,
+          connected: true,
+          hasLeft: false,
+          hasMelded: false,
+          holdTurns: 0,
+          recentPlayStreak: 0,
+          rack: [],
+        };
+      }
+      tournamentAIs.push(aiP);
+    });
+
+    // 대진표 좌석 순서(allowedPlayers 순서)대로 초기 정렬
+    const ordered = [];
+    for (const ap of room.tournamentMeta.allowedPlayers) {
+      if (ap.isAI) {
+        const foundAI = tournamentAIs.find((x) => x.tournamentParticipantId === ap.id);
+        if (foundAI) ordered.push(foundAI);
+      } else {
+        const foundHuman = activeHumans.find(
+          (x) =>
+            x.tournamentParticipantId === ap.id ||
+            (ap.memberId && x.memberId === ap.memberId) ||
+            String(x.name || '').trim().toLowerCase() === String(ap.name || '').trim().toLowerCase()
+        );
+        if (foundHuman && !ordered.includes(foundHuman)) ordered.push(foundHuman);
+      }
+    }
+    for (const h of activeHumans) {
+      if (!ordered.includes(h)) ordered.push(h);
+    }
+    room.players = ordered;
+  } else {
+    room.players = room.players.filter((p) => !p.isAI && !p.hasLeft && p.connected);
+  }
 
   const promotedNames = [];
   if (!room.isChallengeRoom && !room.isTournamentRoom && Array.isArray(room.spectators) && room.spectators.length > 0) {
