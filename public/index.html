@@ -568,7 +568,10 @@
     <div class="w-full max-w-sm rounded-2xl bg-[#0b2759] border border-amber-400/60 shadow-2xl p-5 text-center space-y-4">
       <div class="text-3xl">🏆</div>
       <div id="tournamentIntroPopupBody"></div>
-      <button id="btnCloseIntroPopup" type="button" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm">확인</button>
+      <div class="flex gap-2">
+        <button id="btnGoTournamentFromPopup" type="button" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-400 hover:to-violet-400 text-white font-black text-sm shadow">🏆 대회참가 보기</button>
+        <button id="btnCloseIntroPopup" type="button" class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm">확인</button>
+      </div>
       <label class="inline-flex items-center gap-1.5 text-xs text-blue-200/80 cursor-pointer">
         <input id="chkHideIntroToday" type="checkbox" />
         <span>오늘 하루 열지 않기</span>

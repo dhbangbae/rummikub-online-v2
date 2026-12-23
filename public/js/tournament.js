@@ -131,25 +131,35 @@ window.RummiTournament = (() => {
     }
   }
 
-  function checkIntroPopup() {
+  function checkIntroPopup(forceCheck = false) {
+    const lobbyEl = document.getElementById('chatLobbyModal');
+    const inLobby = Boolean(lobbyEl && !lobbyEl.classList.contains('hidden'));
     const modal = document.getElementById('tournamentModal');
-    if (!modal || modal.classList.contains('hidden')) return;
+    const inTournamentModal = Boolean(modal && !modal.classList.contains('hidden'));
+    if (!inLobby && !inTournamentModal && !forceCheck) return;
     if (!tState.settings || !tState.settings.tournamentActive || !tState.settings.showPopup) return;
     const today = new Date().toLocaleDateString();
     if (localStorage.getItem('hide_rummi_t_popup') === today) return;
     const pop = document.getElementById('tournamentIntroPopup');
     if (!pop || pop.dataset.shownOnce === '1') return;
     pop.dataset.shownOnce = '1';
+
+    const maxCap = tState.settings.maxParticipants || 32;
+    const acceptedList = (tState.applications || []).filter((a) => a.status === 'accepted');
+    const humanCnt = acceptedList.filter((a) => !a.isAI).length;
+    const aiCnt = acceptedList.filter((a) => a.isAI).length;
+    const totalConfirmed = humanCnt + aiCnt;
+    const noticeCapCustom = (tState.settings.noticeCapacity || '').trim();
+
     const body = document.getElementById('tournamentIntroPopupBody');
     if (body) {
       body.innerHTML = `
-        <h3 class="text-xl font-black text-amber-300">${esc(tState.settings.popupTitle || '루미큐브 온라인 토너먼트')}</h3>
+        <h3 class="text-lg sm:text-xl font-black text-amber-300">${esc(tState.settings.popupTitle || '루미큐브 온라인 토너먼트')}</h3>
         <div class="flex flex-wrap justify-center gap-1.5 text-xs font-bold text-sky-200 mt-2">
           ${tState.settings.popupDate ? `<span class="px-2.5 py-1 rounded-full bg-blue-950/80 border border-blue-400/40">📅 ${esc(tState.settings.popupDate)}</span>` : ''}
-          ${tState.settings.popupLocation ? `<span class="px-2.5 py-1 rounded-full bg-blue-950/80 border border-blue-400/40">🌐 ${esc(tState.settings.popupLocation)}</span>` : ''}
-          ${tState.settings.popupFee ? `<span class="px-2.5 py-1 rounded-full bg-blue-950/80 border border-blue-400/40">🪙 ${esc(tState.settings.popupFee)}</span>` : ''}
+          <span class="px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-400/40 text-emerald-200">👥 ${totalConfirmed} / ${maxCap}명 (유저 ${humanCnt} + AI ${aiCnt}${noticeCapCustom ? ` · ${esc(noticeCapCustom)}` : ''})</span>
         </div>
-        ${tState.settings.popupContent ? `<p class="text-xs sm:text-sm text-blue-100 whitespace-pre-line leading-relaxed mt-3 bg-slate-950/50 rounded-xl p-3 border border-blue-500/30">${esc(tState.settings.popupContent)}</p>` : ''}
+        ${tState.settings.popupContent ? `<p class="text-xs sm:text-sm text-blue-100 whitespace-pre-line leading-relaxed mt-3 bg-slate-950/50 rounded-xl p-3 border border-blue-500/30 text-left">${esc(tState.settings.popupContent)}</p>` : ''}
       `;
     }
     pop.classList.remove('hidden');
@@ -969,6 +979,10 @@ window.RummiTournament = (() => {
     document.getElementById('btnCloseIntroPopup')?.addEventListener('click', () => {
       document.getElementById('tournamentIntroPopup')?.classList.add('hidden');
     });
+    document.getElementById('btnGoTournamentFromPopup')?.addEventListener('click', () => {
+      document.getElementById('tournamentIntroPopup')?.classList.add('hidden');
+      openModal('apply');
+    });
     document.getElementById('chkHideIntroToday')?.addEventListener('change', (e) => {
       if (e.target.checked) {
         localStorage.setItem('hide_rummi_t_popup', new Date().toLocaleDateString());
@@ -1005,6 +1019,7 @@ window.RummiTournament = (() => {
     openModal,
     closeModal,
     refreshState,
+    checkIntroPopup,
     wireEvents,
     onSocketUpdate,
   };

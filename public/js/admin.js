@@ -268,7 +268,13 @@
         <div class="p-4 rounded-2xl bg-[#0b2047] border border-amber-400/45 space-y-3">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="font-black text-sm text-amber-300">📢 대회 공지 편집 (대회참가 메뉴 상단에 노출)</div>
-            <button id="btnASaveTNotice" type="button" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow">공지 저장</button>
+            <div class="flex items-center gap-3 flex-wrap">
+              <label class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-100 cursor-pointer select-none bg-slate-950/60 border border-amber-400/40 px-2.5 py-1.5 rounded-xl">
+                <input id="aNoticeShowPopup" type="checkbox" ${s.showPopup ? 'checked' : ''} class="w-4 h-4 accent-amber-400 rounded cursor-pointer" />
+                <span>로그인 시 공지 팝업 띄우기</span>
+              </label>
+              <button id="btnASaveTNotice" type="button" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow">공지 저장</button>
+            </div>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
             <div>
@@ -419,6 +425,7 @@
             popupDate: (document.getElementById('aNoticeDate')?.value || '').trim(),
             noticeCapacity: (document.getElementById('aNoticeCapacity')?.value || '').trim(),
             popupContent: (document.getElementById('aNoticeContent')?.value || '').trim(),
+            showPopup: Boolean(document.getElementById('aNoticeShowPopup')?.checked),
           }),
         });
         showToast(msg);
