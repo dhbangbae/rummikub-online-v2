@@ -200,19 +200,45 @@ function createTournamentRouter(io, gameManager) {
     const cap = Math.max(2, Math.min(128, parseInt(targetCapacity, 10) || 32));
     const apps = await db.listDocs(COLLECTIONS.TOURNAMENT_APPS);
     const humanAccepted = apps.filter((a) => !a.isAI && a.status === 'accepted');
-    const aiApps = apps
-      .filter((a) => Boolean(a.isAI))
-      .sort((a, b) => (Number(a.aiSlotNumber || 0) - Number(b.aiSlotNumber || 0)) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+    const knownAISet = new Set(AI_NAMES);
+
+    // 기존 AI-1, AI-2 같은 임시 이름이 남아 있으면 9명 개성 AI 이름으로 자동 교체
+    const aiApps = apps.filter((a) => Boolean(a.isAI));
+    const usedBaseCounts = new Map();
+    for (const a of aiApps) {
+      const base = String(a.name || '').replace(/\s*#\d+$/, '');
+      if (knownAISet.has(base)) {
+        usedBaseCounts.set(base, (usedBaseCounts.get(base) || 0) + 1);
+      }
+    }
+
+    const pickNextRandomAIName = () => {
+      const minCount = Math.min(...AI_NAMES.map((n) => usedBaseCounts.get(n) || 0));
+      const candidates = AI_NAMES.filter((n) => (usedBaseCounts.get(n) || 0) === minCount);
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      const prev = usedBaseCounts.get(chosen) || 0;
+      usedBaseCounts.set(chosen, prev + 1);
+      return prev === 0 ? chosen : `${chosen} #${prev + 1}`;
+    };
+
+    for (const a of aiApps) {
+      const base = String(a.name || '').replace(/\s*#\d+$/, '');
+      if (!knownAISet.has(base)) {
+        const newName = pickNextRandomAIName();
+        a.name = newName;
+        a.nickname = newName;
+        await db.updateDocById(COLLECTIONS.TOURNAMENT_APPS, a.id, {
+          name: newName,
+          nickname: newName,
+        });
+      }
+    }
 
     const neededAI = Math.max(0, cap - humanAccepted.length);
     if (aiApps.length < neededAI) {
-      const usedNums = new Set(aiApps.map((a) => Number(a.aiSlotNumber || 0)).filter((n) => n > 0));
-      let nextNum = 1;
       const toCreate = neededAI - aiApps.length;
       for (let i = 0; i < toCreate; i++) {
-        while (usedNums.has(nextNum)) nextNum++;
-        usedNums.add(nextNum);
-        const aiName = `AI-${nextNum}`;
+        const aiName = pickNextRandomAIName();
         await db.createDoc(COLLECTIONS.TOURNAMENT_APPS, {
           name: aiName,
           nickname: aiName,
@@ -223,18 +249,19 @@ function createTournamentRouter(io, gameManager) {
           isWaitlist: false,
           isManual: false,
           isAI: true,
-          aiSlotNumber: nextNum,
         });
       }
     } else if (aiApps.length > neededAI) {
-      const toRemove = aiApps.slice(neededAI);
-      for (const rem of toRemove) {
-        await db.deleteDocById(COLLECTIONS.TOURNAMENT_APPS, rem.id);
+      // 실제 유저가 참가하면 현재 AI 중에서 무작위로 제거
+      const shuffledAI = [...aiApps].sort(() => Math.random() - 0.5);
+      const removeCount = aiApps.length - neededAI;
+      for (let i = 0; i < removeCount; i++) {
+        await db.deleteDocById(COLLECTIONS.TOURNAMENT_APPS, shuffledAI[i].id);
       }
     }
   }
 
-  // 온라인 대회 참가 신청 (로그인한 회원 원클릭 신청 — AI 1명을 실제 플레이어로 즉시 교체)
+  // 온라인 대회 참가 신청 (로그인한 회원 원클릭 즉시 확정 — AI 중 무작위 1명과 교체)
   router.post('/apply', async (req, res) => {
     try {
       const full = await getTournamentFullState();
@@ -266,22 +293,26 @@ function createTournamentRouter(io, gameManager) {
       }
 
       const maxCapacity = Number(full.settings.maxParticipants) || 32;
-      const humanActiveCount = full.applications.filter(
-        (a) => !a.isAI && (a.status === 'accepted' || (a.status === 'pending' && !a.isWaitlist))
+      const humanAcceptedCount = full.applications.filter(
+        (a) => !a.isAI && a.status === 'accepted'
       ).length;
-      const isWaitlist = humanActiveCount >= maxCapacity;
+      const isWaitlist = humanAcceptedCount >= maxCapacity;
 
       const created = await db.createDoc(COLLECTIONS.TOURNAMENT_APPS, {
         name: cleanName,
         nickname: member.nickname || cleanName,
         phone: cleanPhone,
         memberId: member.id,
-        status: 'pending',
+        status: isWaitlist ? 'pending' : 'accepted',
         isVerified: true,
         isWaitlist,
         isManual: false,
         isAI: false,
       });
+
+      if (!isWaitlist) {
+        await syncTournamentAIFillers(maxCapacity);
+      }
 
       await broadcastTournamentUpdate();
       res.status(201).json({
@@ -291,7 +322,7 @@ function createTournamentRouter(io, gameManager) {
         application: created,
         message: isWaitlist
           ? `정원(${maxCapacity}명)이 초과되어 예비 명단으로 신청되었습니다.`
-          : '대회 참가 신청이 완료되었습니다! 관리자 승인 후 AI와 교체되어 참가 확정됩니다.',
+          : '대회 참가가 즉시 확정되었습니다! (AI 1명과 교체 완료)',
       });
     } catch (err) {
       res.status(400).json({ error: err.message || '참가 신청에 실패했습니다.' });

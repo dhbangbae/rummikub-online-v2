@@ -354,12 +354,6 @@ window.RummiTournament = (() => {
                 ${acceptedList.length === 0 ? '<span class="text-xs text-blue-200/50">아직 확정된 참가자가 없습니다.</span>' : ''}
               </div>
             </div>
-            <div>
-              <div class="text-xs font-black text-amber-200 mb-1.5">🟡 승인 대기 (${pendingList.length}명)</div>
-              <div class="flex flex-wrap gap-1.5">
-                ${pendingList.map((u) => `<span class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-100 text-xs font-bold">${esc(u.name)}</span>`).join('') || '<span class="text-xs text-blue-200/50">없음</span>'}
-              </div>
-            </div>
             ${waitlist.length > 0 ? `
               <div>
                 <div class="text-xs font-black text-slate-300 mb-1.5">⚪ 예비 명단 (${waitlist.length}명)</div>
