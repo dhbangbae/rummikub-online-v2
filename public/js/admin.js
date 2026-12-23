@@ -264,6 +264,32 @@
           </button>
         </div>
 
+        <!-- 대회 공지 편집 카드 -->
+        <div class="p-4 rounded-2xl bg-[#0b2047] border border-amber-400/45 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="font-black text-sm text-amber-300">📢 대회 공지 편집 (대회참가 메뉴 상단에 노출)</div>
+            <button id="btnASaveTNotice" type="button" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow">공지 저장</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <div>
+              <label class="text-[11px] font-bold text-blue-200">대회 제목</label>
+              <input id="aNoticeTitle" type="text" value="${esc(s.popupTitle || '루미큐브 온라인 토너먼트')}" placeholder="예: 제1회 루미큐브 클럽 온라인 대회" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-blue-200">일시</label>
+              <input id="aNoticeDate" type="text" value="${esc(s.popupDate || '')}" placeholder="예: 12월 27일(일) 오후 8시" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-blue-200">참가인원 안내 (비워두면 정원 자동 표시)</label>
+              <input id="aNoticeCapacity" type="text" value="${esc(s.noticeCapacity || '')}" placeholder="예: 선착순 ${s.maxParticipants || 32}명" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold outline-none focus:border-amber-400" />
+            </div>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-blue-200">대회 내용 / 안내사항</label>
+            <textarea id="aNoticeContent" rows="4" placeholder="대회 진행 방식, 상품, 주의사항 등을 입력해 주세요..." class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs leading-relaxed outline-none focus:border-amber-400">${esc(s.popupContent || '')}</textarea>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <!-- 수동 추가 & 신청자 관리 -->
           <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 space-y-3">
@@ -380,7 +406,7 @@
       catch (err) { showToast(err.message, true); }
     }));
 
-    document.getElementById('btnASaveTSettings')?.addEventListener('click', async () => {
+    const saveTournamentSettingsAndNotice = async (msg = '대회 설정 및 공지 저장 완료!') => {
       try {
         await api('/api/tournament/admin/settings', {
           method: 'PUT',
@@ -389,12 +415,19 @@
             round1Games: parseInt(document.getElementById('aR1')?.value, 10) || 4,
             round2Games: parseInt(document.getElementById('aR2')?.value, 10) || 4,
             finalGames: parseInt(document.getElementById('aFin')?.value, 10) || 1,
+            popupTitle: (document.getElementById('aNoticeTitle')?.value || '').trim(),
+            popupDate: (document.getElementById('aNoticeDate')?.value || '').trim(),
+            noticeCapacity: (document.getElementById('aNoticeCapacity')?.value || '').trim(),
+            popupContent: (document.getElementById('aNoticeContent')?.value || '').trim(),
           }),
         });
-        showToast('대회 설정 저장 완료!');
+        showToast(msg);
         loadAllData();
       } catch (err) { showToast(err.message, true); }
-    });
+    };
+
+    document.getElementById('btnASaveTNotice')?.addEventListener('click', () => saveTournamentSettingsAndNotice('대회 공지가 저장되었습니다!'));
+    document.getElementById('btnASaveTSettings')?.addEventListener('click', () => saveTournamentSettingsAndNotice('대회 설정 저장 완료!'));
 
     document.getElementById('btnABackup')?.addEventListener('click', async () => {
       try { await api('/api/tournament/admin/history/backup', { method: 'POST' }); showToast('백업 완료!'); loadAllData(); }

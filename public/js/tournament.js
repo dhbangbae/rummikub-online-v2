@@ -284,7 +284,30 @@ window.RummiTournament = (() => {
         </div>`
       : '';
 
+    const noticeTitle = (tState.settings.popupTitle || '루미큐브 온라인 토너먼트').trim();
+    const noticeDate = (tState.settings.popupDate || '').trim();
+    const noticeCapacity = (tState.settings.noticeCapacity || '').trim() || `${maxCap}명`;
+    const noticeContent = (tState.settings.popupContent || '').trim();
+
     container.innerHTML = `
+      <div class="space-y-4">
+        <!-- 대회 공지 카드 -->
+        <div class="p-4 rounded-2xl bg-gradient-to-br from-[#143d82]/90 to-[#0c2658]/95 border border-amber-400/50 shadow-lg space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-[10px] font-bold text-amber-200">📢 대회 공지</span>
+              <h3 class="text-sm sm:text-base font-black text-white">${esc(noticeTitle)}</h3>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="px-2.5 py-1 rounded-xl bg-slate-950/65 border border-sky-400/35 text-sky-200">📅 일시: <b class="text-white">${esc(noticeDate || '추후 공지')}</b></span>
+            <span class="px-2.5 py-1 rounded-xl bg-slate-950/65 border border-emerald-400/35 text-emerald-200">👥 참가인원: <b class="text-white">${esc(noticeCapacity)}</b> <span class="text-[11px] text-emerald-200/80">(유저 ${humanActiveCount} · AI ${aiAcceptedList.length})</span></span>
+          </div>
+          ${noticeContent ? `
+            <div class="p-3 rounded-xl bg-slate-950/55 border border-blue-400/25 text-xs text-blue-100 whitespace-pre-line leading-relaxed">${esc(noticeContent)}</div>
+          ` : ''}
+        </div>
+
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <!-- 참가 신청 카드 -->
         <div class="p-4 rounded-2xl bg-blue-950/65 border border-blue-500/35 space-y-3">
@@ -347,6 +370,7 @@ window.RummiTournament = (() => {
             ` : ''}
           </div>
         </div>
+      </div>
       </div>
     `;
 
