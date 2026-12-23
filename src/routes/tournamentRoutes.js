@@ -143,6 +143,7 @@ function createTournamentRouter(io, gameManager) {
         name: mp ? mp.name : playerObj.name,
         wins: Number(st.wins || 0),
         score: Number(st.totalScore || 0),
+        setScores: Array.isArray(st.setScores) ? st.setScores : [],
         setsPlayed: Number(gameOverData.setCount || 1),
         updatedAt: new Date().toISOString(),
       };
@@ -630,22 +631,55 @@ function createTournamentRouter(io, gameManager) {
 
   router.put('/admin/matches/:id/scores', requireAdmin, async (req, res) => {
     try {
-      const match = await db.getDocById(COLLECTIONS.TOURNAMENT_MATCHES, req.params.id);
+      const full = await getTournamentFullState();
+      const match = full.matches.find((m) => m.id === req.params.id) || await db.getDocById(COLLECTIONS.TOURNAMENT_MATCHES, req.params.id);
       if (!match) return res.status(404).json({ error: '대진을 찾을 수 없습니다.' });
 
+      const targetGames = match.targetGames || getTargetGamesForRound(full.settings, match.round);
       const scores = req.body?.scores || {};
       const results = { ...(match.results || {}) };
+      let maxPlayedSetCount = 0;
+
       Object.entries(scores).forEach(([uid, data]) => {
         const player = (match.players || []).find((p) => p.id === uid);
+        const rawSetScores = Array.isArray(data.setScores) ? data.setScores : null;
+        let cleanSetScores = Array.isArray(results[uid]?.setScores) ? [...results[uid].setScores] : [];
+        let hasAnyNumericSet = false;
+        let sumScore = 0;
+
+        if (rawSetScores) {
+          cleanSetScores = rawSetScores.slice(0, targetGames).map((v, idx) => {
+            if (v === '' || v === null || v === undefined) return null;
+            const num = parseInt(v, 10);
+            if (Number.isNaN(num)) return null;
+            hasAnyNumericSet = true;
+            sumScore += num;
+            if (idx + 1 > maxPlayedSetCount) maxPlayedSetCount = idx + 1;
+            return num;
+          });
+        }
+
+        const finalScore = rawSetScores
+          ? (hasAnyNumericSet ? sumScore : (data.score !== undefined && data.score !== '' ? (parseInt(data.score, 10) || 0) : 0))
+          : (parseInt(data.score, 10) || 0);
+
         results[uid] = {
-          name: player?.name || '',
+          name: player?.name || results[uid]?.name || '',
           wins: parseInt(data.wins, 10) || 0,
-          score: parseInt(data.score, 10) || 0,
+          score: finalScore,
+          setScores: cleanSetScores,
+          setsPlayed: maxPlayedSetCount || Number(match.setsPlayed || 0),
           updatedAt: new Date().toISOString(),
         };
       });
 
-      await db.updateDocById(COLLECTIONS.TOURNAMENT_MATCHES, req.params.id, { results });
+      const patch = { results };
+      if (maxPlayedSetCount > 0) {
+        patch.setsPlayed = maxPlayedSetCount;
+        patch.status = maxPlayedSetCount >= targetGames ? 'completed' : 'in_progress';
+      }
+
+      await db.updateDocById(COLLECTIONS.TOURNAMENT_MATCHES, req.params.id, patch);
       await broadcastTournamentUpdate();
       res.json({ ok: true });
     } catch (err) {

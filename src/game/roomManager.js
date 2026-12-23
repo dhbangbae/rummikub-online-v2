@@ -57,6 +57,67 @@ function attachGameHandlers(io, options = {}) {
     }) || null;
   }
 
+  function getSeatIndexInTournament(room, player) {
+    if (!room || !room.isTournamentRoom || !room.tournamentMeta || !Array.isArray(room.tournamentMeta.allowedPlayers)) {
+      return 999;
+    }
+    const idx = room.tournamentMeta.allowedPlayers.findIndex((ap) => {
+      if (player.tournamentParticipantId && ap.id === player.tournamentParticipantId) return true;
+      if (!player.isAI && !ap.isAI && ap.memberId && player.memberId && ap.memberId === player.memberId) return true;
+      return String(ap.name || '').trim().toLowerCase() === String(player.name || '').trim().toLowerCase();
+    });
+    return idx === -1 ? 999 : idx;
+  }
+
+  function syncEarliestStartOrderHost(room) {
+    if (!room || !Array.isArray(room.players)) return;
+    if (room.isTournamentRoom && room.phase === 'waiting') {
+      room.players.sort((a, b) => getSeatIndexInTournament(room, a) - getSeatIndexInTournament(room, b));
+    }
+    const activeHumans = room.players.filter((p) => !p.isAI && !p.hasLeft && p.connected);
+    if (activeHumans.length === 0) {
+      if (room.isTournamentRoom) room.hostSessionId = null;
+      return;
+    }
+
+    if (room.phase === 'waiting' || room.phase === 'playing') {
+      room.hostSessionId = activeHumans[0].sessionId;
+      return;
+    }
+
+    if (room.phase === 'gameover') {
+      if (
+        room.gameMode === 'tournament' &&
+        room.players.length === 4 &&
+        room.rotationState &&
+        Array.isArray(room.rotationState.baseOrder) &&
+        room.rotationState.baseOrder.length === 4
+      ) {
+        const finishedSets = Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 0;
+        const nextIdx = finishedSets % 4;
+        const orderedSids = nextIdx === 0
+          ? room.rotationState.baseOrder
+          : ROTATION_PATTERNS[nextIdx].indices.map((i) => room.rotationState.baseOrder[i]);
+        for (const sid of orderedSids) {
+          const h = activeHumans.find((p) => p.sessionId === sid);
+          if (h) {
+            room.hostSessionId = h.sessionId;
+            return;
+          }
+        }
+      }
+      if (room.lastWinnerSessionId && room.players.some((p) => p.sessionId === room.lastWinnerSessionId)) {
+        const rotated = rotatePlayersToWinner([...room.players], room.lastWinnerSessionId);
+        const firstHuman = rotated.find((p) => !p.isAI && !p.hasLeft && p.connected);
+        if (firstHuman) {
+          room.hostSessionId = firstHuman.sessionId;
+          return;
+        }
+      }
+      room.hostSessionId = activeHumans[0].sessionId;
+    }
+  }
+
   function isAllAITournamentRoom(room) {
     return Boolean(
       room &&
@@ -386,6 +447,7 @@ function buildRoomPayloadFor(room, targetSessionId) {
 }
 
 function broadcastRoom(room, toast = null) {
+  syncEarliestStartOrderHost(room);
   for (const p of room.players) {
     if (!p.isAI && p.socketId) {
       const sock = io.sockets.sockets.get(p.socketId);
@@ -1611,8 +1673,10 @@ function leaveCurrentRoom(socket) {
       return;
     }
     if (room.hostSessionId === sid) {
-      room.hostSessionId = room.players[0].sessionId;
+      const nextHuman = room.players.find((p) => !p.isAI && !p.hasLeft && p.connected);
+      room.hostSessionId = nextHuman ? nextHuman.sessionId : null;
     }
+    syncEarliestStartOrderHost(room);
     broadcastRoom(room);
     broadcastLobbyUpdate();
     return;
@@ -2563,8 +2627,10 @@ io.on('connection', (socket) => {
           return;
         }
         if (room.hostSessionId === sid) {
-          room.hostSessionId = room.players[0].sessionId;
+          const nextHuman = room.players.find((x) => !x.isAI && !x.hasLeft && x.connected);
+          room.hostSessionId = nextHuman ? nextHuman.sessionId : null;
         }
+        syncEarliestStartOrderHost(room);
       } else {
         if (!hasAnyConnectedHuman(room)) {
           clearRoomTimers(room);

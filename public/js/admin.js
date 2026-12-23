@@ -348,28 +348,102 @@
         </div>
 
         ${matches.length > 0 ? `
-          <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 space-y-2.5">
+          <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 space-y-3">
             <div class="font-black text-sm text-emerald-300">✏️ 테이블별 결과 및 스코어 수동 수정</div>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              ${matches.map((m) => `
-                <div class="p-3 rounded-xl bg-slate-950/60 border border-blue-500/30 space-y-1.5">
-                  <div class="flex justify-between font-black text-amber-300">
-                    <span>${m.round === 3 ? '결승' : `${m.round}R`} · 테이블 ${m.tableNumber}</span>
-                    <span>방 ${esc(m.roomCode || '-')}</span>
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              ${matches.map((m) => {
+                const totalSets = Number(m.targetGames) || (m.round === 1 ? (s.round1Games || 4) : m.round === 2 ? (s.round2Games || 4) : (s.finalGames || 1));
+                const setTotals = Array(totalSets).fill(0);
+                const setHasVal = Array(totalSets).fill(false);
+                let tableWinsTotal = 0;
+                let tableGrandTotal = 0;
+
+                const playerRowsHtml = (m.players || []).map((p) => {
+                  const r = m.results?.[p.id] || {};
+                  const rawSetArr = Array.isArray(r.setScores) ? r.setScores : [];
+                  const setVals = Array.from({ length: totalSets }, (_, idx) => {
+                    if (rawSetArr[idx] !== undefined && rawSetArr[idx] !== null && rawSetArr[idx] !== '') {
+                      return Number(rawSetArr[idx]);
+                    }
+                    if (rawSetArr.length === 0 && idx === 0 && typeof r.score === 'number' && Number(m.setsPlayed || 0) >= 1) {
+                      return Number(r.score);
+                    }
+                    return null;
+                  });
+
+                  const hasNumeric = setVals.some((v) => typeof v === 'number' && !Number.isNaN(v));
+                  const rowSum = hasNumeric
+                    ? setVals.reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0)
+                    : (typeof r.score === 'number' ? r.score : 0);
+                  const winsVal = r.wins !== undefined && r.wins !== '' ? Number(r.wins) : 0;
+
+                  setVals.forEach((v, idx) => {
+                    if (typeof v === 'number' && !Number.isNaN(v)) {
+                      setTotals[idx] += v;
+                      setHasVal[idx] = true;
+                    }
+                  });
+                  tableWinsTotal += winsVal;
+                  tableGrandTotal += rowSum;
+
+                  const sumCls = rowSum > 0 ? 'text-emerald-300' : rowSum < 0 ? 'text-rose-300' : 'text-slate-300';
+                  const sumText = rowSum > 0 ? `+${rowSum}` : String(rowSum);
+
+                  return `
+                    <tr class="border-b border-blue-900/50" data-player-row="${m.id}:${p.id}">
+                      <td class="py-1.5 pr-2 font-bold text-white whitespace-nowrap max-w-[100px] truncate" title="${esc(p.name)}">
+                        ${p.isAI ? '<span class="text-blue-300/80">🤖</span> ' : ''}${esc(p.name)}
+                      </td>
+                      ${setVals.map((v, idx) => `
+                        <td class="p-1 text-center">
+                          <input type="number" data-em="${m.id}" data-ep="${p.id}" data-eset="${idx}" value="${v !== null ? v : ''}" placeholder="-" class="w-full min-w-[46px] px-1 py-1 rounded bg-slate-900 border border-blue-500/35 text-center text-white font-bold tabular-nums focus:border-amber-400 outline-none" />
+                        </td>
+                      `).join('')}
+                      <td class="p-1 text-center">
+                        <input type="number" data-em="${m.id}" data-ep="${p.id}" data-ef="wins" value="${winsVal}" placeholder="0" class="w-12 px-1 py-1 rounded bg-slate-900 border border-amber-400/40 text-center text-amber-200 font-black tabular-nums focus:border-amber-400 outline-none" />
+                      </td>
+                      <td class="py-1.5 pl-2 text-right font-black tabular-nums whitespace-nowrap ${sumCls}" data-row-sum="${m.id}:${p.id}">
+                        ${sumText}
+                      </td>
+                    </tr>
+                  `;
+                }).join('');
+
+                return `
+                  <div class="p-3.5 rounded-xl bg-slate-950/65 border border-blue-500/35 space-y-2.5" data-match-card="${m.id}" data-total-sets="${totalSets}">
+                    <div class="flex items-center justify-between gap-2 font-black text-amber-300">
+                      <span>${m.round === 3 ? '🏆 결승전' : `${m.round} 라운드`} ${m.tableNumber}번 테이블 <span class="text-[11px] font-bold text-sky-300">(총 ${totalSets}세트)</span></span>
+                      <span class="px-2 py-0.5 rounded bg-blue-950/90 border border-amber-400/35 text-[11px]">방 ${esc(m.roomCode || '-')}</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                      <table class="w-full text-[11px] border-collapse">
+                        <thead>
+                          <tr class="border-b border-blue-500/30 text-blue-200/85">
+                            <th class="py-1.5 pr-2 text-left font-bold whitespace-nowrap">참가자</th>
+                            ${Array.from({ length: totalSets }, (_, idx) => `<th class="p-1 text-center font-bold whitespace-nowrap">${idx + 1}세트</th>`).join('')}
+                            <th class="p-1 text-center font-bold text-amber-200 whitespace-nowrap">승</th>
+                            <th class="py-1.5 pl-2 text-right font-black text-emerald-200 whitespace-nowrap">합계</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          ${playerRowsHtml}
+                        </tbody>
+                        <tfoot>
+                          <tr class="bg-blue-950/50 text-[10px] text-blue-200/80 font-bold">
+                            <td class="py-1.5 pr-2 pl-1">테이블 합계</td>
+                            ${Array.from({ length: totalSets }, (_, idx) => `
+                              <td class="p-1 text-center tabular-nums" data-col-sum="${m.id}:${idx}">${setHasVal[idx] ? setTotals[idx] : '-'}</td>
+                            `).join('')}
+                            <td class="p-1 text-center text-amber-200 tabular-nums" data-wins-sum="${m.id}">${tableWinsTotal}</td>
+                            <td class="py-1.5 pl-2 pr-1 text-right font-black tabular-nums" data-grand-sum="${m.id}">${tableGrandTotal}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                    <button data-savem="${m.id}" class="btn-a-savem w-full py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black transition">저장</button>
                   </div>
-                  ${(m.players || []).map((p) => {
-                    const r = m.results?.[p.id] || { wins: '', score: '' };
-                    return `
-                      <div class="flex items-center gap-1.5">
-                        <span class="w-20 truncate font-bold text-white">${esc(p.name)}</span>
-                        <input type="number" data-em="${m.id}" data-ep="${p.id}" data-ef="wins" value="${r.wins ?? ''}" placeholder="승" class="w-12 px-1.5 py-1 rounded bg-slate-900 border border-blue-500/35 text-center text-white" />
-                        <input type="number" data-em="${m.id}" data-ep="${p.id}" data-ef="score" value="${r.score ?? ''}" placeholder="점수" class="flex-1 px-1.5 py-1 rounded bg-slate-900 border border-blue-500/35 text-center text-white" />
-                      </div>
-                    `;
-                  }).join('')}
-                  <button data-savem="${m.id}" class="btn-a-savem w-full py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-black">저장</button>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
           </div>
         ` : ''}
@@ -451,12 +525,102 @@
       catch (err) { showToast(err.message, true); }
     });
 
+    const recalcMatchTableTotals = (mid, autoCalcWins = false) => {
+      const card = area.querySelector(`[data-match-card="${mid}"]`);
+      if (!card) return;
+      const totalSets = parseInt(card.dataset.totalSets, 10) || 4;
+      const colSums = Array(totalSets).fill(0);
+      const colHas = Array(totalSets).fill(false);
+      let grandSum = 0;
+
+      const pIds = Array.from(card.querySelectorAll('[data-player-row]')).map((tr) => tr.dataset.playerRow.split(':')[1]);
+      const valMatrix = {};
+      pIds.forEach((pid) => {
+        valMatrix[pid] = [];
+        let pSum = 0;
+        for (let idx = 0; idx < totalSets; idx++) {
+          const inp = card.querySelector(`input[data-ep="${pid}"][data-eset="${idx}"]`);
+          const raw = inp ? inp.value.trim() : '';
+          if (raw !== '' && !Number.isNaN(parseInt(raw, 10))) {
+            const num = parseInt(raw, 10);
+            valMatrix[pid][idx] = num;
+            pSum += num;
+            colSums[idx] += num;
+            colHas[idx] = true;
+          } else {
+            valMatrix[pid][idx] = null;
+          }
+        }
+        grandSum += pSum;
+        const sumEl = card.querySelector(`[data-row-sum="${mid}:${pid}"]`);
+        if (sumEl) {
+          sumEl.textContent = pSum > 0 ? `+${pSum}` : String(pSum);
+          sumEl.className = `py-1.5 pl-2 text-right font-black tabular-nums whitespace-nowrap ${
+            pSum > 0 ? 'text-emerald-300' : pSum < 0 ? 'text-rose-300' : 'text-slate-300'
+          }`;
+        }
+      });
+
+      if (autoCalcWins) {
+        const winCounts = {};
+        pIds.forEach((pid) => { winCounts[pid] = 0; });
+        for (let idx = 0; idx < totalSets; idx++) {
+          if (!colHas[idx]) continue;
+          let bestVal = -Infinity;
+          let bestPids = [];
+          pIds.forEach((pid) => {
+            const v = valMatrix[pid][idx];
+            if (typeof v === 'number') {
+              if (v > bestVal) { bestVal = v; bestPids = [pid]; }
+              else if (v === bestVal) { bestPids.push(pid); }
+            }
+          });
+          if (bestPids.length === 1 && bestVal > 0) {
+            winCounts[bestPids[0]] += 1;
+          }
+        }
+        pIds.forEach((pid) => {
+          const wInp = card.querySelector(`input[data-ep="${pid}"][data-ef="wins"]`);
+          if (wInp) wInp.value = String(winCounts[pid]);
+        });
+      }
+
+      let winsTotal = 0;
+      pIds.forEach((pid) => {
+        const wInp = card.querySelector(`input[data-ep="${pid}"][data-ef="wins"]`);
+        winsTotal += parseInt(wInp?.value, 10) || 0;
+      });
+
+      for (let idx = 0; idx < totalSets; idx++) {
+        const colEl = card.querySelector(`[data-col-sum="${mid}:${idx}"]`);
+        if (colEl) colEl.textContent = colHas[idx] ? String(colSums[idx]) : '-';
+      }
+      const wSumEl = card.querySelector(`[data-wins-sum="${mid}"]`);
+      if (wSumEl) wSumEl.textContent = String(winsTotal);
+      const gSumEl = card.querySelector(`[data-grand-sum="${mid}"]`);
+      if (gSumEl) gSumEl.textContent = String(grandSum);
+    };
+
+    area.querySelectorAll('input[data-eset]').forEach((inp) => {
+      inp.addEventListener('input', () => recalcMatchTableTotals(inp.dataset.em, true));
+    });
+    area.querySelectorAll('input[data-ef="wins"]').forEach((inp) => {
+      inp.addEventListener('input', () => recalcMatchTableTotals(inp.dataset.em, false));
+    });
+
     area.querySelectorAll('.btn-a-savem').forEach((b) => b.addEventListener('click', async () => {
       const mid = b.dataset.savem;
+      const card = area.querySelector(`[data-match-card="${mid}"]`);
+      const totalSets = parseInt(card?.dataset.totalSets, 10) || 4;
       const scores = {};
       area.querySelectorAll(`input[data-em="${mid}"]`).forEach((inp) => {
-        if (!scores[inp.dataset.ep]) scores[inp.dataset.ep] = {};
-        scores[inp.dataset.ep][inp.dataset.ef] = inp.value;
+        const pid = inp.dataset.ep;
+        if (!scores[pid]) scores[pid] = { setScores: Array(totalSets).fill('') };
+        if (inp.dataset.eset !== undefined) {
+          scores[pid].setScores[parseInt(inp.dataset.eset, 10)] = inp.value.trim();
+        } else if (inp.dataset.ef) {
+          scores[pid][inp.dataset.ef] = inp.value.trim();
+        }
       });
       try { await api(`/api/tournament/admin/matches/${mid}/scores`, { method: 'PUT', body: JSON.stringify({ scores }) }); showToast('스코어 저장 완료'); loadAllData(); }
       catch (err) { showToast(err.message, true); }
