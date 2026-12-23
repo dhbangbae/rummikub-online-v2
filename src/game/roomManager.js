@@ -56,6 +56,17 @@ function attachGameHandlers(io, options = {}) {
     }) || null;
   }
 
+  function isAllAITournamentRoom(room) {
+    return Boolean(
+      room &&
+      room.isTournamentRoom &&
+      room.tournamentMeta &&
+      Array.isArray(room.tournamentMeta.allowedPlayers) &&
+      room.tournamentMeta.allowedPlayers.length >= 2 &&
+      room.tournamentMeta.allowedPlayers.every((p) => p.isAI)
+    );
+  }
+
   function createOrEnsureTournamentRoom(match, targetGames = 4) {
     if (!match || !match.id) return null;
     const desiredCode = String(match.roomCode || '').replace(/\D/g, '').slice(0, 4);
@@ -138,6 +149,7 @@ function attachGameHandlers(io, options = {}) {
       redealCount: 0,
       redealInterval: null,
       redealTimeout: null,
+      aiAutoPlayTimeout: null,
       cleanupTimeout: null,
       messages: [],
       gameOverData: null,
@@ -149,6 +161,17 @@ function attachGameHandlers(io, options = {}) {
 
     rooms.set(code, room);
     broadcastLobbyUpdate();
+
+    // 대회 한정: AI끼리만 배정된 테이블은 자동으로 1세트 시작
+    const goal = Number(targetGames) || 4;
+    if (isAllAITournamentRoom(room) && match.status !== 'completed' && Number(match.setsPlayed || 0) < goal) {
+      room.aiAutoPlayTimeout = setTimeout(() => {
+        room.aiAutoPlayTimeout = null;
+        if (rooms.get(room.code) !== room || room.phase !== 'waiting' || room.players.length < 2) return;
+        startGameInRoom(room, false, false, 'tournament');
+      }, 2000);
+    }
+
     return room;
   }
 
@@ -392,6 +415,10 @@ function clearRoomTimers(room) {
     clearTimeout(room.redealTimeout);
     room.redealTimeout = null;
   }
+  if (room.aiAutoPlayTimeout) {
+    clearTimeout(room.aiAutoPlayTimeout);
+    room.aiAutoPlayTimeout = null;
+  }
   if (Array.isArray(room.aiStepTimeouts)) {
     room.aiStepTimeouts.forEach((t) => clearTimeout(t));
     room.aiStepTimeouts = [];
@@ -496,6 +523,10 @@ function finishRedealCheckAndStartFirstTurn(room, toast = null) {
   if (room.redealTimeout) {
     clearTimeout(room.redealTimeout);
     room.redealTimeout = null;
+  }
+  if (room.aiAutoPlayTimeout) {
+    clearTimeout(room.aiAutoPlayTimeout);
+    room.aiAutoPlayTimeout = null;
   }
   room.redealState = null;
   if (toast) io.to(room.code).emit('room:toast', toast);
@@ -826,7 +857,7 @@ function startTurn(room, isFirstTurnAfterDeal = false) {
   }, 1000);
 
   if (player.isAI || player.hasLeft) {
-    const aiStartDelayMs = isFirstTurnAfterDeal ? 3500 : 320;
+    const aiStartDelayMs = isFirstTurnAfterDeal ? (isAllAITournamentRoom(room) ? 1200 : 3500) : 320;
     room.aiTimeout = setTimeout(() => {
       try {
         executeAITurn(room);
@@ -1287,6 +1318,19 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
     Promise.resolve(onTournamentSetFinished(room, room.gameOverData)).catch((err) => {
       console.error('[TournamentAutoScoreError]', err);
     });
+  }
+
+  // 대회 한정: AI끼리만 있는 테이블은 목표 세트 수(예: 4세트)까지 자동으로 다음 세트 이어서 진행
+  if (isAllAITournamentRoom(room)) {
+    const goal = Number(room.tournamentMeta.targetGames || 4);
+    const played = Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 1;
+    if (played < goal) {
+      room.aiAutoPlayTimeout = setTimeout(() => {
+        room.aiAutoPlayTimeout = null;
+        if (rooms.get(room.code) !== room || room.phase !== 'gameover') return;
+        startGameInRoom(room, false, true, 'tournament');
+      }, 3500);
+    }
   }
 }
 
@@ -1805,6 +1849,7 @@ io.on('connection', (socket) => {
       redealCount: 0,
       redealInterval: null,
       redealTimeout: null,
+      aiAutoPlayTimeout: null,
       cleanupTimeout: null,
       messages: [],
       gameOverData: null,
