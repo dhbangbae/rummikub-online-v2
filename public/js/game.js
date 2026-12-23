@@ -2629,7 +2629,10 @@
       const btnStartRoomEl = document.getElementById('btnStartRoom');
       const btnStartWithAIEl = document.getElementById('btnStartWithAI');
       if (btnStartRoomEl) btnStartRoomEl.textContent = isTournament ? '1세트 시작' : '현재 인원으로 시작하기';
-      if (btnStartWithAIEl) btnStartWithAIEl.textContent = isTournament ? '🤖 빈 자리는 AI로 채우고 1세트 시작' : '🤖 빈 자리는 AI로 채우고 바로 시작';
+      if (btnStartWithAIEl) {
+        btnStartWithAIEl.classList.toggle('hidden', isTournament);
+        btnStartWithAIEl.textContent = '🤖 빈 자리는 AI로 채우고 바로 시작';
+      }
 
       hostStartControls.classList.toggle('hidden', !isHost);
       guestWaitMsg.classList.toggle('hidden', isHost);
