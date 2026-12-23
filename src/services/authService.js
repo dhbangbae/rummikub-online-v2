@@ -613,10 +613,9 @@ async function settleMatchRatingsAndCoins(entries) {
  */
 async function getLeaderboard(limit = 50) {
   await ensureAIProfiles();
-  const activeAIIds = new Set(AI_NAMES.map((n) => getAIMemberId(n)).filter(Boolean));
   const members = await db.listDocs(COLLECTIONS.MEMBERS);
   return members
-    .filter((m) => !m.isAI || activeAIIds.has(m.id))
+    .filter((m) => !m.isAI && !String(m.id || '').startsWith('ai_'))
     .map((m) => {
       const gamesPlayed = Math.max(0, Number(m.gamesPlayed || 0));
       const hasEloPlayed = typeof m.eloGamesPlayed === 'number'
