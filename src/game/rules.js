@@ -426,15 +426,264 @@ function calcRackPenalty(player) {
   return tiles.reduce((acc, t) => acc + (t.isJoker ? 50 : t.num), 0);
 }
 
-// ==================== INITIAL RACK SORT ====================
-function sortInitialRack(player) {
-  const tiles = getRackTiles(player);
-  tiles.sort((a, b) => {
-    if (a.isJoker !== b.isJoker) return a.isJoker ? 1 : -1;
-    if (a.color !== b.color) return COLOR_ORDER[a.color] - COLOR_ORDER[b.color];
-    if (a.num !== b.num) return a.num - b.num;
-    return a.id - b.id;
+// ==================== INITIAL RACK SORT & HUMAN-LIKE AI RACK ORGANIZER ====================
+const GROUP_COLOR_ORDER = { black: 0, blue: 1, orange: 2, red: 3 };
+
+function compareTileByRun(a, b) {
+  if (a.isJoker !== b.isJoker) return a.isJoker ? 1 : -1;
+  if (a.color !== b.color) return COLOR_ORDER[a.color] - COLOR_ORDER[b.color];
+  if (a.num !== b.num) return a.num - b.num;
+  return a.id - b.id;
+}
+
+function compareTileByGroup(a, b) {
+  if (a.isJoker !== b.isJoker) return a.isJoker ? 1 : -1;
+  if (a.num !== b.num) return a.num - b.num;
+  if (a.color !== b.color) return GROUP_COLOR_ORDER[a.color] - GROUP_COLOR_ORDER[b.color];
+  return a.id - b.id;
+}
+
+function extractPureRuns(tiles) {
+  const used = new Set();
+  const runs = [];
+  for (const color of COLORS) {
+    let found = true;
+    while (found) {
+      found = false;
+      const byNum = new Map();
+      for (const t of tiles) {
+        if (!t.isJoker && !used.has(t.id) && t.color === color && !byNum.has(t.num)) {
+          byNum.set(t.num, t);
+        }
+      }
+      let n = 1;
+      while (n <= 13) {
+        if (byNum.has(n)) {
+          const seq = [];
+          while (n <= 13 && byNum.has(n)) {
+            seq.push(byNum.get(n));
+            n++;
+          }
+          if (seq.length >= 3) {
+            seq.forEach((t) => used.add(t.id));
+            runs.push(seq);
+            found = true;
+            break;
+          }
+        } else {
+          n++;
+        }
+      }
+    }
+  }
+  runs.sort((a, b) => (COLOR_ORDER[a[0].color] - COLOR_ORDER[b[0].color]) || (a[0].num - b[0].num));
+  return { sets: runs, remaining: tiles.filter((t) => !used.has(t.id)) };
+}
+
+function extractPureGroups(tiles) {
+  const used = new Set();
+  const groups = [];
+  const groupColors = ['black', 'blue', 'orange', 'red'];
+  for (let num = 1; num <= 13; num++) {
+    let found = true;
+    while (found) {
+      found = false;
+      const picked = [];
+      const seen = new Set();
+      for (const color of groupColors) {
+        const m = tiles.find((t) => !t.isJoker && !used.has(t.id) && t.num === num && t.color === color && !seen.has(color));
+        if (m) {
+          seen.add(color);
+          picked.push(m);
+        }
+      }
+      if (picked.length >= 3) {
+        picked.forEach((t) => used.add(t.id));
+        groups.push(picked);
+        found = true;
+      }
+    }
+  }
+  return { sets: groups, remaining: tiles.filter((t) => !used.has(t.id)) };
+}
+
+function extractTwoTileNearSets(tiles, preferGroupMode = false) {
+  const used = new Set();
+  const pairs = [];
+  const nonJokers = tiles.filter((t) => !t.isJoker);
+
+  const takeSameNumPairs = () => {
+    for (let num = 13; num >= 1; num--) {
+      while (true) {
+        const cands = [];
+        const seenColors = new Set();
+        for (const t of nonJokers) {
+          if (!used.has(t.id) && t.num === num && !seenColors.has(t.color)) {
+            seenColors.add(t.color);
+            cands.push(t);
+            if (cands.length === 2) break;
+          }
+        }
+        if (cands.length === 2) {
+          cands.sort(compareTileByGroup);
+          cands.forEach((t) => used.add(t.id));
+          pairs.push(cands);
+        } else {
+          break;
+        }
+      }
+    }
+  };
+
+  const takeAdjRunPairs = () => {
+    for (const color of COLORS) {
+      const cTiles = nonJokers.filter((t) => !used.has(t.id) && t.color === color).sort(compareTileByRun);
+      for (let i = 0; i < cTiles.length; i++) {
+        const a = cTiles[i];
+        if (used.has(a.id)) continue;
+        const bAdj = cTiles.find((x) => !used.has(x.id) && x.id !== a.id && x.num === a.num + 1);
+        if (bAdj) {
+          used.add(a.id);
+          used.add(bAdj.id);
+          pairs.push([a, bAdj]);
+        }
+      }
+    }
+  };
+
+  const takeGapRunPairs = () => {
+    for (const color of COLORS) {
+      const cTiles = nonJokers.filter((t) => !used.has(t.id) && t.color === color).sort(compareTileByRun);
+      for (let i = 0; i < cTiles.length; i++) {
+        const a = cTiles[i];
+        if (used.has(a.id)) continue;
+        const bGap = cTiles.find((x) => !used.has(x.id) && x.id !== a.id && x.num === a.num + 2);
+        if (bGap) {
+          used.add(a.id);
+          used.add(bGap.id);
+          pairs.push([a, bGap]);
+        }
+      }
+    }
+  };
+
+  if (preferGroupMode) {
+    takeSameNumPairs();
+    takeAdjRunPairs();
+    takeGapRunPairs();
+  } else {
+    takeAdjRunPairs();
+    takeSameNumPairs();
+    takeGapRunPairs();
+  }
+
+  return {
+    pairs,
+    remaining: tiles.filter((t) => !used.has(t.id)),
+  };
+}
+
+function organizeAIRackHumanLike(player) {
+  if (!player || !Array.isArray(player.rack)) return;
+  const allTiles = getRackTiles(player);
+  if (allTiles.length === 0) {
+    player.rack = Array(20).fill(null);
+    return;
+  }
+
+  const jokers = allTiles.filter((t) => t.isJoker);
+  const nonJokers = allTiles.filter((t) => !t.isJoker);
+
+  // AI 이름/성향에 따라 선호 정렬(789 연속 우선 vs 777 숫자 우선) 결정하되, 완성 세트가 더 많이 나오는 쪽을 우선 선택
+  const nameSeed = String(player.name || '').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const defaultPreferGroup = player.aiStyle === 'sniper' || (nameSeed % 2 === 1);
+
+  // Plan A: 789 -> 777
+  const rFirst = extractPureRuns(nonJokers);
+  const rThenG = extractPureGroups(rFirst.remaining);
+  const planASets = [...rFirst.sets, ...rThenG.sets];
+  const planATiles = planASets.reduce((s, arr) => s + arr.length, 0);
+
+  // Plan B: 777 -> 789
+  const gFirst = extractPureGroups(nonJokers);
+  const gThenR = extractPureRuns(gFirst.remaining);
+  const planBSets = [...gFirst.sets, ...gThenR.sets];
+  const planBTiles = planBSets.reduce((s, arr) => s + arr.length, 0);
+
+  const useGroupPlan = planBTiles > planATiles || (planBTiles === planATiles && defaultPreferGroup);
+  const madeSets = useGroupPlan ? planBSets : planASets;
+  const afterMade = useGroupPlan ? gThenR.remaining : rThenG.remaining;
+
+  // 2장짜리 예비 조합 추출 (사람이 미리 2장씩 짝지어 두는 습관 재현)
+  const nearRes = extractTwoTileNearSets(afterMade, useGroupPlan);
+  const twoTilePairs = nearRes.pairs;
+  const remainingJokers = [...jokers];
+
+  // 아직 첫 등록 전이고 조커가 있으면 가장 높은 점수의 2장 조합 옆에 조커를 붙여 3장 메이드를 만들어 둠
+  if (!player.hasMelded && remainingJokers.length > 0 && twoTilePairs.length > 0) {
+    let bestIdx = 0;
+    let bestSum = -1;
+    twoTilePairs.forEach((pair, idx) => {
+      const s = pair.reduce((acc, t) => acc + t.num, 0);
+      if (s > bestSum) { bestSum = s; bestIdx = idx; }
+    });
+    const promoted = [...twoTilePairs.splice(bestIdx, 1)[0], remainingJokers.shift()];
+    madeSets.push(promoted);
+  }
+
+  const singles = [...nearRes.remaining].sort(useGroupPlan ? compareTileByGroup : compareTileByRun);
+  const blocks = [
+    ...madeSets,
+    ...twoTilePairs,
+  ];
+  if (singles.length > 0 || remainingJokers.length > 0) {
+    blocks.push([...singles, ...remainingJokers]);
+  }
+
+  const totalTiles = allTiles.length;
+  const gapAllowance = Math.max(0, blocks.length - 1);
+  const slotsPerRow = Math.max(10, Math.ceil((totalTiles + gapAllowance + 1) / 2) + 1);
+  const rack = Array(slotsPerRow * 2).fill(null);
+
+  let row = 0;
+  let col = 0;
+  blocks.forEach((block, bIdx) => {
+    const isSetOrPair = bIdx < madeSets.length + twoTilePairs.length;
+    // 3~4장 세트나 2장 페어가 윗줄 끝에서 잘리지 않도록 다음 줄로 깔끔하게 줄바꿈
+    if (isSetOrPair && row === 0 && col > 0 && col + block.length > slotsPerRow) {
+      row = 1;
+      col = 0;
+    }
+    for (const t of block) {
+      if (col >= slotsPerRow && row === 0) {
+        row = 1;
+        col = 0;
+      }
+      const idx = row * slotsPerRow + col;
+      if (idx < rack.length) rack[idx] = t;
+      else rack.push(t);
+      col++;
+    }
+    if (bIdx < blocks.length - 1) {
+      col++; // 블록 사이 1칸 띄어쓰기
+      if (col >= slotsPerRow && row === 0) {
+        row = 1;
+        col = 0;
+      }
+    }
   });
+
+  if (rack.length % 2 !== 0) rack.push(null);
+  player.rack = rack;
+}
+
+function sortInitialRack(player) {
+  if (player && player.isAI) {
+    organizeAIRackHumanLike(player);
+    return;
+  }
+  const tiles = getRackTiles(player);
+  tiles.sort(compareTileByRun);
   const rack = Array(20).fill(null);
   tiles.forEach((t, idx) => {
     rack[idx] = t;
@@ -550,6 +799,7 @@ module.exports = {
   canMakeInitialMeld30,
   calcRackPenalty,
   sortInitialRack,
+  organizeAIRackHumanLike,
   getIdenticalDuplicatePairs,
   verifyRackOrderOnly,
   verifyBoardAndRackMove,

@@ -16,6 +16,7 @@ const {
   ensureRackCapacity,
   addTileToRack,
   drawTileFromPool,
+  organizeAIRackHumanLike,
   validateSet,
   getBoardGroups,
   evaluateTurnState,
@@ -2751,6 +2752,9 @@ function animateAIMoveToTarget(room, ai, targetBoard, usedRackIds, metaInfo, onC
       if (room.phase !== 'playing' || room.players[room.currentPlayerIndex] !== ai) return;
       room.board = targetBoard;
       ai.rack = ai.rack.map((t) => (t && usedRackIds.has(t.id) ? null : t));
+      if (ai.isAI && getRackTiles(ai).length > 0) {
+        organizeAIRackHumanLike(ai);
+      }
       onComplete();
     }, elapsed + finalPause);
     room.aiStepTimeouts.push(finishId);
@@ -2891,7 +2895,19 @@ function scheduleAIDrawOrPass(room, ai, actorLabel) {
       drawTileFromPool(room, ai);
       room.recentAITileIds = new Set();
       room.consecutivePasses++;
+      const hasSpectator = Array.isArray(room.spectators) && room.spectators.some((s) => s.connected);
+      if (ai.isAI && !hasSpectator) {
+        organizeAIRackHumanLike(ai);
+      }
       advanceToNextPlayer(room, { msg: `${actorLabel}님이 타일 1장을 뽑았습니다.`, tone: 'info' });
+      // 관전자가 보고 있을 때는 패를 먼저 뽑아 랙에 둔 뒤 0.75초 후 사람처럼 패를 정리하는 연출 제공
+      if (ai.isAI && hasSpectator && typeof broadcastRoom === 'function') {
+        setTimeout(() => {
+          if (room.phase !== 'playing' || !room.players.includes(ai)) return;
+          organizeAIRackHumanLike(ai);
+          broadcastRoom(room);
+        }, 750);
+      }
     } else {
       room.recentAITileIds = new Set();
       room.consecutivePasses++;

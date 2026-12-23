@@ -17,6 +17,7 @@ window.RummiTournament = (() => {
   let activeRound = 1;
   let filterMyTable = false;
   const expandedScoreMatchIds = new Set();
+  const expandedHofIds = new Set();
   let adminPassword = sessionStorage.getItem('rummi_t_admin_pwd') || '';
   let isAdmin = Boolean(adminPassword);
   let showingAdminLoginWhenInactive = false;
@@ -31,6 +32,7 @@ window.RummiTournament = (() => {
     },
     applications: [],
     matches: [],
+    hallOfFame: [],
   };
   let backupHistory = [];
   let applySmsVerifiedPhone = '';
@@ -114,6 +116,7 @@ window.RummiTournament = (() => {
         settings: data.settings || tState.settings,
         applications: data.applications || [],
         matches: data.matches || [],
+        hallOfFame: Array.isArray(data.hallOfFame) ? data.hallOfFame : [],
       };
       isAdmin = Boolean(data.isAdmin);
       if (!isAdmin && adminPassword) {
@@ -641,12 +644,82 @@ window.RummiTournament = (() => {
       </div>
     `;
 
-    container.innerHTML = `
-      <div class="space-y-4">
-        ${hasFinals ? makeTable('🏆 결승전 최종 순위', finalRankings, 'border-amber-400/60') : ''}
-        ${makeTable('📊 예선 종합 순위 (1~2라운드)', prelimRankings, 'border-blue-500/40')}
+    const hofList = Array.isArray(tState.hallOfFame) ? tState.hallOfFame.slice(0, 10) : [];
+    const formatHofDate = (iso) => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const hofHtml = `
+      <div class="rounded-2xl bg-gradient-to-b from-[#17366e]/90 to-[#0c214a]/95 border border-amber-400/55 overflow-hidden h-fit">
+        <div class="px-4 py-3 bg-slate-950/65 border-b border-amber-400/30 flex items-center justify-between">
+          <span class="font-black text-sm text-amber-300">🏛️ 명예의 전당</span>
+          <span class="text-[10px] font-bold text-amber-200/80">최근 10개 대회</span>
+        </div>
+        <div class="p-3 space-y-2">
+          ${hofList.length === 0
+            ? '<div class="py-6 text-center text-xs text-blue-200/60">아직 기록된 역대 대회 우승자가 없습니다.<br/>결승전이 종료되면 자동으로 등재됩니다.</div>'
+            : hofList.map((item, idx) => {
+              const isOpen = expandedHofIds.has(item.id);
+              const dateStr = formatHofDate(item.playedAt);
+              const finalists = Array.isArray(item.finalists) ? item.finalists : [];
+              const opponentsHtml = isOpen
+                ? `<div class="mt-2 pt-2 border-t border-amber-400/25 space-y-1 text-[11px]">
+                    <div class="text-[10px] font-bold text-sky-200 mb-1">🏆 결승전 최종 결과 (상대 포함)</div>
+                    ${finalists.length === 0
+                      ? '<div class="text-blue-200/60">결승 상세 기록 없음</div>'
+                      : finalists.map((f, fIdx) => `
+                        <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg ${fIdx === 0 ? 'bg-amber-400/15 text-amber-200' : 'bg-slate-950/55 text-blue-100/90'}">
+                          <span class="truncate font-bold">${fIdx === 0 ? '👑 ' : `${fIdx + 1}위 `}${esc(f.name)}</span>
+                          <span class="shrink-0 tabular-nums font-bold">${f.wins}승 · <span class="${f.score >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${f.score > 0 ? `+${f.score}` : f.score}점</span></span>
+                        </div>
+                      `).join('')}
+                  </div>`
+                : '';
+
+              return `
+                <div class="rounded-xl bg-slate-950/60 border ${isOpen ? 'border-amber-400/70' : 'border-blue-500/30 hover:border-amber-400/50'} p-2.5 transition">
+                  <button type="button" data-hof-id="${esc(item.id)}" class="btn-t-hof-toggle w-full text-left flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/45 text-amber-300 text-[10px] font-black shrink-0">${idx + 1}</span>
+                        <span class="font-black text-xs text-white truncate">👑 ${esc(item.championName)}</span>
+                      </div>
+                      <div class="text-[10px] text-blue-200/70 truncate mt-0.5">${esc(item.title)}${dateStr ? ` · ${dateStr}` : ''}</div>
+                    </div>
+                    <span class="text-[10px] text-sky-300 font-bold shrink-0">${isOpen ? '▲' : '상대보기 ▼'}</span>
+                  </button>
+                  ${opponentsHtml}
+                </div>
+              `;
+            }).join('')}
+        </div>
       </div>
     `;
+
+    container.innerHTML = `
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div class="lg:col-span-2 space-y-4">
+          ${hasFinals ? makeTable('🏆 결승전 최종 순위', finalRankings, 'border-amber-400/60') : ''}
+          ${makeTable('📊 예선 종합 순위 (1~2라운드)', prelimRankings, 'border-blue-500/40')}
+        </div>
+        <div class="lg:col-span-1">
+          ${hofHtml}
+        </div>
+      </div>
+    `;
+
+    container.querySelectorAll('.btn-t-hof-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const hid = btn.dataset.hofId;
+        if (!hid) return;
+        if (expandedHofIds.has(hid)) expandedHofIds.delete(hid);
+        else expandedHofIds.add(hid);
+        renderRankTab(container);
+      });
+    });
   }
 
   // ==================== TAB 4: 관리자 ====================

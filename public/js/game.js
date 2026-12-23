@@ -2668,7 +2668,7 @@
       }
 
       const baseSubtitle = data.subtitle || '게임이 종료되었습니다.';
-      document.getElementById('winnerSubtitle').textContent = state.isSpectator
+      document.getElementById('winnerSubtitle').textContent = (state.isSpectator && !isTournament && !data.isChallengeRoom)
         ? `${baseSubtitle} (관전자는 재시작 시 들어온 순서대로 플레이어로 참가합니다)`
         : baseSubtitle;
 

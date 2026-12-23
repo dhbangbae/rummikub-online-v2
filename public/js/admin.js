@@ -250,6 +250,76 @@
     const pending = apps.filter((a) => a.status === 'pending');
     const accepted = apps.filter((a) => a.status === 'accepted');
 
+    const isMatchCompleted = (m, defGoal) =>
+      m.status === 'completed' || Number(m.setsPlayed || 0) >= Number(m.targetGames || defGoal || 4);
+    const r1Matches = matches.filter((m) => m.round === 1);
+    const r2Matches = matches.filter((m) => m.round === 2);
+    const r1AllDone = r1Matches.length > 0 && r1Matches.every((m) => isMatchCompleted(m, s.round1Games || 4));
+    const r2AllDone = r2Matches.length > 0 && r2Matches.every((m) => isMatchCompleted(m, s.round2Games || 4));
+
+    // 관리자용 실시간 순위표 집계 (예선 1~2R / 결승전)
+    const prelimStats = {};
+    const finalStats = {};
+    const finalIds = new Set();
+    accepted.forEach((u) => {
+      prelimStats[u.id] = { id: u.id, name: u.name, isAI: Boolean(u.isAI), wins: 0, score: 0 };
+      finalStats[u.id] = { id: u.id, name: u.name, isAI: Boolean(u.isAI), wins: 0, score: 0 };
+    });
+    matches.forEach((m) => {
+      (m.players || []).forEach((p) => {
+        if (!prelimStats[p.id]) prelimStats[p.id] = { id: p.id, name: p.name, isAI: Boolean(p.isAI), wins: 0, score: 0 };
+        if (!finalStats[p.id]) finalStats[p.id] = { id: p.id, name: p.name, isAI: Boolean(p.isAI), wins: 0, score: 0 };
+        if (m.round === 3) finalIds.add(p.id);
+      });
+      if (m.results) {
+        Object.entries(m.results).forEach(([uid, r]) => {
+          const target = m.round === 3 ? finalStats[uid] : prelimStats[uid];
+          if (target) {
+            target.wins += parseInt(r.wins, 10) || 0;
+            target.score += parseInt(r.score, 10) || 0;
+          }
+        });
+      }
+    });
+    const adminFinalRankings = Object.values(finalStats)
+      .filter((u) => finalIds.has(u.id))
+      .sort((a, b) => (b.wins - a.wins) || (b.score - a.score));
+    const adminPrelimRankings = Object.values(prelimStats)
+      .filter((u) => u.wins > 0 || u.score !== 0)
+      .sort((a, b) => (b.wins - a.wins) || (b.score - a.score));
+    const hasAdminFinals = matches.some((m) => m.round === 3);
+
+    const renderAdminRankCard = (title, rows, borderCls) => `
+      <div class="rounded-xl bg-slate-950/60 border ${borderCls} overflow-hidden">
+        <div class="px-3.5 py-2 bg-blue-950/70 border-b border-blue-500/25 flex items-center justify-between">
+          <span class="font-black text-xs text-amber-300">${title}</span>
+          <span class="text-[10px] text-emerald-300 font-bold">자동 집계</span>
+        </div>
+        <table class="w-full text-[11px]">
+          <thead>
+            <tr class="bg-slate-950/50 text-blue-200/80 border-b border-blue-900/60">
+              <th class="py-1.5 px-2 text-center">순위</th>
+              <th class="py-1.5 px-2 text-left">참가자</th>
+              <th class="py-1.5 px-2 text-center">승수</th>
+              <th class="py-1.5 px-2 text-right">총점</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-blue-900/50">
+            ${rows.length === 0
+              ? '<tr><td colspan="4" class="py-4 text-center text-blue-200/55">아직 종료된 경기가 없습니다.</td></tr>'
+              : rows.map((u, idx) => `
+                <tr>
+                  <td class="py-1.5 px-2 text-center font-black ${idx < 3 ? 'text-amber-300' : 'text-blue-200'}">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}</td>
+                  <td class="py-1.5 px-2 font-bold text-white">${u.isAI ? '<span class="text-blue-300/75">🤖</span> ' : ''}${esc(u.name)}</td>
+                  <td class="py-1.5 px-2 text-center font-black text-sky-300 tabular-nums">${u.wins}승</td>
+                  <td class="py-1.5 px-2 text-right font-black tabular-nums ${u.score > 0 ? 'text-emerald-300' : u.score < 0 ? 'text-rose-300' : 'text-slate-300'}">${u.score > 0 ? `+${u.score}` : u.score}</td>
+                </tr>
+              `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
     area.innerHTML = `
       <div class="space-y-4 text-xs">
         <div class="p-4 rounded-2xl ${s.tournamentActive ? 'bg-emerald-950/60 border-emerald-400/60' : 'bg-rose-950/45 border-rose-400/50'} border flex items-center justify-between gap-3 flex-wrap">
@@ -329,8 +399,11 @@
             <div class="font-black text-sm text-amber-300">🎲 대진 추첨 & 게임방 자동 생성</div>
             <div class="grid grid-cols-3 gap-2">
               <button data-draw="1" class="btn-a-draw py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black">1R 추첨</button>
-              <button data-draw="2" class="btn-a-draw py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black">2R 중복방지</button>
-              <button data-draw="3" class="btn-a-draw py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black">결승 TOP4</button>
+              <button data-draw="2" ${r1AllDone ? '' : 'disabled'} title="${r1AllDone ? '2라운드 조추첨 실행' : '1라운드 모든 경기 종료 후 활성화됩니다'}" class="btn-a-draw py-2.5 rounded-xl font-black transition ${r1AllDone ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'}">2R 중복방지</button>
+              <button data-draw="3" ${r2AllDone ? '' : 'disabled'} title="${r2AllDone ? '결승전 조추첨 실행' : '2라운드 모든 경기 종료 후 활성화됩니다'}" class="btn-a-draw py-2.5 rounded-xl font-black transition ${r2AllDone ? 'bg-sky-400 hover:bg-sky-300 text-slate-950' : 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'}">결승 TOP4</button>
+            </div>
+            <div class="text-[10px] text-blue-200/75">
+              ${!r1AllDone ? 'ℹ️ 1라운드 모든 경기가 종료되면 2라운드 조추첨이 열립니다.' : (!r2AllDone ? '✅ 1라운드 완료! 2라운드 조추첨 가능 (2R 종료 후 결승 추첨 활성화)' : '🏆 2라운드 완료! 결승전 TOP4 조추첨이 가능합니다.')}
             </div>
             <div class="grid grid-cols-4 gap-2 pt-2">
               <div><label class="text-[10px] text-blue-200">정원</label><input id="aMaxP" type="number" value="${s.maxParticipants || 32}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-blue-500/40 text-white font-bold" /></div>
@@ -344,6 +417,15 @@
               <button id="btnAResetMatches" class="py-2 rounded-xl bg-rose-900/70 text-rose-100 font-bold">대진 초기화</button>
               <button id="btnAResetAll" class="py-2 rounded-xl bg-rose-600 text-white font-black">대회 전체초기화</button>
             </div>
+          </div>
+        </div>
+
+        <!-- 관리자용 실시간 토너먼트 순위표 -->
+        <div class="p-4 rounded-2xl bg-[#0b2047] border border-amber-400/40 space-y-3">
+          <div class="font-black text-sm text-amber-300">🏅 토너먼트 순위표</div>
+          <div class="grid grid-cols-1 ${hasAdminFinals ? 'lg:grid-cols-2' : ''} gap-3">
+            ${hasAdminFinals ? renderAdminRankCard('🏆 결승전 최종 순위', adminFinalRankings, 'border-amber-400/55') : ''}
+            ${renderAdminRankCard('📊 예선 종합 순위 (1~2라운드)', adminPrelimRankings, 'border-blue-500/35')}
           </div>
         </div>
 

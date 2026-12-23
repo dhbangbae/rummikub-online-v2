@@ -29,6 +29,7 @@ const {
   evaluateTurnState,
   calcRackPenalty,
   sortInitialRack,
+  organizeAIRackHumanLike,
   getIdenticalDuplicatePairs,
   verifyRackOrderOnly,
   verifyBoardAndRackMove,
@@ -1199,6 +1200,7 @@ function handleTurnTimeout(room) {
     for (let i = 0; i < penalty && room.pool.length > 0; i++) {
       if (drawTileFromPool(room, player)) drawn++;
     }
+    if (player.isAI) organizeAIRackHumanLike(player);
 
     const msg = hasInvalidGroup
       ? `${player.name} 시간 초과! 미완성 패를 회수하고 페널티 ${drawn}장을 받았습니다.`
@@ -1540,7 +1542,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
     });
   }
 
-  // 대회 한정: AI끼리만 있는 테이블은 목표 세트 수(예: 4세트)까지 자동으로 다음 세트 이어서 진행
+  // 대회 한정: AI끼리만 있는 테이블은 목표 세트 수(예: 4세트)까지 자동으로 다음 세트 이어서 진행, 모두 끝나면 30초 후 자동 닫기
   if (isAllAITournamentRoom(room)) {
     const goal = Number(room.tournamentMeta.targetGames || 4);
     const played = Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 1;
@@ -1551,6 +1553,15 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
         startGameInRoom(room, false, true, 'tournament');
         broadcastLobbyUpdate();
       }, 3500);
+    } else {
+      room.aiAutoPlayTimeout = setTimeout(() => {
+        room.aiAutoPlayTimeout = null;
+        if (rooms.get(room.code) !== room) return;
+        const label = room.tournamentMeta
+          ? `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블`
+          : `대회방 [${room.code}]`;
+        closeRoomCompletely(room, `🏆 ${label} 경기가 모두 종료되어 방이 자동으로 닫혔습니다.`);
+      }, 30000);
     }
   }
 }
@@ -2776,6 +2787,7 @@ io.on('connection', (socket) => {
     lobbyUsers,
     getPublicRoomsList,
     broadcastLobbyUpdate,
+    pushLobbySystemMessage,
     createOrEnsureTournamentRoom,
     removeTournamentRoomsForRound,
     setTournamentSetFinishedHandler,

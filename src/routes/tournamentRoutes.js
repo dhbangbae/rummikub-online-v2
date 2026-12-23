@@ -35,18 +35,39 @@ function getTargetGamesForRound(settings, roundNum) {
   return Number(settings.finalGames) || 1;
 }
 
+async function getHallOfFameList(limit = 10) {
+  const historyDocs = await db.listDocs(COLLECTIONS.TOURNAMENT_HISTORY);
+  const items = [];
+  for (const h of historyDocs) {
+    if (h.type === 'hall_of_fame' && h.championName) {
+      items.push({
+        id: h.id,
+        title: h.title || '루미큐브 온라인 토너먼트',
+        playedAt: h.playedAt || h.savedAt || h.createdAt || null,
+        championName: h.championName,
+        championWins: Number(h.championWins || 0),
+        championScore: Number(h.championScore || 0),
+        finalists: Array.isArray(h.finalists) ? h.finalists : [],
+      });
+    }
+  }
+  items.sort((a, b) => new Date(b.playedAt || 0) - new Date(a.playedAt || 0));
+  return items.slice(0, limit);
+}
+
 async function getTournamentFullState() {
-  const [settingsDoc, applications, matches] = await Promise.all([
+  const [settingsDoc, applications, matches, hallOfFame] = await Promise.all([
     db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global'),
     db.listDocs(COLLECTIONS.TOURNAMENT_APPS),
     db.listDocs(COLLECTIONS.TOURNAMENT_MATCHES),
+    getHallOfFameList(10),
   ]);
 
   const settings = { ...DEFAULT_SETTINGS, ...(settingsDoc || {}) };
   applications.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
   matches.sort((a, b) => (a.round - b.round) || (a.tableNumber - b.tableNumber));
 
-  return { settings, applications, matches };
+  return { settings, applications, matches, hallOfFame };
 }
 
 function sanitizeStateForPublic(full, isAdmin = false) {
@@ -87,6 +108,7 @@ function sanitizeStateForPublic(full, isAdmin = false) {
       })),
       results: m.results || {},
     })),
+    hallOfFame: Array.isArray(full.hallOfFame) ? full.hallOfFame : [],
   };
 }
 
@@ -110,6 +132,54 @@ function createTournamentRouter(io, gameManager) {
     }
   }
 
+  async function finalizeFinalsChampionIfCompleted(match, results, settings) {
+    if (!match || match.round !== 3) return;
+    const finalists = (match.players || []).map((p) => {
+      const r = results[p.id] || {};
+      return {
+        id: p.id,
+        name: p.name,
+        isAI: Boolean(p.isAI),
+        wins: Number(r.wins || 0),
+        score: Number(r.score || 0),
+      };
+    }).sort((a, b) => (b.wins - a.wins) || (b.score - a.score));
+
+    if (finalists.length === 0) return;
+    const champion = finalists[0];
+    const opponents = finalists.slice(1).map((f) => f.name);
+    const title = String(settings?.popupTitle || '루미큐브 온라인 토너먼트').trim();
+
+    // 명예의 전당 자동 기록 (동일 결승 matchId 중복 기록 방지)
+    const existingHist = await db.listDocs(COLLECTIONS.TOURNAMENT_HISTORY);
+    const alreadySaved = existingHist.some((h) => h.type === 'hall_of_fame' && h.matchId === match.id);
+    if (!alreadySaved) {
+      await db.createDoc(COLLECTIONS.TOURNAMENT_HISTORY, {
+        type: 'hall_of_fame',
+        matchId: match.id,
+        title,
+        playedAt: new Date().toISOString(),
+        championName: champion.name,
+        championWins: champion.wins,
+        championScore: champion.score,
+        finalists: finalists.map((f, idx) => ({
+          rank: idx + 1,
+          name: f.name,
+          wins: f.wins,
+          score: f.score,
+        })),
+      });
+    }
+
+    // 로비 채팅창에 우승 축하 메시지 공지
+    if (gameManager && typeof gameManager.pushLobbySystemMessage === 'function') {
+      const oppText = opponents.length > 0 ? ` (결승 상대: ${opponents.join(', ')})` : '';
+      gameManager.pushLobbySystemMessage(
+        `🎉🏆 [${title}] 최종 우승! [${champion.name}]님의 우승을 진심으로 축하합니다! 🎊${oppText}`
+      );
+    }
+  }
+
   /**
    * 온라인 토너먼트 게임방에서 1세트 종료 시 자동 결과 기록 및 순위 반영
    */
@@ -118,6 +188,7 @@ function createTournamentRouter(io, gameManager) {
     const { matchId, targetGames } = room.tournamentMeta;
     const match = await db.getDocById(COLLECTIONS.TOURNAMENT_MATCHES, matchId);
     if (!match) return;
+    const wasAlreadyCompleted = match.status === 'completed';
 
     const results = { ...(match.results || {}) };
     const standings = Array.isArray(gameOverData.standings) ? gameOverData.standings : [];
@@ -158,6 +229,12 @@ function createTournamentRouter(io, gameManager) {
       setsPlayed,
       status,
     });
+
+    if (match.round === 3 && status === 'completed' && !wasAlreadyCompleted) {
+      const settingsDoc = await db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global');
+      const mergedSettings = { ...DEFAULT_SETTINGS, ...(settingsDoc || {}) };
+      await finalizeFinalsChampionIfCompleted(match, results, mergedSettings);
+    }
 
     await broadcastTournamentUpdate();
   }
@@ -475,6 +552,28 @@ function createTournamentRouter(io, gameManager) {
       const participants = full.applications.filter((a) => a.status === 'accepted');
       const { matches, settings } = full;
 
+      // 라운드 순차 진행 검증: 1R 완료 후 2R 추첨 가능, 2R 완료 후 결승 추첨 가능
+      const isMatchDone = (m, defaultGoal) =>
+        m.status === 'completed' || Number(m.setsPlayed || 0) >= Number(m.targetGames || defaultGoal || 4);
+
+      if (roundNum === 2) {
+        const r1Matches = matches.filter((m) => m.round === 1);
+        if (r1Matches.length === 0) {
+          return res.status(400).json({ error: '1라운드 조추첨 및 경기가 먼저 진행되어야 합니다.' });
+        }
+        if (!r1Matches.every((m) => isMatchDone(m, settings.round1Games || 4))) {
+          return res.status(400).json({ error: '1라운드의 모든 경기가 종료된 후에 2라운드 조추첨을 할 수 있습니다.' });
+        }
+      } else if (roundNum === 3) {
+        const r2Matches = matches.filter((m) => m.round === 2);
+        if (r2Matches.length === 0) {
+          return res.status(400).json({ error: '2라운드 조추첨 및 경기가 먼저 진행되어야 합니다.' });
+        }
+        if (!r2Matches.every((m) => isMatchDone(m, settings.round2Games || 4))) {
+          return res.status(400).json({ error: '2라운드의 모든 경기가 종료된 후에 결승전 조추첨을 할 수 있습니다.' });
+        }
+      }
+
       if (participants.length < 2) {
         return res.status(400).json({ error: '대진 추첨을 위해 승인(확정)된 참가자가 최소 2명 이상 필요합니다.' });
       }
@@ -680,6 +779,9 @@ function createTournamentRouter(io, gameManager) {
       }
 
       await db.updateDocById(COLLECTIONS.TOURNAMENT_MATCHES, req.params.id, patch);
+      if (match.round === 3 && patch.status === 'completed' && match.status !== 'completed') {
+        await finalizeFinalsChampionIfCompleted(match, results, full.settings);
+      }
       await broadcastTournamentUpdate();
       res.json({ ok: true });
     } catch (err) {
