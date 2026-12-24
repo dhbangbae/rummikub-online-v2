@@ -279,6 +279,7 @@ window.RummiTournament = (() => {
         )
       : null;
 
+    const canCancelMyApp = Boolean(myApp && (!tState.matches || tState.matches.length === 0));
     const myStatusHtml = myApp
       ? `<div class="p-3 rounded-xl ${
           myApp.status === 'accepted'
@@ -286,15 +287,22 @@ window.RummiTournament = (() => {
             : myApp.isWaitlist
               ? 'bg-slate-800/70 border border-slate-500/50 text-slate-200'
               : 'bg-amber-500/15 border border-amber-400/50 text-amber-100'
-        } text-xs space-y-1">
-          <div class="font-bold">${
-            myApp.status === 'accepted'
-              ? '🟢 토너먼트 참가가 확정되었습니다!'
-              : myApp.isWaitlist
-                ? '⚪ 예비 명단에 등록되었습니다.'
-                : '🟡 토너먼트 참가 신청 완료 (관리자 승인 대기중)'
-          }</div>
-          <div>신청 닉네임: <b class="text-amber-300">${esc(myApp.name)}</b></div>
+        } text-xs space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="space-y-1">
+              <div class="font-bold">${
+                myApp.status === 'accepted'
+                  ? '🟢 토너먼트 참가가 확정되었습니다!'
+                  : myApp.isWaitlist
+                    ? '⚪ 예비 명단에 등록되었습니다.'
+                    : '🟡 토너먼트 참가 신청 완료 (관리자 승인 대기중)'
+              }</div>
+              <div>신청 닉네임: <b class="text-amber-300">${esc(myApp.name)}</b></div>
+            </div>
+            ${canCancelMyApp
+              ? '<button id="btnTCancelMyApply" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white font-black text-[11px] shrink-0 transition">참가 취소</button>'
+              : '<span class="text-[10px] text-blue-200/70 shrink-0">대진 확정 후 취소 불가</span>'}
+          </div>
         </div>`
       : '';
 
@@ -391,6 +399,15 @@ window.RummiTournament = (() => {
           body: JSON.stringify({ name }),
         });
         toast(res.message, 'success');
+        refreshState();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+
+    document.getElementById('btnTCancelMyApply')?.addEventListener('click', async () => {
+      if (!confirm('토너먼트 참가 신청을 취소하시겠습니까?')) return;
+      try {
+        const res = await tFetch('/api/tournament/apply', { method: 'DELETE' });
+        toast(res.message || '참가 신청이 취소되었습니다.', 'success');
         refreshState();
       } catch (err) { toast(err.message, 'error'); }
     });

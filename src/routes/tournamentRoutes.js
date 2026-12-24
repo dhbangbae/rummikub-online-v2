@@ -418,6 +418,39 @@ function createTournamentRouter(io, gameManager) {
     }
   });
 
+  // 온라인 토너먼트 참가 신청 취소 (대진 추첨 전까지 본인 직접 취소 가능)
+  router.delete('/apply', async (req, res) => {
+    try {
+      const full = await getTournamentFullState();
+      const member = await getRequestMember(req);
+      if (!member) {
+        return res.status(401).json({ error: '로그인한 회원만 참가를 취소할 수 있습니다.' });
+      }
+      if (full.matches.length > 0) {
+        return res.status(400).json({ error: '이미 대진표 추첨이 완료되어 참가를 취소할 수 없습니다.' });
+      }
+      const memberNickLow = String(member.nickname || '').trim().toLowerCase();
+      const myApp = full.applications.find(
+        (a) =>
+          !a.isAI && (
+            (a.memberId && a.memberId === member.id) ||
+            (memberNickLow && String(a.name || '').trim().toLowerCase() === memberNickLow)
+          )
+      );
+      if (!myApp) {
+        return res.status(404).json({ error: '취소할 토너먼트 참가 신청 내역이 없습니다.' });
+      }
+
+      await db.deleteDocById(COLLECTIONS.TOURNAMENT_APPS, myApp.id);
+      const maxCapacity = Number(full.settings.maxParticipants || 32);
+      await syncTournamentAIFillers(maxCapacity);
+      await broadcastTournamentUpdate();
+      res.json({ ok: true, message: '토너먼트 참가 신청이 취소되었습니다.' });
+    } catch (err) {
+      res.status(400).json({ error: err.message || '참가 취소에 실패했습니다.' });
+    }
+  });
+
   // 대회방 입장 / 관전 요청 (배정 참가자는 플레이어로, 그 외 유저는 관전자로 입장)
   router.post('/matches/:id/enter-room', async (req, res) => {
     try {
