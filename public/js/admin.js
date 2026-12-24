@@ -403,15 +403,16 @@
           <!-- 수동 추가 & 신청자 관리 -->
           <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 space-y-3">
             <div class="font-black text-sm text-amber-300">👥 토너먼트 참가자 관리 (확정 ${accepted.length} / 대기 ${pending.length})</div>
-            <div class="flex gap-2">
-              <input id="aManualName" type="text" placeholder="참가자 닉네임" class="flex-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold" />
-              <input id="aManualPhone" type="tel" placeholder="전화번호(선택)" maxlength="11" class="w-32 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold" />
-              <button id="btnAAddManual" class="px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-black">추가</button>
+            <div class="flex flex-wrap sm:flex-nowrap gap-2">
+              <input id="aManualName" type="text" placeholder="참가자 닉네임" class="flex-1 min-w-[110px] px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold" />
+              <input id="aManualRealName" type="text" placeholder="이름(선택)" maxlength="20" class="w-24 sm:w-28 px-2.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold" />
+              <input id="aManualPhone" type="tel" placeholder="전화번호(선택)" maxlength="11" class="w-28 sm:w-32 px-2.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold" />
+              <button id="btnAAddManual" class="px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-black shrink-0">추가</button>
             </div>
             <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
               ${pending.map((a) => `
                 <div class="flex items-center justify-between p-2 rounded-xl bg-amber-500/10 border border-amber-400/35">
-                  <div><b class="text-white">${esc(a.name)}</b> <span class="text-amber-300">[대기]</span> <span class="text-blue-200/70">${esc(fmtPhone(a.phone))}</span></div>
+                  <div><b class="text-white">${esc(a.name)}</b>${a.realName ? ` <span class="text-sky-200">(${esc(a.realName)})</span>` : ''} <span class="text-amber-300">[대기]</span> <span class="text-blue-200/70">${esc(fmtPhone(a.phone))}</span></div>
                   <div class="flex gap-1">
                     <button data-approve="${a.id}" class="btn-a-approve px-2 py-1 rounded bg-emerald-400 text-slate-950 font-black">승인</button>
                     <button data-delapp="${a.id}" class="btn-a-delapp px-2 py-1 rounded bg-rose-600 text-white font-bold">삭제</button>
@@ -420,7 +421,7 @@
               `).join('')}
               ${accepted.map((a) => `
                 <div class="flex items-center justify-between p-2 rounded-xl bg-slate-950/60 border border-emerald-500/30">
-                  <div><b class="text-white">${esc(a.name)}</b> <span class="text-emerald-300">[확정]</span> <span class="text-blue-200/70">${esc(fmtPhone(a.phone))}</span></div>
+                  <div><b class="text-white">${esc(a.name)}</b>${a.realName ? ` <span class="text-sky-200">(${esc(a.realName)})</span>` : ''} <span class="text-emerald-300">[확정]</span> <span class="text-blue-200/70">${esc(fmtPhone(a.phone))}</span></div>
                   <button data-delapp="${a.id}" class="btn-a-delapp px-2 py-1 rounded bg-rose-900/80 text-rose-100 font-bold">삭제</button>
                 </div>
               `).join('')}
@@ -596,10 +597,11 @@
 
     document.getElementById('btnAAddManual')?.addEventListener('click', async () => {
       const name = (document.getElementById('aManualName')?.value || '').trim();
+      const realName = (document.getElementById('aManualRealName')?.value || '').trim();
       const phone = (document.getElementById('aManualPhone')?.value || '').replace(/[^0-9]/g, '');
       if (!name) return showToast('닉네임을 입력하세요.', true);
       try {
-        const res = await api('/api/tournament/admin/applications/manual', { method: 'POST', body: JSON.stringify({ name, phone }) });
+        const res = await api('/api/tournament/admin/applications/manual', { method: 'POST', body: JSON.stringify({ name, realName, phone }) });
         showToast(res.message);
         loadAllData();
       } catch (err) { showToast(err.message, true); }

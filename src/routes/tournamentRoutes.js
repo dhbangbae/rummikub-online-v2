@@ -410,6 +410,7 @@ function createTournamentRouter(io, gameManager) {
       const created = await db.createDoc(COLLECTIONS.TOURNAMENT_APPS, {
         name: cleanName,
         nickname: member.nickname || cleanName,
+        realName: member.realName || '',
         phone: cleanPhone,
         memberId: member.id,
         status: isWaitlist ? 'pending' : 'accepted',
@@ -534,8 +535,9 @@ function createTournamentRouter(io, gameManager) {
   // 관리자 수동 신청자 추가 (즉시 확정 등록)
   router.post('/admin/applications/manual', requireAdmin, async (req, res) => {
     try {
-      const { name, phone = '' } = req.body || {};
+      const { name, realName = '', phone = '' } = req.body || {};
       const cleanName = String(name || '').trim().slice(0, 20);
+      const cleanRealName = String(realName || '').trim().slice(0, 20);
       const cleanPhone = solapi.normalizePhone(phone);
       if (!cleanName) {
         return res.status(400).json({ error: '추가할 참가자 닉네임(이름)을 입력해 주세요.' });
@@ -553,6 +555,7 @@ function createTournamentRouter(io, gameManager) {
       const created = await db.createDoc(COLLECTIONS.TOURNAMENT_APPS, {
         name: cleanName,
         nickname: matchedMember ? matchedMember.nickname : cleanName,
+        realName: cleanRealName || (matchedMember ? (matchedMember.realName || '') : ''),
         phone: cleanPhone || (matchedMember ? matchedMember.phone : ''),
         memberId: matchedMember ? matchedMember.id : null,
         status: 'accepted',
