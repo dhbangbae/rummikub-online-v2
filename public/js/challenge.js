@@ -21,12 +21,12 @@ window.RummiChallenge = (() => {
     if (!iso) return '';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
-    const yy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
+    const yy = String(d.getFullYear()).slice(-2);
+    const mm = d.getMonth() + 1;
+    const dd = d.getDate();
     const hh = String(d.getHours()).padStart(2, '0');
     const mi = String(d.getMinutes()).padStart(2, '0');
-    return `${yy}.${mm}.${dd} ${hh}:${mi}`;
+    return `(${yy}년 ${mm}월 ${dd}일 ${hh}:${mi})`;
   }
 
   async function loadRecentWinners() {
