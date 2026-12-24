@@ -367,21 +367,21 @@
               <button id="btnASaveTNotice" type="button" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow">공지 저장</button>
             </div>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-            <div>
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+            <div class="md:col-span-4">
               <label class="text-[11px] font-bold text-blue-200">대회 제목</label>
               <input id="aNoticeTitle" type="text" value="${esc(s.popupTitle || '루미큐브 온라인 토너먼트')}" placeholder="예: 제1회 루미큐브 클럽 온라인 대회" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold outline-none focus:border-amber-400" />
             </div>
-            <div>
+            <div class="md:col-span-5">
               <label class="text-[11px] font-bold text-blue-200">대회 시작 일시 (설정 시각 자동 시작)</label>
               <div class="flex items-center gap-1.5 mt-1">
-                <input id="aNoticeDateDay" type="date" value="${esc(schedDay)}" class="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400" />
-                <select id="aNoticeDateHour" class="w-16 px-1.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400">${hourOpts}</select>
-                <select id="aNoticeDateMin" class="w-16 px-1.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400">${minOpts}</select>
+                <input id="aNoticeDateDay" type="date" value="${esc(schedDay)}" class="flex-1 min-w-[135px] px-2.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400 cursor-pointer" />
+                <select id="aNoticeDateHour" class="w-[72px] shrink-0 px-2 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400 cursor-pointer">${hourOpts}</select>
+                <select id="aNoticeDateMin" class="w-[72px] shrink-0 px-2 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400 cursor-pointer">${minOpts}</select>
               </div>
-              <div class="text-[10px] text-sky-300/80 mt-1">${s.scheduledAt ? `⏰ 예약됨: ${esc(s.popupDate || s.scheduledAt)}` : '날짜 선택 시 해당 시각에 1라운드 자동 조추첨·시작'}</div>
+              <div class="text-[10px] text-sky-300/80 mt-1">${s.scheduledAt ? `⏰ 예약됨: ${esc(s.popupDate || s.scheduledAt)}` : '날짜 칸을 클릭해 달력에서 일자를 선택하세요'}</div>
             </div>
-            <div>
+            <div class="md:col-span-3">
               <label class="text-[11px] font-bold text-blue-200">참가인원 안내 (비워두면 정원 자동 표시)</label>
               <input id="aNoticeCapacity" type="text" value="${esc(s.noticeCapacity || '')}" placeholder="예: 선착순 ${s.maxParticipants || 32}명" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold outline-none focus:border-amber-400" />
             </div>
@@ -576,6 +576,15 @@
         loadAllData();
       } catch (err) { showToast(err.message, true); }
     });
+
+    const dateInput = document.getElementById('aNoticeDateDay');
+    if (dateInput) {
+      dateInput.addEventListener('click', () => {
+        if (typeof dateInput.showPicker === 'function') {
+          try { dateInput.showPicker(); } catch (_) {}
+        }
+      });
+    }
 
     area.querySelectorAll('.btn-a-approve').forEach((b) => b.addEventListener('click', async () => {
       try { await api(`/api/tournament/admin/applications/${b.dataset.approve}/approve`, { method: 'POST' }); showToast('승인 완료'); loadAllData(); }
