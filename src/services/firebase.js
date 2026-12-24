@@ -26,7 +26,6 @@ const COLLECTIONS = {
   TOURNAMENT_HISTORY: 'rummi_tournament_history',
   CHALLENGE_WINNERS: 'rummi_challenge_winners',
   GAME_HISTORY: 'rummi_game_history',
-  GAME_REPLAYS: 'rummi_game_replays',
 };
 
 let firestore = null;
@@ -121,11 +120,60 @@ function genId() {
   return crypto.randomBytes(10).toString('hex');
 }
 
+// ==================== WRITE-THROUGH IN-MEMORY CACHE (FIRESTORE QUOTA PROTECTION) ====================
+// 단일 인스턴스(WEB_CONCURRENCY=1) 환경에서 Firestore 읽기 할당량(일 50,000건)을 보호하기 위해
+// 컬렉션 전체를 메모리에 캐시하고, 쓰기/수정/삭제 시 즉시 캐시에 반영합니다.
+const CACHE_TTL_MS = 10 * 60 * 1000; // 10분
+const collCache = new Map(); // collName -> { fetchedAt: number, docs: Map<string, object> }
+const inflightListLoads = new Map(); // collName -> Promise<Map<string, object>>
+
+function cloneDoc(doc) {
+  if (!doc) return null;
+  try {
+    return JSON.parse(JSON.stringify(doc));
+  } catch (_e) {
+    return { ...doc };
+  }
+}
+
+function getFreshCollectionCache(collName) {
+  const entry = collCache.get(collName);
+  if (!entry) return null;
+  if (Date.now() - entry.fetchedAt > CACHE_TTL_MS) {
+    collCache.delete(collName);
+    return null;
+  }
+  return entry.docs;
+}
+
+async function ensureCollectionCached(collName) {
+  const cached = getFreshCollectionCache(collName);
+  if (cached) return cached;
+  if (inflightListLoads.has(collName)) return inflightListLoads.get(collName);
+
+  const loadPromise = (async () => {
+    const snap = await firestore.collection(collName).get();
+    const docsMap = new Map();
+    snap.docs.forEach((d) => {
+      docsMap.set(d.id, { id: d.id, ...d.data() });
+    });
+    collCache.set(collName, { fetchedAt: Date.now(), docs: docsMap });
+    return docsMap;
+  })();
+
+  inflightListLoads.set(collName, loadPromise);
+  try {
+    return await loadPromise;
+  } finally {
+    inflightListLoads.delete(collName);
+  }
+}
+
 // ==================== GENERIC CRUD ====================
 async function listDocs(collName) {
   if (mode === 'firestore' && firestore) {
-    const snap = await firestore.collection(collName).get();
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const docsMap = await ensureCollectionCached(collName);
+    return Array.from(docsMap.values(), (d) => cloneDoc(d));
   }
   const db = loadLocalDb();
   return Object.entries(db[collName] || {}).map(([id, data]) => ({ id, ...data }));
@@ -133,17 +181,30 @@ async function listDocs(collName) {
 
 async function getDocById(collName, docId) {
   if (!docId) return null;
+  const key = String(docId);
   if (mode === 'firestore' && firestore) {
-    const snap = await firestore.collection(collName).doc(String(docId)).get();
+    const cached = getFreshCollectionCache(collName);
+    if (cached) {
+      const hit = cached.get(key);
+      return hit ? cloneDoc(hit) : null;
+    }
+    const snap = await firestore.collection(collName).doc(key).get();
     return snap.exists ? { id: snap.id, ...snap.data() } : null;
   }
   const db = loadLocalDb();
-  const item = db[collName]?.[String(docId)];
-  return item ? { id: String(docId), ...item } : null;
+  const item = db[collName]?.[key];
+  return item ? { id: key, ...item } : null;
 }
 
 async function findOneByField(collName, field, value) {
   if (mode === 'firestore' && firestore) {
+    const cached = getFreshCollectionCache(collName);
+    if (cached) {
+      for (const d of cached.values()) {
+        if (d && d[field] === value) return cloneDoc(d);
+      }
+      return null;
+    }
     const snap = await firestore.collection(collName).where(field, '==', value).limit(1).get();
     if (snap.empty) return null;
     const d = snap.docs[0];
@@ -160,12 +221,18 @@ async function createDoc(collName, data, explicitId = null) {
   const nowIso = new Date().toISOString();
   const payload = { ...data, createdAt: data.createdAt || nowIso, updatedAt: nowIso };
   if (mode === 'firestore' && firestore) {
+    let created;
     if (explicitId) {
-      await firestore.collection(collName).doc(String(explicitId)).set(payload);
-      return { id: String(explicitId), ...payload };
+      const key = String(explicitId);
+      await firestore.collection(collName).doc(key).set(payload);
+      created = { id: key, ...payload };
+    } else {
+      const ref = await firestore.collection(collName).add(payload);
+      created = { id: ref.id, ...payload };
     }
-    const ref = await firestore.collection(collName).add(payload);
-    return { id: ref.id, ...payload };
+    const cached = getFreshCollectionCache(collName);
+    if (cached) cached.set(created.id, cloneDoc(created));
+    return cloneDoc(created);
   }
   const db = loadLocalDb();
   const id = explicitId ? String(explicitId) : genId();
@@ -175,41 +242,61 @@ async function createDoc(collName, data, explicitId = null) {
 }
 
 async function setDocMerge(collName, docId, data) {
+  const key = String(docId);
   const nowIso = new Date().toISOString();
   const payload = { ...data, updatedAt: nowIso };
   if (mode === 'firestore' && firestore) {
-    await firestore.collection(collName).doc(String(docId)).set(payload, { merge: true });
-    const updated = await getDocById(collName, docId);
-    return updated;
+    await firestore.collection(collName).doc(key).set(payload, { merge: true });
+    const cached = getFreshCollectionCache(collName);
+    if (cached) {
+      const prev = cached.get(key) || { id: key };
+      const merged = { ...prev, ...payload, id: key };
+      cached.set(key, cloneDoc(merged));
+      return cloneDoc(merged);
+    }
+    const snap = await firestore.collection(collName).doc(key).get();
+    return snap.exists ? { id: snap.id, ...snap.data() } : { id: key, ...payload };
   }
   const db = loadLocalDb();
-  db[collName][String(docId)] = { ...(db[collName][String(docId)] || {}), ...payload };
+  db[collName][key] = { ...(db[collName][key] || {}), ...payload };
   saveLocalDb(db);
-  return { id: String(docId), ...db[collName][String(docId)] };
+  return { id: key, ...db[collName][key] };
 }
 
 async function updateDocById(collName, docId, patch) {
+  const key = String(docId);
   const nowIso = new Date().toISOString();
   const payload = { ...patch, updatedAt: nowIso };
   if (mode === 'firestore' && firestore) {
-    await firestore.collection(collName).doc(String(docId)).update(payload);
-    return getDocById(collName, docId);
+    await firestore.collection(collName).doc(key).update(payload);
+    const cached = getFreshCollectionCache(collName);
+    if (cached) {
+      const prev = cached.get(key) || { id: key };
+      const merged = { ...prev, ...payload, id: key };
+      cached.set(key, cloneDoc(merged));
+      return cloneDoc(merged);
+    }
+    const snap = await firestore.collection(collName).doc(key).get();
+    return snap.exists ? { id: snap.id, ...snap.data() } : null;
   }
   const db = loadLocalDb();
-  if (!db[collName][String(docId)]) return null;
-  db[collName][String(docId)] = { ...db[collName][String(docId)], ...payload };
+  if (!db[collName][key]) return null;
+  db[collName][key] = { ...db[collName][key], ...payload };
   saveLocalDb(db);
-  return { id: String(docId), ...db[collName][String(docId)] };
+  return { id: key, ...db[collName][key] };
 }
 
 async function deleteDocById(collName, docId) {
+  const key = String(docId);
   if (mode === 'firestore' && firestore) {
-    await firestore.collection(collName).doc(String(docId)).delete();
+    await firestore.collection(collName).doc(key).delete();
+    const cached = getFreshCollectionCache(collName);
+    if (cached) cached.delete(key);
     return true;
   }
   const db = loadLocalDb();
-  if (db[collName] && Object.prototype.hasOwnProperty.call(db[collName], String(docId))) {
-    delete db[collName][String(docId)];
+  if (db[collName] && Object.prototype.hasOwnProperty.call(db[collName], key)) {
+    delete db[collName][key];
     saveLocalDb(db);
     return true;
   }
@@ -220,8 +307,14 @@ async function deleteDocsByField(collName, field, value) {
   if (mode === 'firestore' && firestore) {
     const snap = await firestore.collection(collName).where(field, '==', value).get();
     const batch = firestore.batch();
-    snap.docs.forEach((d) => batch.delete(d.ref));
+    const deletedIds = [];
+    snap.docs.forEach((d) => {
+      batch.delete(d.ref);
+      deletedIds.push(d.id);
+    });
     if (!snap.empty) await batch.commit();
+    const cached = getFreshCollectionCache(collName);
+    if (cached) deletedIds.forEach((id) => cached.delete(id));
     return snap.size;
   }
   const db = loadLocalDb();
@@ -242,6 +335,7 @@ async function clearCollection(collName) {
     const batch = firestore.batch();
     snap.docs.forEach((d) => batch.delete(d.ref));
     if (!snap.empty) await batch.commit();
+    collCache.set(collName, { fetchedAt: Date.now(), docs: new Map() });
     return snap.size;
   }
   const db = loadLocalDb();

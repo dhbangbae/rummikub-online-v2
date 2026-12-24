@@ -470,6 +470,7 @@ function createTournamentRouter(io, gameManager) {
       if (patch.maxParticipants !== undefined || patch.tournamentActive === true) {
         await syncTournamentAIFillers(merged.maxParticipants);
       }
+      armScheduledStartTimer(merged);
       await broadcastTournamentUpdate();
       res.json({ ok: true, settings: merged });
     } catch (err) {
@@ -761,26 +762,56 @@ function createTournamentRouter(io, gameManager) {
     }, 4000);
   }
 
-  // 예약된 대회 시작 시각(scheduledAt)이 되면 자동으로 1라운드 조추첨 및 시작
-  setInterval(async () => {
-    if (autoDrawInFlight) return;
-    try {
-      const full = await getTournamentFullState();
-      if (!full.settings.tournamentActive || !full.settings.scheduledAt) return;
-      const startMs = Date.parse(full.settings.scheduledAt);
-      if (Number.isNaN(startMs) || Date.now() < startMs) return;
-      if (full.matches.length > 0) return;
-      const accepted = full.applications.filter((a) => a.status === 'accepted');
-      if (accepted.length < 2) return;
-
-      autoDrawInFlight = true;
-      await executeRoundDraw(1, { autoTriggered: true });
-    } catch (err) {
-      console.error('[TournamentScheduledStartError]', err.message);
-    } finally {
-      autoDrawInFlight = false;
+  // 예약된 토너먼트 시작 시각(scheduledAt)에 맞춰 단일 타이머 예약 (주기적 DB 폴링 제거 -> Firestore 할당량 보호)
+  let scheduledStartTimer = null;
+  function armScheduledStartTimer(settings) {
+    if (scheduledStartTimer) {
+      clearTimeout(scheduledStartTimer);
+      scheduledStartTimer = null;
     }
-  }, 10000).unref();
+    if (!settings || !settings.tournamentActive || !settings.scheduledAt) return;
+    const startMs = Date.parse(settings.scheduledAt);
+    if (Number.isNaN(startMs)) return;
+    const delayMs = Math.max(1000, startMs - Date.now());
+    const MAX_TIMEOUT = 2147483000;
+    scheduledStartTimer = setTimeout(async () => {
+      scheduledStartTimer = null;
+      if (Date.now() < startMs - 1000) {
+        armScheduledStartTimer(settings);
+        return;
+      }
+      if (autoDrawInFlight) return;
+      autoDrawInFlight = true;
+      try {
+        const full = await getTournamentFullState();
+        if (!full.settings.tournamentActive || !full.settings.scheduledAt) return;
+        const latestStartMs = Date.parse(full.settings.scheduledAt);
+        if (Number.isNaN(latestStartMs) || Date.now() < latestStartMs) {
+          armScheduledStartTimer(full.settings);
+          return;
+        }
+        if (full.matches.length > 0) return;
+        const accepted = full.applications.filter((a) => a.status === 'accepted');
+        if (accepted.length < 2) return;
+        await executeRoundDraw(1, { autoTriggered: true });
+      } catch (err) {
+        console.error('[TournamentScheduledStartError]', err.message);
+      } finally {
+        autoDrawInFlight = false;
+      }
+    }, Math.min(delayMs, MAX_TIMEOUT));
+    if (scheduledStartTimer.unref) scheduledStartTimer.unref();
+  }
+
+  // 서버 시작 시 1회 예약 타이머 설정
+  setTimeout(async () => {
+    try {
+      const settingsDoc = await db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global');
+      armScheduledStartTimer({ ...DEFAULT_SETTINGS, ...(settingsDoc || {}) });
+    } catch (err) {
+      console.error('[TournamentScheduleBootError]', err.message);
+    }
+  }, 5000).unref();
 
   // 온라인 대진 추첨 (승인된 참가자 대상 -> 추첨 즉시 각 테이블별 온라인 게임방 자동 생성!)
   router.post('/admin/draw/:round', requireAdmin, async (req, res) => {

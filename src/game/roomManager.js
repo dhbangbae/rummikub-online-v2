@@ -1016,105 +1016,11 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
   return { ok: true };
 }
 
-function encodeReplayColor(t) {
-  if (!t || t.isJoker) return 'j';
-  if (t.color === 'red') return 'r';
-  if (t.color === 'blue') return 'b';
-  if (t.color === 'black') return 'k';
-  if (t.color === 'orange') return 'o';
-  return 'r';
-}
-
-function captureReplayFrame(room, { action = 'turn', actorIdx = 0, msg = '' } = {}) {
-  const b = [];
-  for (let r = 0; r < GRID_ROWS; r++) {
-    for (let c = 0; c < GRID_COLS; c++) {
-      const t = room.board && room.board[r] ? room.board[r][c] : null;
-      if (t) {
-        b.push([r, c, encodeReplayColor(t), t.isJoker ? 0 : Number(t.num || 0)]);
-      }
-    }
-  }
-  const racks = (room.players || []).map((p) => {
-    const tiles = getRackTiles(p);
-    return tiles.map((t) => [encodeReplayColor(t), t.isJoker ? 0 : Number(t.num || 0)]);
-  });
-  return {
-    a: action,
-    ai: actorIdx,
-    ti: Number(room.currentPlayerIndex || 0),
-    p: Array.isArray(room.pool) ? room.pool.length : 0,
-    reg: (room.players || []).map((p) => (p.hasMelded ? 1 : 0)),
-    msg: String(msg || ''),
-    b,
-    r: racks,
-  };
-}
-
-function initReplayRecording(room) {
-  room.replayData = {
-    players: (room.players || []).map((p, idx) => ({
-      idx,
-      name: p.name,
-      isAI: Boolean(p.isAI),
-      avatarId: p.avatarId || null,
-    })),
-    frames: [
-      captureReplayFrame(room, {
-        action: 'start',
-        actorIdx: Number(room.currentPlayerIndex || 0),
-        msg: '게임 시작 (초기 패 배포 완료)',
-      }),
-    ],
-  };
-}
-
-function appendReplayTurnFrame(room) {
-  if (!room.replayData || !Array.isArray(room.replayData.frames)) return;
-  if (room.replayData.frames.length >= 300) return;
-  const n = (room.players || []).length;
-  if (n === 0) return;
-  const prevFrame = room.replayData.frames[room.replayData.frames.length - 1];
-  const actorIdx = (Number(room.currentPlayerIndex || 0) - 1 + n) % n;
-  const actor = room.players[actorIdx];
-  const actorName = actor ? actor.name : '';
-
-  const curFrame = captureReplayFrame(room, { action: 'turn', actorIdx });
-  const prevBoardCount = prevFrame && Array.isArray(prevFrame.b) ? prevFrame.b.length : 0;
-  const curBoardCount = curFrame.b.length;
-  const boardDiff = curBoardCount - prevBoardCount;
-  const prevRackCount = prevFrame && Array.isArray(prevFrame.r) && Array.isArray(prevFrame.r[actorIdx])
-    ? prevFrame.r[actorIdx].length : 0;
-  const curRackCount = Array.isArray(curFrame.r[actorIdx]) ? curFrame.r[actorIdx].length : 0;
-  const rackDiff = curRackCount - prevRackCount;
-  const justMelded = prevFrame && Array.isArray(prevFrame.reg) && !prevFrame.reg[actorIdx] && curFrame.reg[actorIdx];
-
-  if (boardDiff > 0) {
-    curFrame.a = 'play';
-    curFrame.msg = justMelded
-      ? `${actorName}님 첫 등록 완료 (${boardDiff}장)`
-      : `${actorName}님 ${boardDiff}장 내려놓기`;
-  } else if (rackDiff > 0) {
-    curFrame.a = 'draw';
-    curFrame.msg = `${actorName}님 패 ${rackDiff}장 뽑기`;
-  } else {
-    curFrame.a = 'turn';
-    curFrame.msg = `${actorName}님 턴 종료`;
-  }
-  room.replayData.frames.push(curFrame);
-}
-
 function startTurn(room, isFirstTurnAfterDeal = false) {
   clearRoomTimers(room);
   room.redealState = null;
   const player = room.players[room.currentPlayerIndex];
   if (!player) return;
-
-  if (isFirstTurnAfterDeal || !room.replayData) {
-    initReplayRecording(room);
-  } else {
-    appendReplayTurnFrame(room);
-  }
 
   room.turnSnapshot = {
     board: cloneBoard(room.board),
@@ -1748,19 +1654,6 @@ async function settleMemberCoinsAndLevels(room, result) {
     const participantMemberIds = Array.from(
       new Set(historyRows.map((hr) => hr.memberId).filter(Boolean))
     );
-    if (room.replayData && Array.isArray(room.replayData.frames) && room.replayData.frames.length < 305) {
-      const winnerIdx = result.winner
-        ? room.players.findIndex((pl) => pl.sessionId === result.winner.sessionId)
-        : Number(room.currentPlayerIndex || 0);
-      room.replayData.frames.push(
-        captureReplayFrame(room, {
-          action: 'gameover',
-          actorIdx: winnerIdx >= 0 ? winnerIdx : 0,
-          msg: `🏆 ${result.winner ? result.winner.name : ''}님 승리!`,
-        })
-      );
-    }
-
     await authService.recordGameHistory({
       roomCode: room.code,
       gameMode: modeKey,
@@ -1774,7 +1667,6 @@ async function settleMemberCoinsAndLevels(room, result) {
       challengeStreak: room.isChallengeRoom ? Number(room.challengeStreak || 0) : null,
       participantMemberIds,
       rows: historyRows,
-      replay: room.replayData || null,
     });
   } catch (histErr) {
     console.error('[GameHistorySaveError]', histErr);
