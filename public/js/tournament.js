@@ -1130,10 +1130,61 @@ window.RummiTournament = (() => {
     else renderApplyTab(body);
   }
 
+  const PENDING_TOURNAMENT_KEY = 'rummi_open_tournament_after_login';
+
+  function detectTournamentDeepLink() {
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.get('tab') === 'tournament' || window.location.pathname === '/tournament') {
+        sessionStorage.setItem(PENDING_TOURNAMENT_KEY, '1');
+        params.delete('tab');
+        const nextQs = params.toString();
+        const nextUrl = nextQs ? `/?${nextQs}` : '/';
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch (_e) {}
+  }
+
+  function consumePendingDeepLink() {
+    try {
+      if (sessionStorage.getItem(PENDING_TOURNAMENT_KEY) === '1') {
+        sessionStorage.removeItem(PENDING_TOURNAMENT_KEY);
+        openModal('apply');
+        return true;
+      }
+    } catch (_e) {}
+    return false;
+  }
+
+  async function copyTournamentInviteLink() {
+    const shareUrl = `${window.location.origin}/tournament`;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      toast('🔗 토너먼트 참가 링크가 복사되었습니다! 카톡에 붙여넣기 하세요.', 'success');
+    } catch (_e) {
+      window.prompt('아래 토너먼트 참가 링크를 복사해 공유하세요:', shareUrl);
+    }
+  }
+
+  detectTournamentDeepLink();
+
   function wireEvents() {
+    detectTournamentDeepLink();
     document.getElementById('btnOpenTournamentFromAuth')?.addEventListener('click', () => openModal('apply'));
     document.getElementById('btnOpenTournamentFromLobby')?.addEventListener('click', () => openModal('apply'));
     document.getElementById('btnCloseTournamentModal')?.addEventListener('click', closeModal);
+    document.getElementById('btnCopyTournamentLink')?.addEventListener('click', copyTournamentInviteLink);
     document.getElementById('btnCloseIntroPopup')?.addEventListener('click', () => {
       document.getElementById('tournamentIntroPopup')?.classList.add('hidden');
     });
@@ -1178,6 +1229,7 @@ window.RummiTournament = (() => {
     closeModal,
     refreshState,
     checkIntroPopup,
+    consumePendingDeepLink,
     wireEvents,
     onSocketUpdate,
   };

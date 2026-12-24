@@ -3161,7 +3161,12 @@
         if (res && res.error) { showNicknameError(res.error); return; }
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.remove('hidden');
         renderLobbyUsers(res.users); renderOpenRooms(res.rooms); renderAllLobbyMessages(res.messages);
-        if (window.RummiTournament) window.RummiTournament.refreshState(false);
+        if (window.RummiTournament) {
+          window.RummiTournament.refreshState(false);
+          if (typeof window.RummiTournament.consumePendingDeepLink === 'function') {
+            window.RummiTournament.consumePendingDeepLink();
+          }
+        }
         setTimeout(() => inputChatMessage.focus(), 60);
       });
     }

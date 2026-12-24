@@ -350,15 +350,18 @@
             </div>
             <div class="text-[11px] text-blue-100/80 mt-0.5">Firebase 토너먼트 설정 및 대진·방 생성을 관리합니다.</div>
           </div>
-          <button id="btnAToggleTournament" class="px-4 py-2 rounded-xl font-black ${s.tournamentActive ? 'bg-rose-500 text-white' : 'bg-emerald-400 text-slate-950'}">
-            ${s.tournamentActive ? '대회 비활성화' : '🏆 대회 활성화'}
-          </button>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnACopyTLink" type="button" class="px-3.5 py-2 rounded-xl font-black bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/60 text-amber-200">🔗 참가 링크 복사</button>
+            <button id="btnAToggleTournament" class="px-4 py-2 rounded-xl font-black ${s.tournamentActive ? 'bg-rose-500 text-white' : 'bg-emerald-400 text-slate-950'}">
+              ${s.tournamentActive ? '대회 비활성화' : '🏆 대회 활성화'}
+            </button>
+          </div>
         </div>
 
         <!-- 대회 공지 편집 카드 -->
         <div class="p-4 rounded-2xl bg-[#0b2047] border border-amber-400/45 space-y-3">
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div class="font-black text-sm text-amber-300">📢 대회 공지 편집 (대회참가 메뉴 상단에 노출)</div>
+            <div class="font-black text-sm text-amber-300">📢 대회 공지 편집 (토너먼트 메뉴 상단에 노출)</div>
             <div class="flex items-center gap-3 flex-wrap">
               <label class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-100 cursor-pointer select-none bg-slate-950/60 border border-amber-400/40 px-2.5 py-1.5 rounded-xl">
                 <input id="aNoticeShowPopup" type="checkbox" ${s.showPopup ? 'checked' : ''} class="w-4 h-4 accent-amber-400 rounded cursor-pointer" />
@@ -557,6 +560,27 @@
         ` : ''}
       </div>
     `;
+
+    document.getElementById('btnACopyTLink')?.addEventListener('click', async () => {
+      const shareUrl = `${window.location.origin}/tournament`;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(shareUrl);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = shareUrl;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        showToast(`🔗 참가 링크 복사 완료! (${shareUrl})`);
+      } catch (_e) {
+        window.prompt('토너먼트 참가 링크를 복사하세요:', shareUrl);
+      }
+    });
 
     document.getElementById('btnAToggleTournament')?.addEventListener('click', async () => {
       try {

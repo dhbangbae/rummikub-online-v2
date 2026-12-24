@@ -32,6 +32,11 @@ app.get('/admin.html', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'adin.html'));
 });
 
+// 토너먼트 참가 신청 공유 링크 (/tournament -> /?tab=tournament)
+app.get('/tournament', (_req, res) => {
+  res.redirect('/?tab=tournament');
+});
+
 app.get('/health', (_req, res) => {
   res.status(200).json({
     ok: true,
