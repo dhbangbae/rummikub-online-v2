@@ -143,8 +143,9 @@ function createTournamentRouter(io, gameManager) {
         isAI: Boolean(p.isAI),
         wins: Number(r.wins || 0),
         score: Number(r.score || 0),
+        noShow: Boolean(r.noShow),
       };
-    }).sort((a, b) => (b.wins - a.wins) || (b.score - a.score));
+    }).sort((a, b) => ((a.noShow ? 1 : 0) - (b.noShow ? 1 : 0)) || (b.wins - a.wins) || (b.score - a.score));
 
     if (finalists.length === 0) return;
     const champion = finalists[0];
@@ -197,6 +198,8 @@ function createTournamentRouter(io, gameManager) {
     for (const st of standings) {
       const playerObj = room.players.find((p) => p.sessionId === st.sessionId);
       if (!playerObj) continue;
+      // 노쇼 대타 AI의 성적은 노쇼 유저에게 반영하지 않음
+      if (playerObj.isNoShowSubstitute) continue;
 
       let participantId = playerObj.tournamentParticipantId;
       if (!participantId) {
@@ -215,10 +218,28 @@ function createTournamentRouter(io, gameManager) {
         name: mp ? mp.name : playerObj.name,
         wins: Number(st.wins || 0),
         score: Number(st.totalScore || 0),
+        noShow: false,
         setScores: Array.isArray(st.setScores) ? st.setScores : [],
         setsPlayed: Number(gameOverData.setCount || 1),
         updatedAt: new Date().toISOString(),
       };
+    }
+
+    // 노쇼(기권) 참가자는 0승 0점(기권)으로 기록
+    if (room.noShowParticipantIds && room.noShowParticipantIds.size > 0) {
+      for (const noShowId of room.noShowParticipantIds) {
+        const mp = (match.players || []).find((x) => x.id === noShowId);
+        if (!mp) continue;
+        results[noShowId] = {
+          name: mp.name,
+          wins: 0,
+          score: 0,
+          noShow: true,
+          setScores: [],
+          setsPlayed: Number(gameOverData.setCount || 1),
+          updatedAt: new Date().toISOString(),
+        };
+      }
     }
 
     const setsPlayed = Number(gameOverData.setCount || 1);
@@ -644,20 +665,29 @@ function createTournamentRouter(io, gameManager) {
     if (roundNum === 3) {
       const stats = {};
       participants.forEach((u) => {
-        stats[u.id] = { id: u.id, name: u.name, wins: 0, score: 0 };
+        stats[u.id] = { id: u.id, name: u.name, wins: 0, score: 0, playedCount: 0, noShowCount: 0 };
       });
       matches.forEach((m) => {
         if (m.round !== 3 && m.results) {
           Object.entries(m.results).forEach(([uid, r]) => {
             if (stats[uid]) {
-              stats[uid].wins += parseInt(r.wins, 10) || 0;
-              stats[uid].score += parseInt(r.score, 10) || 0;
+              if (r.noShow) {
+                stats[uid].noShowCount += 1;
+              } else {
+                stats[uid].playedCount += 1;
+                stats[uid].wins += parseInt(r.wins, 10) || 0;
+                stats[uid].score += parseInt(r.score, 10) || 0;
+              }
             }
           });
         }
       });
       const top4 = Object.values(stats)
-        .sort((a, b) => b.wins - a.wins || b.score - a.score)
+        .sort((a, b) => {
+          const aOnlyNoShow = a.noShowCount > 0 && a.playedCount === 0 ? 1 : 0;
+          const bOnlyNoShow = b.noShowCount > 0 && b.playedCount === 0 ? 1 : 0;
+          return (aOnlyNoShow - bOnlyNoShow) || (b.wins - a.wins) || (b.score - a.score);
+        })
         .slice(0, 4)
         .map((s) => participants.find((u) => u.id === s.id))
         .filter(Boolean);

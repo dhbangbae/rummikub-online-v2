@@ -2676,6 +2676,28 @@
       const isTournament = state.gameMode === 'tournament';
       guestWaitMsg.textContent = '방장이 게임을 시작할 때까지 기다려 주세요...';
 
+      let graceBanner = document.getElementById('waitingNoShowGraceBanner');
+      if (isTournament && state.noShowGraceDeadline && state.noShowGraceDeadline > Date.now()) {
+        if (!graceBanner) {
+          graceBanner = document.createElement('div');
+          graceBanner.id = 'waitingNoShowGraceBanner';
+          graceBanner.className = 'mt-2 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-200 text-xs font-bold text-center';
+          waitingPlayersList.parentNode.insertBefore(graceBanner, waitingPlayersList.nextSibling);
+        }
+        const updateGraceText = () => {
+          const remSec = Math.max(0, Math.ceil((state.noShowGraceDeadline - Date.now()) / 1000));
+          const mm = Math.floor(remSec / 60);
+          const ss = String(remSec % 60).padStart(2, '0');
+          graceBanner.textContent = remSec > 0
+            ? `⏰ 노쇼 유예 남은 시간: ${mm}분 ${ss}초 (시간 종료 시 미입장자는 기권 후 AI 대타로 자동 시작)`
+            : '⏰ 유예 시간이 종료되어 자동으로 경기를 시작합니다...';
+        };
+        updateGraceText();
+        ensureTournamentCountdownTimer();
+      } else if (graceBanner) {
+        graceBanner.remove();
+      }
+
       const btnStartRoomEl = document.getElementById('btnStartRoom');
       const btnStartWithAIEl = document.getElementById('btnStartWithAI');
       if (btnStartRoomEl) btnStartRoomEl.textContent = isTournament ? '1세트 시작' : '현재 인원으로 시작하기';
@@ -2869,6 +2891,16 @@
         scoreTable.appendChild(nextBox);
       }
 
+      if (isTournament && state.nextSetAutoDeadline && state.nextSetAutoDeadline > Date.now()) {
+        const autoNextBox = document.createElement('div');
+        autoNextBox.id = 'gameOverAutoNextBanner';
+        autoNextBox.className = 'rounded-xl bg-amber-500/15 border border-amber-400/45 px-3 py-2 text-center text-xs font-bold text-amber-200';
+        const remSec = Math.max(0, Math.ceil((state.nextSetAutoDeadline - Date.now()) / 1000));
+        autoNextBox.textContent = `⏰ ${remSec}초 후 자동으로 다음 세트가 시작됩니다`;
+        scoreTable.appendChild(autoNextBox);
+        ensureTournamentCountdownTimer();
+      }
+
       if (data.challengeData && data.challengeData.active && window.RummiChallenge) {
         window.RummiChallenge.renderGameOverChallengeBox(scoreTable, data.challengeData);
       }
@@ -2952,6 +2984,8 @@
       }
       state.currentSetNumber = payload.currentSetNumber || 1;
       state.rotationInfo = payload.rotationInfo || null;
+      state.noShowGraceDeadline = payload.noShowGraceDeadline || null;
+      state.nextSetAutoDeadline = payload.nextSetAutoDeadline || null;
       state.hostSessionId = payload.hostSessionId; state.players = payload.players || [];
       state.myPlayerIndex = payload.myPlayerIndex; state.isSpectator = Boolean(payload.isSpectator);
       state.spectatorCount = payload.spectatorCount || 0; state.spectators = payload.spectators || [];
@@ -3355,6 +3389,37 @@
       close: closeLobbyRightPanel,
       closeAll: closeAllLobbyRightPanels,
     };
+
+    let tournamentCountdownInterval = null;
+    function ensureTournamentCountdownTimer() {
+      if (tournamentCountdownInterval) return;
+      tournamentCountdownInterval = setInterval(() => {
+        const now = Date.now();
+        let active = false;
+        const graceEl = document.getElementById('waitingNoShowGraceBanner');
+        if (graceEl && state.phase === 'waiting' && state.noShowGraceDeadline) {
+          const remSec = Math.max(0, Math.ceil((state.noShowGraceDeadline - now) / 1000));
+          const mm = Math.floor(remSec / 60);
+          const ss = String(remSec % 60).padStart(2, '0');
+          graceEl.textContent = remSec > 0
+            ? `⏰ 노쇼 유예 남은 시간: ${mm}분 ${ss}초 (시간 종료 시 미입장자는 기권 후 AI 대타로 자동 시작)`
+            : '⏰ 유예 시간이 종료되어 자동으로 경기를 시작합니다...';
+          if (remSec > 0) active = true;
+        }
+        const nextEl = document.getElementById('gameOverAutoNextBanner');
+        if (nextEl && state.phase === 'gameover' && state.nextSetAutoDeadline) {
+          const remSec = Math.max(0, Math.ceil((state.nextSetAutoDeadline - now) / 1000));
+          nextEl.textContent = remSec > 0
+            ? `⏰ ${remSec}초 후 자동으로 다음 세트가 시작됩니다`
+            : '⏰ 다음 세트를 자동으로 시작합니다...';
+          if (remSec > 0) active = true;
+        }
+        if (!active) {
+          clearInterval(tournamentCountdownInterval);
+          tournamentCountdownInterval = null;
+        }
+      }, 1000);
+    }
 
     function leaveToLobby(emitLeave = true) {
       if (emitLeave && socket) socket.emit('room:leave');

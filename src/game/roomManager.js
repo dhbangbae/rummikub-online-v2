@@ -286,6 +286,11 @@ function attachGameHandlers(io, options = {}) {
       redealInterval: null,
       redealTimeout: null,
       aiAutoPlayTimeout: null,
+      noShowGraceDeadline: null,
+      noShowGraceTimeout: null,
+      noShowParticipantIds: new Set(),
+      nextSetAutoDeadline: null,
+      nextSetAutoTimeout: null,
       cleanupTimeout: null,
       messages: [],
       gameOverData: null,
@@ -298,8 +303,9 @@ function attachGameHandlers(io, options = {}) {
     rooms.set(code, room);
     broadcastLobbyUpdate();
 
-    // 대회 한정: AI끼리만 배정된 테이블은 자동으로 다음 세트(첫 세트 또는 복구된 다음 세트) 시작
+    // 토너먼트: AI끼리만 배정된 테이블은 2초 후 자동 시작, 사람이 포함된 테이블은 5분 노쇼 유예 후 자동 시작
     const goal = Number(targetGames) || 4;
+    const TOURNAMENT_NOSHOW_GRACE_MS = 5 * 60 * 1000;
     if (isAllAITournamentRoom(room) && match.status !== 'completed' && prevSetsPlayed < goal) {
       room.aiAutoPlayTimeout = setTimeout(() => {
         room.aiAutoPlayTimeout = null;
@@ -307,6 +313,15 @@ function attachGameHandlers(io, options = {}) {
         startGameInRoom(room, false, prevSetsPlayed > 0, 'tournament');
         broadcastLobbyUpdate();
       }, 2000);
+    } else if (!isAllAITournamentRoom(room) && match.status !== 'completed' && prevSetsPlayed < goal) {
+      room.noShowGraceDeadline = Date.now() + TOURNAMENT_NOSHOW_GRACE_MS;
+      room.noShowGraceTimeout = setTimeout(() => {
+        room.noShowGraceTimeout = null;
+        room.noShowGraceDeadline = null;
+        if (rooms.get(room.code) !== room || room.phase !== 'waiting') return;
+        startGameInRoom(room, false, prevSetsPlayed > 0, 'tournament');
+        broadcastLobbyUpdate();
+      }, TOURNAMENT_NOSHOW_GRACE_MS);
     }
 
     return room;
@@ -462,6 +477,8 @@ function buildRoomPayloadFor(room, targetSessionId) {
     challengeTarget: 4,
     currentSetNumber: room.phase === 'playing' ? finishedSets + 1 : Math.max(1, finishedSets),
     rotationInfo: getRotationInfo(room),
+    noShowGraceDeadline: room.noShowGraceDeadline || null,
+    nextSetAutoDeadline: room.nextSetAutoDeadline || null,
     hostSessionId: room.hostSessionId,
     currentPlayerIndex: room.currentPlayerIndex,
     poolCount: room.pool.length,
@@ -580,6 +597,16 @@ function closeRoomCompletely(room, message = '방 개설자가 방을 종료했�
     clearTimeout(room.cleanupTimeout);
     room.cleanupTimeout = null;
   }
+  if (room.noShowGraceTimeout) {
+    clearTimeout(room.noShowGraceTimeout);
+    room.noShowGraceTimeout = null;
+  }
+  room.noShowGraceDeadline = null;
+  if (room.nextSetAutoTimeout) {
+    clearTimeout(room.nextSetAutoTimeout);
+    room.nextSetAutoTimeout = null;
+  }
+  room.nextSetAutoDeadline = null;
 
   const code = room.code;
   io.to(code).emit('room:closed', { message });
@@ -773,10 +800,30 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
   const prevExistingAIs = room.players.filter((p) => p.isAI);
   const prevSessionIds = Array.isArray(room.lastPlayerSessionIds) ? room.lastPlayerSessionIds : [];
 
+  if (room.noShowGraceTimeout) {
+    clearTimeout(room.noShowGraceTimeout);
+    room.noShowGraceTimeout = null;
+  }
+  room.noShowGraceDeadline = null;
+  if (room.nextSetAutoTimeout) {
+    clearTimeout(room.nextSetAutoTimeout);
+    room.nextSetAutoTimeout = null;
+  }
+  room.nextSetAutoDeadline = null;
+
   if (room.isTournamentRoom && room.tournamentMeta && Array.isArray(room.tournamentMeta.allowedPlayers)) {
-    // 공식 대회방: 연결된 실제 참가자 + 대진에 배정된 대회 AI 참가자를 모두 유지
+    // 공식 토너먼트방: 연결된 실제 참가자 + 대진에 배정된 토너먼트 AI 유지, 미입장(노쇼) 사람은 기권 처리 후 대타 AI로 정식 교체
+    if (!room.noShowParticipantIds) room.noShowParticipantIds = new Set();
     const activeHumans = room.players.filter((p) => !p.isAI && !p.hasLeft && p.connected);
     const tournamentAIs = [];
+    const usedNamesLower = new Set();
+    room.tournamentMeta.allowedPlayers.forEach((ap) => {
+      if (ap.name) usedNamesLower.add(String(ap.name).trim().toLowerCase());
+    });
+    activeHumans.forEach((h) => {
+      if (h.name) usedNamesLower.add(String(h.name).trim().toLowerCase());
+    });
+
     room.tournamentMeta.allowedPlayers.forEach((ap, idx) => {
       if (!ap.isAI) return;
       let aiP = prevExistingAIs.find((x) => x.tournamentParticipantId === ap.id || x.name === ap.name);
@@ -811,26 +858,85 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
       tournamentAIs.push(aiP);
     });
 
-    // 대진표 좌석 순서(allowedPlayers 순서)대로 초기 정렬
+    // 대진표 좌석 순서(allowedPlayers 순서)대로 초기 정렬 (미입장 사람은 대타 AI 정식 교체)
     const ordered = [];
-    for (const ap of room.tournamentMeta.allowedPlayers) {
+    const newlyReplacedNotices = [];
+    for (let apIdx = 0; apIdx < room.tournamentMeta.allowedPlayers.length; apIdx++) {
+      const ap = room.tournamentMeta.allowedPlayers[apIdx];
       if (ap.isAI) {
         const foundAI = tournamentAIs.find((x) => x.tournamentParticipantId === ap.id);
         if (foundAI) ordered.push(foundAI);
       } else {
-        const foundHuman = activeHumans.find(
-          (x) =>
-            x.tournamentParticipantId === ap.id ||
-            (ap.memberId && x.memberId === ap.memberId) ||
-            String(x.name || '').trim().toLowerCase() === String(ap.name || '').trim().toLowerCase()
-        );
-        if (foundHuman && !ordered.includes(foundHuman)) ordered.push(foundHuman);
+        const alreadyNoShow = room.noShowParticipantIds.has(ap.id);
+        const foundHuman = alreadyNoShow
+          ? null
+          : activeHumans.find(
+              (x) =>
+                x.tournamentParticipantId === ap.id ||
+                (ap.memberId && x.memberId === ap.memberId) ||
+                String(x.name || '').trim().toLowerCase() === String(ap.name || '').trim().toLowerCase()
+            );
+        if (foundHuman && !ordered.includes(foundHuman)) {
+          ordered.push(foundHuman);
+        } else {
+          // 노쇼(미입장) -> 기권 처리 및 대타 AI 캐릭터로 정식 교체 (노쇼 본인 엘로/점수 미반영)
+          const wasNewNoShow = !room.noShowParticipantIds.has(ap.id);
+          room.noShowParticipantIds.add(ap.id);
+          let subAI = prevExistingAIs.find((x) => x.isNoShowSubstitute && x.replacedParticipantId === ap.id);
+          if (subAI) {
+            subAI.connected = true;
+            subAI.hasLeft = false;
+            subAI.hasMelded = false;
+            subAI.holdTurns = 0;
+            subAI.recentPlayStreak = 0;
+            subAI.rack = [];
+            usedNamesLower.add(String(subAI.name).trim().toLowerCase());
+          } else {
+            const availAINames = AI_NAMES.filter((n) => !usedNamesLower.has(n.toLowerCase()));
+            const subName = availAINames.length > 0
+              ? availAINames[Math.floor(Math.random() * availAINames.length)]
+              : AI_NAMES[apIdx % AI_NAMES.length];
+            usedNamesLower.add(subName.toLowerCase());
+            const subAvatar = AI_AVATAR_BY_NAME[subName] || Object.values(AI_AVATAR_BY_NAME)[apIdx % Object.values(AI_AVATAR_BY_NAME).length];
+            subAI = {
+              sessionId: `tai-sub-${ap.id}`,
+              socketId: null,
+              name: subName,
+              memberId: authService.getAIMemberId(subName) || null,
+              tournamentParticipantId: null,
+              isNoShowSubstitute: true,
+              replacedParticipantId: ap.id,
+              replacedName: ap.name,
+              avatarId: subAvatar,
+              level: 1,
+              coins: 0,
+              isAI: true,
+              connected: true,
+              hasLeft: false,
+              hasMelded: false,
+              holdTurns: 0,
+              recentPlayStreak: 0,
+              rack: [],
+            };
+          }
+          ordered.push(subAI);
+          if (wasNewNoShow) {
+            newlyReplacedNotices.push(`${ap.name}→${subAI.name}(AI)`);
+          }
+        }
       }
     }
     for (const h of activeHumans) {
       if (!ordered.includes(h)) ordered.push(h);
     }
     room.players = ordered;
+    if (newlyReplacedNotices.length > 0) {
+      const tLabel = `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블`;
+      emitLobbySystemMessage(
+        `⏰ [${tLabel}] 미입장 참가자는 기권 처리되어 AI 대타로 교체 후 자동 시작합니다. (${newlyReplacedNotices.join(', ')})`,
+        room.code
+      );
+    }
   } else {
     room.players = room.players.filter((p) => !p.isAI && !p.hasLeft && p.connected);
   }
@@ -1641,7 +1747,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
     });
   }
 
-  // 대회 한정: AI끼리만 있는 테이블은 목표 세트 수(예: 4세트)까지 자동으로 다음 세트 이어서 진행, 모두 끝나면 30초 후 자동 닫기
+  // 토너먼트 자동 다음 세트 진행 & 종료 후 자동 닫기
   if (isAllAITournamentRoom(room)) {
     const goal = Number(room.tournamentMeta.targetGames || 4);
     const played = Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 1;
@@ -1659,6 +1765,28 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
         const label = room.tournamentMeta
           ? `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블`
           : `토너먼트방 [${room.code}]`;
+        closeRoomCompletely(room, `🏆 ${label} 경기가 모두 종료되어 방이 자동으로 닫혔습니다.`);
+      }, 30000);
+    }
+  } else if (room.isTournamentRoom && room.tournamentMeta) {
+    const goal = Number(room.tournamentMeta.targetGames || 4);
+    const played = Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 1;
+    const hasConnectedHuman = room.players.some((p) => !p.isAI && !p.hasLeft && p.connected);
+    if (played < goal) {
+      const nextDelayMs = hasConnectedHuman ? 60 * 1000 : 3500;
+      room.nextSetAutoDeadline = Date.now() + nextDelayMs;
+      room.nextSetAutoTimeout = setTimeout(() => {
+        room.nextSetAutoTimeout = null;
+        room.nextSetAutoDeadline = null;
+        if (rooms.get(room.code) !== room || room.phase !== 'gameover') return;
+        startGameInRoom(room, false, true, 'tournament');
+        broadcastLobbyUpdate();
+      }, nextDelayMs);
+    } else if (!hasConnectedHuman) {
+      room.nextSetAutoTimeout = setTimeout(() => {
+        room.nextSetAutoTimeout = null;
+        if (rooms.get(room.code) !== room) return;
+        const label = `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블`;
         closeRoomCompletely(room, `🏆 ${label} 경기가 모두 종료되어 방이 자동으로 닫혔습니다.`);
       }, 30000);
     }
@@ -2197,6 +2325,11 @@ io.on('connection', (socket) => {
       redealInterval: null,
       redealTimeout: null,
       aiAutoPlayTimeout: null,
+      noShowGraceDeadline: null,
+      noShowGraceTimeout: null,
+      noShowParticipantIds: new Set(),
+      nextSetAutoDeadline: null,
+      nextSetAutoTimeout: null,
       cleanupTimeout: null,
       messages: [],
       gameOverData: null,
