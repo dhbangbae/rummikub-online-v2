@@ -3375,7 +3375,7 @@
     const replayPlayer = {
       active: false,
       playing: false,
-      speed: 1,
+      speed: 0.5,
       frameIdx: 0,
       timer: null,
       data: null,
@@ -3424,7 +3424,7 @@
         updateReplayControlsUI();
         return;
       }
-      const delayMs = replayPlayer.speed === 3 ? 450 : (replayPlayer.speed === 2 ? 850 : 1500);
+      const delayMs = replayPlayer.speed === 3 ? 450 : (replayPlayer.speed === 2 ? 850 : (replayPlayer.speed === 1 ? 1500 : 3000));
       replayPlayer.timer = setTimeout(() => {
         if (!replayPlayer.active || !replayPlayer.playing) return;
         applyReplayFrame(replayPlayer.frameIdx + 1, true);
@@ -3538,7 +3538,7 @@
 
         replayPlayer.active = true;
         replayPlayer.playing = true;
-        replayPlayer.speed = 1;
+        replayPlayer.speed = 0.5;
         replayPlayer.data = json.replay;
         replayPlayer.frames = json.replay.frames;
         replayPlayer.frameIdx = 0;
@@ -3601,7 +3601,7 @@
     });
     document.getElementById('btnReplaySpeed')?.addEventListener('click', () => {
       if (!replayPlayer.active) return;
-      replayPlayer.speed = replayPlayer.speed === 1 ? 2 : (replayPlayer.speed === 2 ? 3 : 1);
+      replayPlayer.speed = replayPlayer.speed === 0.5 ? 1 : (replayPlayer.speed === 1 ? 2 : (replayPlayer.speed === 2 ? 3 : 0.5));
       updateReplayControlsUI();
       if (replayPlayer.playing) scheduleNextReplayTick();
     });
