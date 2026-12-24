@@ -369,6 +369,7 @@
     const state = {
       code: null, phase: 'lobby', maxPlayers: 4, gameMode: 'practice', currentSetNumber: 1, rotationInfo: null, hostSessionId: null, players: [], myPlayerIndex: -1,
       isSpectator: false, spectatorViewingIdx: 0, spectatorCount: 0, spectators: [],
+      isReplayMode: false,
       currentPlayerIndex: 0, poolCount: 106, timeLeft: TURN_SECONDS, finalRoundTurnsLeft: null, finalRoundTriggerName: null,
       redealInfo: null,
       board: Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(null)),
@@ -1950,7 +1951,12 @@
       const inRoomView = state.phase === 'playing' || state.phase === 'gameover';
       const isHost = state.hostSessionId === sessionId;
       btnLeaveRoom.classList.toggle('hidden', !inRoomView); btnLeaveRoom.classList.toggle('flex', inRoomView);
-      btnCloseRoom.classList.toggle('hidden', !(inRoomView && isHost)); btnCloseRoom.classList.toggle('flex', inRoomView && isHost);
+      btnCloseRoom.classList.toggle('hidden', !(inRoomView && isHost && !state.isReplayMode)); btnCloseRoom.classList.toggle('flex', inRoomView && isHost && !state.isReplayMode);
+      const replayBarEl = document.getElementById('replayControlBar');
+      if (replayBarEl) {
+        replayBarEl.classList.toggle('hidden', !(state.isReplayMode && inRoomView));
+        replayBarEl.classList.toggle('flex', Boolean(state.isReplayMode && inRoomView));
+      }
 
       if (state.isSpectator && inRoomView) {
         meldStatusBadge.classList.add('hidden'); spectatorModeBadge.classList.remove('hidden'); woodRack.classList.remove('hidden');
@@ -2063,7 +2069,12 @@
       else spectatorCountBadge.classList.add('hidden');
 
       const curr = state.players[state.currentPlayerIndex], me = state.players[state.myPlayerIndex], evalRes = state.evalState;
-      if (state.redealInfo && state.redealInfo.active) {
+      if (state.isReplayMode) {
+        const curFrame = replayPlayer.frames[replayPlayer.frameIdx];
+        const viewed = state.players[state.spectatorViewingIdx] || state.players[0];
+        turnStatusText.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-amber-400 ${replayPlayer.playing ? 'animate-pulse' : ''}"></span><span>🎬 리플레이 — ${escapeHtml(curFrame ? (curFrame.msg || '') : '')}</span>`;
+        spectatorStatusInfo.textContent = viewed ? `${viewed.name}님의 패 (${typeof viewed.tileCount === 'number' ? viewed.tileCount : 0}장)` : '리플레이 관전 중';
+      } else if (state.redealInfo && state.redealInfo.active) {
         turnStatusText.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span>초기 패 중복 확인 중...</span>`;
         if (state.isSpectator) spectatorStatusInfo.textContent = '초기 패 중복 재분배 여부를 확인 중입니다';
       } else if (curr) {
@@ -3360,7 +3371,254 @@
       showChatLobbyView();
     }
 
+    // ==================== REPLAY PLAYER ====================
+    const replayPlayer = {
+      active: false,
+      playing: false,
+      speed: 0.5,
+      frameIdx: 0,
+      timer: null,
+      data: null,
+      frames: [],
+    };
+
+    function decodeReplayColor(ch) {
+      if (ch === 'r') return 'red';
+      if (ch === 'b') return 'blue';
+      if (ch === 'k') return 'black';
+      if (ch === 'o') return 'orange';
+      return 'joker';
+    }
+
+    function stopReplayTimer() {
+      if (replayPlayer.timer) {
+        clearTimeout(replayPlayer.timer);
+        replayPlayer.timer = null;
+      }
+    }
+
+    function updateReplayControlsUI() {
+      const total = replayPlayer.frames.length;
+      const idx = replayPlayer.frameIdx;
+      const curFrame = replayPlayer.frames[idx] || null;
+      const btnPP = document.getElementById('btnReplayPlayPause');
+      const btnSpd = document.getElementById('btnReplaySpeed');
+      const scrubber = document.getElementById('replayScrubber');
+      const stepEl = document.getElementById('replayStepText');
+      const actEl = document.getElementById('replayActionText');
+      if (btnPP) btnPP.textContent = replayPlayer.playing ? '⏸ 정지' : (idx >= total - 1 ? '↻ 다시' : '▶ 재생');
+      if (btnSpd) btnSpd.textContent = `${replayPlayer.speed}x`;
+      if (scrubber) {
+        scrubber.max = String(Math.max(0, total - 1));
+        scrubber.value = String(idx);
+      }
+      if (stepEl) stepEl.textContent = `${idx + 1} / ${total}`;
+      if (actEl) actEl.textContent = curFrame ? (curFrame.msg || '') : '';
+    }
+
+    function scheduleNextReplayTick() {
+      stopReplayTimer();
+      if (!replayPlayer.active || !replayPlayer.playing) return;
+      if (replayPlayer.frameIdx >= replayPlayer.frames.length - 1) {
+        replayPlayer.playing = false;
+        updateReplayControlsUI();
+        return;
+      }
+      const delayMs = replayPlayer.speed === 3 ? 450 : (replayPlayer.speed === 2 ? 850 : (replayPlayer.speed === 1 ? 1500 : 3000));
+      replayPlayer.timer = setTimeout(() => {
+        if (!replayPlayer.active || !replayPlayer.playing) return;
+        applyReplayFrame(replayPlayer.frameIdx + 1, true);
+        scheduleNextReplayTick();
+      }, delayMs);
+    }
+
+    function applyReplayFrame(index, withSound = false) {
+      const frames = replayPlayer.frames;
+      if (!frames || frames.length === 0) return;
+      const clamped = Math.max(0, Math.min(frames.length - 1, Number(index) || 0));
+      replayPlayer.frameIdx = clamped;
+      const f = frames[clamped];
+
+      const board = Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(null));
+      let tileIdSeq = 1;
+      (f.b || []).forEach((cell) => {
+        const [r, c, colCh, num] = cell;
+        if (r >= 0 && r < GRID_ROWS && c >= 0 && c < GRID_COLS) {
+          const isJoker = colCh === 'j';
+          board[r][c] = {
+            id: tileIdSeq++,
+            color: decodeReplayColor(colCh),
+            num: isJoker ? 0 : Number(num || 0),
+            isJoker,
+          };
+        }
+      });
+
+      const basePlayers = (replayPlayer.data && Array.isArray(replayPlayer.data.players)) ? replayPlayer.data.players : [];
+      const racks = Array.isArray(f.r) ? f.r : [];
+      const regs = Array.isArray(f.reg) ? f.reg : [];
+      state.players = basePlayers.map((bp, idx) => {
+        const rawRack = Array.isArray(racks[idx]) ? racks[idx] : [];
+        const rackTiles = rawRack.map((pair) => {
+          const [colCh, num] = pair;
+          const isJoker = colCh === 'j';
+          return {
+            id: tileIdSeq++,
+            color: decodeReplayColor(colCh),
+            num: isJoker ? 0 : Number(num || 0),
+            isJoker,
+          };
+        });
+        return {
+          sessionId: `replay_p_${idx}`,
+          name: bp.name || `플레이어 ${idx + 1}`,
+          isAI: Boolean(bp.isAI),
+          avatarId: bp.avatarId || null,
+          connected: true,
+          hasLeft: false,
+          aiTakeover: false,
+          hasMelded: Boolean(regs[idx]),
+          tileCount: rackTiles.length,
+          rack: rackTiles,
+        };
+      });
+
+      if (state.spectatorViewingIdx >= state.players.length) state.spectatorViewingIdx = 0;
+      state.board = board;
+      state.currentPlayerIndex = Number(f.ti || 0);
+      state.poolCount = Number(f.p || 0);
+      state.timeLeft = TURN_SECONDS;
+      state.finalRoundTurnsLeft = null;
+      state.redealInfo = null;
+
+      if (withSound) {
+        if (f.a === 'play') playClack(true);
+        else if (f.a === 'draw') playClack(false);
+        else if (f.a === 'gameover') playSuccessChord();
+      }
+
+      renderAll();
+      updateReplayControlsUI();
+    }
+
+    function exitReplayMode() {
+      stopReplayTimer();
+      replayPlayer.active = false;
+      replayPlayer.playing = false;
+      replayPlayer.data = null;
+      replayPlayer.frames = [];
+      replayPlayer.frameIdx = 0;
+      state.isReplayMode = false;
+      leaveToLobby(false);
+      if (window.RummiAuth && typeof window.RummiAuth.openLeaderboardModal === 'function') {
+        window.RummiAuth.openLeaderboardModal('history');
+      }
+    }
+
+    async function openReplayById(historyId) {
+      if (!historyId) return;
+      try {
+        showToast('🎬 리플레이 데이터를 불러오는 중...', 'info');
+        const res = await fetch(`/api/auth/history/${encodeURIComponent(historyId)}/replay`);
+        const json = await res.json();
+        if (!res.ok || !json.replay || !Array.isArray(json.replay.frames) || json.replay.frames.length === 0) {
+          showToast(json.error || '리플레이 데이터가 없습니다.', 'error');
+          return;
+        }
+        stopReplayTimer();
+        clearTileAnimations();
+        forceResetInteraction();
+        clearLifted();
+        closeAllLobbyRightPanels();
+        chatLobbyModal.classList.add('hidden');
+        nicknameModal.classList.add('hidden');
+        gameMenuModal.classList.add('hidden');
+        waitingModal.classList.add('hidden');
+        gameOverModal.classList.add('hidden');
+
+        replayPlayer.active = true;
+        replayPlayer.playing = true;
+        replayPlayer.speed = 0.5;
+        replayPlayer.data = json.replay;
+        replayPlayer.frames = json.replay.frames;
+        replayPlayer.frameIdx = 0;
+
+        state.isReplayMode = true;
+        state.isSpectator = true;
+        state.spectatorViewingIdx = 0;
+        state.spectatorCount = 0;
+        state.spectators = [];
+        state.myPlayerIndex = -1;
+        state.hostSessionId = null;
+        state.code = json.replay.roomCode || '----';
+        state.gameMode = json.replay.gameMode || 'practice';
+        state.currentSetNumber = Number(json.replay.setNumber || 1);
+        state.rotationInfo = null;
+        state.phase = 'playing';
+        state.peakViewCols = 0; state.peakViewRows = 0; state.lockedMaxCellW = Infinity;
+        state.lastLayoutAvailW = 0; state.lastLayoutAvailH = 0;
+
+        applyReplayFrame(0, false);
+        scheduleNextReplayTick();
+      } catch (err) {
+        showToast('리플레이를 불러오지 못했습니다: ' + (err.message || ''), 'error');
+      }
+    }
+
+    document.getElementById('btnReplayFirst')?.addEventListener('click', () => {
+      if (!replayPlayer.active) return;
+      replayPlayer.playing = false; stopReplayTimer();
+      applyReplayFrame(0, false);
+    });
+    document.getElementById('btnReplayPrev')?.addEventListener('click', () => {
+      if (!replayPlayer.active) return;
+      replayPlayer.playing = false; stopReplayTimer();
+      applyReplayFrame(replayPlayer.frameIdx - 1, false);
+    });
+    document.getElementById('btnReplayNext')?.addEventListener('click', () => {
+      if (!replayPlayer.active) return;
+      replayPlayer.playing = false; stopReplayTimer();
+      applyReplayFrame(replayPlayer.frameIdx + 1, true);
+    });
+    document.getElementById('btnReplayLast')?.addEventListener('click', () => {
+      if (!replayPlayer.active) return;
+      replayPlayer.playing = false; stopReplayTimer();
+      applyReplayFrame(replayPlayer.frames.length - 1, false);
+    });
+    document.getElementById('btnReplayPlayPause')?.addEventListener('click', () => {
+      if (!replayPlayer.active) return;
+      if (replayPlayer.playing) {
+        replayPlayer.playing = false; stopReplayTimer();
+        updateReplayControlsUI();
+      } else {
+        if (replayPlayer.frameIdx >= replayPlayer.frames.length - 1) {
+          applyReplayFrame(0, false);
+        }
+        replayPlayer.playing = true;
+        updateReplayControlsUI();
+        scheduleNextReplayTick();
+      }
+    });
+    document.getElementById('btnReplaySpeed')?.addEventListener('click', () => {
+      if (!replayPlayer.active) return;
+      replayPlayer.speed = replayPlayer.speed === 0.5 ? 1 : (replayPlayer.speed === 1 ? 2 : (replayPlayer.speed === 2 ? 3 : 0.5));
+      updateReplayControlsUI();
+      if (replayPlayer.playing) scheduleNextReplayTick();
+    });
+    document.getElementById('replayScrubber')?.addEventListener('input', (e) => {
+      if (!replayPlayer.active) return;
+      replayPlayer.playing = false; stopReplayTimer();
+      applyReplayFrame(parseInt(e.target.value, 10) || 0, false);
+    });
+    document.getElementById('btnReplayExit')?.addEventListener('click', () => {
+      if (replayPlayer.active) exitReplayMode();
+    });
+
     function handleLeaveRoomClick() {
+      if (state.isReplayMode) {
+        exitReplayMode();
+        return;
+      }
       if (state.phase === 'playing' && !state.isSpectator) {
         openConfirmModal({ title: '방 떠나기', desc: '방을 떠나면 컴퓨터가 이어서 플레이하며, 다시 입장하면 내 게임을 계속 이어할 수 있습니다. 떠나시겠습니까?', okText: '방 떠나기', okClass: 'bg-amber-400 hover:bg-amber-300 text-slate-950', onConfirm: () => leaveToLobby(true) });
       } else leaveToLobby(true);
@@ -3446,6 +3704,7 @@
       showToast,
       joinRoomByCode,
       startChallengeMode,
+      openReplayById,
       getPlayerName: () => getCleanPlayerName(),
     };
 

@@ -160,6 +160,21 @@
     </main>
 
     <section id="rackWrap">
+      <div id="replayControlBar" class="hidden items-center justify-center gap-1.5 sm:gap-2 px-2.5 py-1 mb-1 rounded-2xl bg-slate-950/92 border border-amber-400/70 text-amber-100 text-[10px] sm:text-xs font-bold shadow-2xl backdrop-blur-md flex-wrap max-w-full">
+        <span class="px-1.5 py-0.5 rounded-full bg-amber-400/25 border border-amber-400/70 text-amber-300 text-[10px] font-black shrink-0">🎬 리플레이</span>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btnReplayFirst" type="button" class="px-1.5 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-blue-400/35 text-white text-[11px]" title="처음으로">⏮</button>
+          <button id="btnReplayPrev" type="button" class="px-1.5 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-blue-400/35 text-white text-[11px]" title="이전 턴">◀</button>
+          <button id="btnReplayPlayPause" type="button" class="px-2.5 py-0.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] min-w-[54px]" title="재생/일시정지">⏸ 정지</button>
+          <button id="btnReplayNext" type="button" class="px-1.5 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-blue-400/35 text-white text-[11px]" title="다음 턴">▶</button>
+          <button id="btnReplayLast" type="button" class="px-1.5 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-blue-400/35 text-white text-[11px]" title="마지막으로">⏭</button>
+          <button id="btnReplaySpeed" type="button" class="px-2 py-0.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/60 text-sky-200 font-black text-[10px] tabular-nums" title="재생 속도">0.5x</button>
+        </div>
+        <input id="replayScrubber" type="range" min="0" max="0" value="0" class="w-24 sm:w-36 accent-amber-400 cursor-pointer" />
+        <span id="replayStepText" class="text-[10px] text-amber-200 font-black tabular-nums shrink-0">0 / 0</span>
+        <span id="replayActionText" class="text-[10px] sm:text-[11px] text-sky-200 truncate max-w-[160px] sm:max-w-[260px]"></span>
+        <button id="btnReplayExit" type="button" class="px-2 py-0.5 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white text-[10px] font-black shrink-0">✕ 종료</button>
+      </div>
       <div id="spectatorBottomBar" class="hidden items-center justify-center gap-1.5 sm:gap-2 px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-sky-400/60 text-sky-100 text-[10px] sm:text-xs font-bold shadow-xl backdrop-blur-md flex-wrap max-w-full">
         <span class="px-1.5 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-300 text-[10px] font-black shrink-0">👀 관전 패</span>
         <span id="spectatorStatusInfo" class="text-amber-300 font-black truncate max-w-[160px] sm:max-w-xs">플레이어를 클릭해 패를 확인하세요</span>
