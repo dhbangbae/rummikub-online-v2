@@ -694,7 +694,7 @@
           const specNote = r.spectatorCount > 0 ? ` · 👀${r.spectatorCount}` : '';
           const modeTag = isChallenge
             ? `☕챌린지(${r.challengeStreak || 0}/4연승) · `
-            : (r.isTournamentRoom ? '🏆대회 · ' : '');
+            : (r.isTournamentRoom ? '🏆토너먼트 · ' : '');
           const setNum = Number(r.currentSetNumber || 1);
           const targetSets = r.targetSets ? Number(r.targetSets) : null;
           let phaseStatusText = '대기중';
@@ -709,7 +709,7 @@
           }
           const roomTitleText = r.isTournamentRoom ? escapeHtml(r.hostName) : `${escapeHtml(r.hostName)}님의 방`;
           const myTournamentTag = isMyTournament
-            ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black text-[9px] leading-none shrink-0 animate-pulse">⭐ 내 대회방</span>'
+            ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black text-[9px] leading-none shrink-0 animate-pulse">⭐ 내 토너먼트방</span>'
             : '';
           const row = document.createElement('button');
           row.type = 'button';
@@ -2052,10 +2052,10 @@
         if (state.gameMode === 'tournament') {
           if (state.rotationInfo) {
             rotationBadge.textContent = state.rotationInfo.cycle > 1
-              ? `🏆 대회 ${state.rotationInfo.cycle}회차 ${state.rotationInfo.gameInCycle}/4세트`
-              : `🏆 대회 ${state.rotationInfo.gameInCycle}/4세트`;
+              ? `🏆 토너먼트 ${state.rotationInfo.cycle}회차 ${state.rotationInfo.gameInCycle}/4세트`
+              : `🏆 토너먼트 ${state.rotationInfo.gameInCycle}/4세트`;
           } else {
-            rotationBadge.textContent = `🏆 대회 ${state.currentSetNumber || 1}세트`;
+            rotationBadge.textContent = `🏆 토너먼트 ${state.currentSetNumber || 1}세트`;
           }
         } else {
           rotationBadge.textContent = `🎲 ${state.currentSetNumber || 1}세트`;
@@ -2694,7 +2694,7 @@
       const isMyWin = Boolean(data.winnerSessionId && data.winnerSessionId === sessionId);
       const trophyEl = document.getElementById('winnerTrophyIcon');
       const isTournament = data.gameMode === 'tournament';
-      const modePrefix = isTournament ? '[대회] ' : '';
+      const modePrefix = isTournament ? '[토너먼트] ' : '';
       const setLabel = data.rotationInfo
         ? `${modePrefix}${data.rotationInfo.cycle > 1 ? `${data.rotationInfo.cycle}회차 ` : ''}${data.rotationInfo.gameInCycle}세트 `
         : `${modePrefix}${data.setCount ? `${data.setCount}세트 ` : ''}`;
@@ -2822,7 +2822,7 @@
       detailBox.className = 'rounded-xl bg-blue-950/65 border border-blue-700/50 px-3 py-2 space-y-1 text-[11px]';
       const detailTitle = document.createElement('div');
       detailTitle.className = 'font-extrabold text-blue-200/90 flex items-center justify-between';
-      detailTitle.innerHTML = `<span>📋 ${data.isChallengeRoom ? '☕ 4연승 챌린지 · ' : (isTournament ? '대회 · ' : '')}${data.setCount || 1}세트 상세</span>${
+      detailTitle.innerHTML = `<span>📋 ${data.isChallengeRoom ? '☕ 4연승 챌린지 · ' : (isTournament ? '토너먼트 · ' : '')}${data.setCount || 1}세트 상세</span>${
         data.rotationInfo ? `<span class="text-sky-300 font-bold">진행 순서: ${escapeHtml(data.rotationInfo.patternLabel)}</span>` : ''
       }`;
       detailBox.appendChild(detailTitle);
@@ -2861,10 +2861,10 @@
             ? `🎲 다음 ${data.nextOrderPreview.nextSet}세트는 전판 승자 ${data.nextOrderPreview.winnerName}님이 1번(선)으로 시작합니다.`
             : `🎲 다음 ${data.nextOrderPreview.nextSet}세트는 전판 승자가 1번(선)으로 시작합니다.`;
         } else if (data.nextOrderPreview.isReshuffle) {
-          nextBox.textContent = `🎲 [대회모드] 4세트 완료! 다음 ${data.nextOrderPreview.cycle}회차 1세트는 기본 순서를 다시 추첨해 새로 집계합니다.`;
+          nextBox.textContent = `🎲 [토너먼트] 4세트 완료! 다음 ${data.nextOrderPreview.cycle}회차 1세트는 기본 순서를 다시 추첨해 새로 집계합니다.`;
         } else {
           const orderText = data.nextOrderPreview.names.map((n, idx) => `${idx + 1}.${n}`).join(' → ');
-          nextBox.textContent = `🔄 [대회모드] 다음 ${data.nextOrderPreview.nextSet}세트 순서 (${data.nextOrderPreview.patternLabel}): ${orderText}`;
+          nextBox.textContent = `🔄 [토너먼트] 다음 ${data.nextOrderPreview.nextSet}세트 순서 (${data.nextOrderPreview.patternLabel}): ${orderText}`;
         }
         scoreTable.appendChild(nextBox);
       }

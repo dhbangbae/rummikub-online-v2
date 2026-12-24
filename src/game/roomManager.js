@@ -315,7 +315,7 @@ function attachGameHandlers(io, options = {}) {
   function removeTournamentRoomsForRound(roundNum = null) {
     for (const [code, room] of rooms.entries()) {
       if (room.isTournamentRoom && (roundNum === null || room.tournamentMeta?.round === roundNum)) {
-        closeRoomCompletely(room, '관리자가 대진표를 초기화하여 대회방이 종료되었습니다.');
+        closeRoomCompletely(room, '관리자가 대진표를 초기화하여 토너먼트방이 종료되었습니다.');
       }
     }
   }
@@ -960,7 +960,7 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
       room.players = rotatePlayersToWinner(room.players, room.lastWinnerSessionId);
       room.setScoreHistory = [];
       const orderStr = room.players.map((p, i) => `${i + 1}.${p.name}`).join(' → ');
-      startOrderToastMsg = `🏆 [대회모드 ${room.rotationState.cycle}회차 1세트] 순서 재추첨 (전판 승자 ${room.players[0].name}님 선): ${orderStr}`;
+      startOrderToastMsg = `🏆 [토너먼트 ${room.rotationState.cycle}회차 1세트] 순서 재추첨 (전판 승자 ${room.players[0].name}님 선): ${orderStr}`;
     } else {
       room.rotationState.gameInCycle = nextGameInCycle;
       const pattern = ROTATION_PATTERNS[nextGameInCycle - 1];
@@ -969,7 +969,7 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
       room.players = rotatePlayersToWinner(ordered, room.lastWinnerSessionId);
       const cyclePrefix = room.rotationState.cycle > 1 ? `${room.rotationState.cycle}회차 ` : '';
       const orderStr = room.players.map((p, i) => `${i + 1}.${p.name}`).join(' → ');
-      startOrderToastMsg = `🔄 [대회모드 ${cyclePrefix}${nextGameInCycle}세트] (${pattern.label} · 승자 ${room.players[0].name}님 선): ${orderStr}`;
+      startOrderToastMsg = `🔄 [토너먼트 ${cyclePrefix}${nextGameInCycle}세트] (${pattern.label} · 승자 ${room.players[0].name}님 선): ${orderStr}`;
     }
   } else {
     shuffleArray(room.players);
@@ -991,8 +991,8 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
     }
     const orderStr = room.players.map((p, i) => `${i + 1}.${p.name}`).join(' → ');
     startOrderToastMsg = hasPrevWinner
-      ? `🏆 [대회모드] 전판 승자 ${withBracketNimi(room.players[0].name)} 1번(선)으로 시작합니다! (${orderStr})`
-      : `🏆 [대회모드] 무작위 추첨 결과 ${withBracketNimi(room.players[0].name)} 1번(선)으로 배정되었습니다! (${orderStr})`;
+      ? `🏆 [토너먼트] 전판 승자 ${withBracketNimi(room.players[0].name)} 1번(선)으로 시작합니다! (${orderStr})`
+      : `🏆 [토너먼트] 무작위 추첨 결과 ${withBracketNimi(room.players[0].name)} 1번(선)으로 배정되었습니다! (${orderStr})`;
   }
 
   room.lastPlayerSessionIds = room.players.map((p) => p.sessionId);
@@ -1609,7 +1609,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
   };
 
   const gainText = result.totalLoserPenalty > 0 ? ` (+${result.totalLoserPenalty}점)` : '';
-  const modePrefix = room.isChallengeRoom ? '[챌린지] ' : (room.isTournamentRoom ? '[대회] ' : '');
+  const modePrefix = room.isChallengeRoom ? '[챌린지] ' : (room.isTournamentRoom ? '[토너먼트] ' : '');
   const winEntry = {
     id: `rmsg-win-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     type: 'system',
@@ -1658,7 +1658,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
         if (rooms.get(room.code) !== room) return;
         const label = room.tournamentMeta
           ? `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블`
-          : `대회방 [${room.code}]`;
+          : `토너먼트방 [${room.code}]`;
         closeRoomCompletely(room, `🏆 ${label} 경기가 모두 종료되어 방이 자동으로 닫혔습니다.`);
       }, 30000);
     }

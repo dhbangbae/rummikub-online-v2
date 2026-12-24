@@ -355,11 +355,11 @@ function createTournamentRouter(io, gameManager) {
     try {
       const full = await getTournamentFullState();
       if (!full.settings.tournamentActive) {
-        return res.status(400).json({ error: '현재는 대회가 비활성화 상태입니다.' });
+        return res.status(400).json({ error: '현재는 토너먼트가 비활성화 상태입니다.' });
       }
       const member = await getRequestMember(req);
       if (!member) {
-        return res.status(401).json({ error: '로그인한 회원만 대회 참가 신청을 할 수 있습니다.' });
+        return res.status(401).json({ error: '로그인한 회원만 토너먼트 참가 신청을 할 수 있습니다.' });
       }
 
       const { name, phone } = req.body || {};
@@ -378,7 +378,7 @@ function createTournamentRouter(io, gameManager) {
           )
       );
       if (dup) {
-        return res.status(409).json({ error: '이미 대회 참가 신청 내역이 존재합니다.' });
+        return res.status(409).json({ error: '이미 토너먼트 참가 신청 내역이 존재합니다.' });
       }
 
       const maxCapacity = Number(full.settings.maxParticipants) || 32;
@@ -411,7 +411,7 @@ function createTournamentRouter(io, gameManager) {
         application: created,
         message: isWaitlist
           ? `정원(${maxCapacity}명)이 초과되어 예비 명단으로 신청되었습니다.`
-          : '대회 참가가 즉시 확정되었습니다! (AI 1명과 교체 완료)',
+          : '토너먼트 참가가 즉시 확정되었습니다! (AI 1명과 교체 완료)',
       });
     } catch (err) {
       res.status(400).json({ error: err.message || '참가 신청에 실패했습니다.' });
@@ -440,7 +440,7 @@ function createTournamentRouter(io, gameManager) {
 
       const targetGames = match.targetGames || getTargetGamesForRound(full.settings, match.round);
       const room = gameManager.createOrEnsureTournamentRoom(match, targetGames);
-      if (!room) return res.status(500).json({ error: '대회 게임방을 생성하지 못했습니다.' });
+      if (!room) return res.status(500).json({ error: '토너먼트 게임방을 생성하지 못했습니다.' });
 
       if (match.roomCode !== room.code) {
         await db.updateDocById(COLLECTIONS.TOURNAMENT_MATCHES, match.id, { roomCode: room.code });
@@ -723,7 +723,7 @@ function createTournamentRouter(io, gameManager) {
     if (autoTriggered && gameManager && typeof gameManager.pushLobbySystemMessage === 'function') {
       const title = String(settings?.popupTitle || '루미큐브 온라인 토너먼트').trim();
       const notice = roundNum === 1
-        ? `📢🏆 [${title}] 대회 시작 시간이 되어 1라운드 조추첨 및 게임방 생성이 자동으로 완료되었습니다! 열린 게임방 목록에서 내 대회방으로 입장해 주세요!`
+        ? `📢🏆 [${title}] 토너먼트 시작 시간이 되어 1라운드 조추첨 및 게임방 생성이 자동으로 완료되었습니다! 열린 게임방 목록에서 내 토너먼트방으로 입장해 주세요!`
         : roundNum === 2
           ? `🎉🏆 [${title}] 1라운드 모든 경기가 종료되어 2라운드 조추첨이 자동으로 완료되었습니다! 열린 게임방 목록에서 입장해 주세요!`
           : `🔥🏆 [${title}] 2라운드 모든 경기가 종료되어 결승전 TOP4 조추첨이 자동으로 완료되었습니다!`;

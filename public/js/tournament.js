@@ -242,12 +242,12 @@ window.RummiTournament = (() => {
       <div class="h-full flex flex-col items-center justify-center text-center py-12 px-4 space-y-4">
         <div class="w-16 h-16 rounded-2xl bg-blue-950/80 border border-blue-400/35 flex items-center justify-center text-3xl shadow-lg">🏆</div>
         <div class="space-y-1.5">
-          <h3 class="text-lg sm:text-xl font-black text-white">현재는 진행중인 대회가 없습니다.</h3>
+          <h3 class="text-lg sm:text-xl font-black text-white">현재는 진행중인 토너먼트가 없습니다.</h3>
           <p class="text-xs sm:text-sm text-blue-200/75">새로운 온라인 토너먼트가 개설되면 이곳에서 신청 및 참가하실 수 있습니다.</p>
         </div>
         <div class="pt-4">
           <button id="btnTOpenAdminFromEmpty" type="button" class="px-3.5 py-2 rounded-xl bg-slate-950/60 hover:bg-blue-900/70 border border-blue-500/30 text-[11px] font-bold text-blue-200/80 transition">
-            ⚙️ 대회 관리자 로그인
+            ⚙️ 토너먼트 관리자 로그인
           </button>
         </div>
       </div>
@@ -289,10 +289,10 @@ window.RummiTournament = (() => {
         } text-xs space-y-1">
           <div class="font-bold">${
             myApp.status === 'accepted'
-              ? '🟢 대회 참가가 확정되었습니다!'
+              ? '🟢 토너먼트 참가가 확정되었습니다!'
               : myApp.isWaitlist
                 ? '⚪ 예비 명단에 등록되었습니다.'
-                : '🟡 대회 참가 신청 완료 (관리자 승인 대기중)'
+                : '🟡 토너먼트 참가 신청 완료 (관리자 승인 대기중)'
           }</div>
           <div>신청 닉네임: <b class="text-amber-300">${esc(myApp.name)}</b></div>
         </div>`
@@ -310,7 +310,7 @@ window.RummiTournament = (() => {
         <div class="p-4 rounded-2xl bg-gradient-to-br from-[#143d82]/90 to-[#0c2658]/95 border border-amber-400/50 shadow-lg space-y-2.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-[10px] font-bold text-amber-200">📢 대회 공지</span>
+              <span class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-[10px] font-bold text-amber-200">📢 토너먼트 공지</span>
               <h3 class="text-sm sm:text-base font-black text-white">${esc(noticeTitle)}</h3>
             </div>
           </div>
@@ -327,7 +327,7 @@ window.RummiTournament = (() => {
         <!-- 참가 신청 카드 -->
         <div class="p-4 rounded-2xl bg-blue-950/65 border border-blue-500/35 space-y-3">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-black text-amber-300">📝 온라인 대회 참가 신청</h3>
+            <h3 class="text-sm font-black text-amber-300">📝 온라인 토너먼트 참가 신청</h3>
             <span class="px-2 py-0.5 rounded-full bg-slate-950/70 border border-amber-400/40 text-[11px] font-bold text-amber-200">
               ${totalConfirmed} / ${maxCap}명 (유저 ${humanAcceptedList.length} + AI ${aiAcceptedList.length})
             </span>
@@ -345,21 +345,21 @@ window.RummiTournament = (() => {
                 <label class="block text-[11px] font-bold text-blue-200">참가 닉네임</label>
                 <input id="tApplyName" type="text" value="${esc(member.nickname)}" maxlength="20" class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/50 text-white text-sm font-bold outline-none focus:border-amber-400" />
                 <button id="btnTSubmitMemberApply" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow transition">
-                  🏆 원클릭 대회 참가 신청하기
+                  🏆 원클릭 토너먼트 참가 신청하기
                 </button>
               </div>
             `}
           ` : `
             <div class="p-4 rounded-xl bg-slate-950/60 border border-amber-400/35 text-center space-y-1.5">
               <div class="text-xs font-bold text-amber-200">🔒 로그인 후 참가 신청 가능</div>
-              <p class="text-[11px] text-blue-200/75">카카오 로그인 또는 기존 회원 로그인 후 대회 참가 신청을 할 수 있습니다. 참가자 명단과 대진표는 로그인 없이도 확인할 수 있습니다.</p>
+              <p class="text-[11px] text-blue-200/75">카카오 로그인 또는 기존 회원 로그인 후 토너먼트 참가 신청을 할 수 있습니다. 참가자 명단과 대진표는 로그인 없이도 확인할 수 있습니다.</p>
             </div>
           `}
         </div>
 
         <!-- 참가자 현황 카드 -->
         <div class="p-4 rounded-2xl bg-blue-950/65 border border-blue-500/35 space-y-3">
-          <h3 class="text-sm font-black text-emerald-300">👥 대회 참가자 현황</h3>
+          <h3 class="text-sm font-black text-emerald-300">👥 토너먼트 참가자 현황</h3>
           <div class="space-y-3">
             <div>
               <div class="text-xs font-black text-emerald-200 mb-1.5">🟢 참가 확정자 (${acceptedList.length}명 · 유저 ${humanAcceptedList.length} / AI ${aiAcceptedList.length})</div>
@@ -536,7 +536,7 @@ window.RummiTournament = (() => {
                 <div class="pt-1">
                   ${amIAssigned ? `
                     <button type="button" data-enter-match="${m.id}" class="btn-t-enter-room w-full py-2.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-300 hover:to-emerald-500 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition active:scale-[0.99]">
-                      🎮 내 대회방 입장하기 ${m.roomCode ? `(방 ${esc(m.roomCode)})` : ''}
+                      🎮 내 토너먼트방 입장하기 ${m.roomCode ? `(방 ${esc(m.roomCode)})` : ''}
                     </button>
                   ` : `
                     <button type="button" data-enter-match="${m.id}" class="btn-t-enter-room w-full py-2.5 rounded-xl bg-sky-900/75 hover:bg-sky-800/85 border border-sky-400/50 text-sky-100 font-bold text-xs sm:text-sm shadow transition active:scale-[0.99]">
@@ -656,11 +656,11 @@ window.RummiTournament = (() => {
       <div class="rounded-2xl bg-gradient-to-b from-[#17366e]/90 to-[#0c214a]/95 border border-amber-400/55 overflow-hidden h-fit">
         <div class="px-4 py-3 bg-slate-950/65 border-b border-amber-400/30 flex items-center justify-between">
           <span class="font-black text-sm text-amber-300">🏛️ 명예의 전당</span>
-          <span class="text-[10px] font-bold text-amber-200/80">최근 10개 대회</span>
+          <span class="text-[10px] font-bold text-amber-200/80">최근 10개 토너먼트</span>
         </div>
         <div class="p-3 space-y-2">
           ${hofList.length === 0
-            ? '<div class="py-6 text-center text-xs text-blue-200/60">아직 기록된 역대 대회 우승자가 없습니다.<br/>결승전이 종료되면 자동으로 등재됩니다.</div>'
+            ? '<div class="py-6 text-center text-xs text-blue-200/60">아직 기록된 역대 토너먼트 우승자가 없습니다.<br/>결승전이 종료되면 자동으로 등재됩니다.</div>'
             : hofList.map((item, idx) => {
               const isOpen = expandedHofIds.has(item.id);
               const dateStr = formatHofDate(item.playedAt);
