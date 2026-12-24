@@ -193,6 +193,20 @@ function createAuthRouter() {
     }
   });
 
+  // 로그인 회원 프로필 변경 (닉네임 · 본인 이름 · 전화번호)
+  router.post('/profile', async (req, res) => {
+    try {
+      const header = req.headers.authorization || '';
+      const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+      const member = await authService.getMemberFromToken(token);
+      if (!member) return res.status(401).json({ error: '로그인이 필요합니다.' });
+      const result = await authService.updateMemberProfile(member.id, req.body || {});
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
   // 로그인 회원 닉네임 변경 (전적·레이팅·포인트 100% 유지)
   router.post('/nickname', async (req, res) => {
     try {

@@ -350,8 +350,6 @@ window.RummiTournament = (() => {
             </div>
             ${myStatusHtml || `
               <div class="space-y-2">
-                <label class="block text-[11px] font-bold text-blue-200">참가 닉네임</label>
-                <input id="tApplyName" type="text" value="${esc(member.nickname)}" maxlength="20" class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/50 text-white text-sm font-bold outline-none focus:border-amber-400" />
                 <button id="btnTSubmitMemberApply" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow transition">
                   🏆 원클릭 토너먼트 참가 신청하기
                 </button>
@@ -392,11 +390,10 @@ window.RummiTournament = (() => {
     `;
 
     document.getElementById('btnTSubmitMemberApply')?.addEventListener('click', async () => {
-      const name = (document.getElementById('tApplyName')?.value || '').trim();
       try {
         const res = await tFetch('/api/tournament/apply', {
           method: 'POST',
-          body: JSON.stringify({ name }),
+          body: JSON.stringify({}),
         });
         toast(res.message, 'success');
         refreshState();

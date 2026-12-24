@@ -106,7 +106,9 @@
     const q = memberSearch.trim().toLowerCase();
     const filtered = q
       ? membersData.filter((m) =>
-          m.nickname.toLowerCase().includes(q) || String(m.phone || '').includes(q)
+          m.nickname.toLowerCase().includes(q) ||
+          String(m.realName || '').toLowerCase().includes(q) ||
+          String(m.phone || '').includes(q)
         )
       : membersData;
 
@@ -127,7 +129,7 @@
 
         <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2 flex-1 min-w-[220px]">
-            <input id="inputMemberSearch" type="text" value="${esc(memberSearch)}" placeholder="닉네임 또는 전화번호 검색..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-amber-400" />
+            <input id="inputMemberSearch" type="text" value="${esc(memberSearch)}" placeholder="닉네임, 이름 또는 전화번호 검색..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-amber-400" />
             <span class="text-xs font-black text-amber-300 shrink-0">총 ${membersData.length}명</span>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
@@ -142,6 +144,7 @@
               <tr class="bg-slate-950/70 text-blue-200 border-b border-blue-500/30">
                 <th class="p-3">#</th>
                 <th class="p-3">닉네임</th>
+                <th class="p-3">이름</th>
                 <th class="p-3">전화번호</th>
                 <th class="p-3">레벨</th>
                 <th class="p-3">루미코인</th>
@@ -151,12 +154,13 @@
             </thead>
             <tbody class="divide-y divide-blue-900/50">
               ${filtered.length === 0
-                ? '<tr><td colspan="7" class="p-8 text-center text-blue-200/60">회원이 없습니다.</td></tr>'
+                ? '<tr><td colspan="8" class="p-8 text-center text-blue-200/60">회원이 없습니다.</td></tr>'
                 : filtered.map((m, idx) => `
                   <tr class="hover:bg-blue-950/40">
                     <td class="p-3 font-black text-amber-300">${idx + 1}</td>
                     <td class="p-2.5"><input type="text" data-mid="${m.id}" data-f="nickname" value="${esc(m.nickname)}" class="w-28 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-white font-bold" /></td>
-                    <td class="p-3 text-blue-200 font-mono">${esc(fmtPhone(m.phone))}</td>
+                    <td class="p-3 text-sky-100 font-bold whitespace-nowrap">${m.realName ? esc(m.realName) : '<span class="text-blue-300/40">-</span>'}</td>
+                    <td class="p-3 text-blue-200 font-mono whitespace-nowrap">${m.phone ? esc(fmtPhone(m.phone)) : '<span class="text-blue-300/40">-</span>'}</td>
                     <td class="p-2.5"><input type="number" min="1" data-mid="${m.id}" data-f="level" value="${m.level}" class="w-16 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-sky-300 font-black text-center" /></td>
                     <td class="p-2.5"><input type="number" min="0" data-mid="${m.id}" data-f="coins" value="${m.coins}" class="w-24 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-amber-300 font-black text-right" /></td>
                     <td class="p-2.5 whitespace-nowrap">
@@ -199,9 +203,9 @@
     });
 
     document.getElementById('btnExportMembersCsv')?.addEventListener('click', () => {
-      let csv = '\uFEFF순위,닉네임,전화번호,레벨,루미코인,승,전,가입일\n';
+      let csv = '\uFEFF순위,닉네임,이름,전화번호,레벨,루미코인,승,전,가입일\n';
       membersData.forEach((m, i) => {
-        csv += `"${i + 1}","${m.nickname}","${fmtPhone(m.phone)}","${m.level}","${m.coins}","${m.wins}","${m.gamesPlayed}","${m.createdAt || ''}"\n`;
+        csv += `"${i + 1}","${m.nickname}","${m.realName || ''}","${m.phone ? fmtPhone(m.phone) : ''}","${m.level}","${m.coins}","${m.wins}","${m.gamesPlayed}","${m.createdAt || ''}"\n`;
       });
       downloadBlob('루미큐브_회원명단.csv', csv, 'text/csv;charset=utf-8;');
     });

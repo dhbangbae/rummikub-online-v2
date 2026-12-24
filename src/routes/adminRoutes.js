@@ -45,6 +45,7 @@ function createAdminRouter() {
         .map((m) => ({
           id: m.id,
           nickname: m.nickname || '',
+          realName: m.realName || '',
           phone: m.phone || '',
           level: Number(m.level || INITIAL_LEVEL),
           coins: Math.max(0, Number(m.coins ?? INITIAL_COINS)),
@@ -123,6 +124,12 @@ function createAdminRouter() {
         }
         patch.nickname = cleanNick;
         patch.nicknameLower = lower;
+      }
+      if (req.body.realName !== undefined) {
+        patch.realName = String(req.body.realName || '').trim().slice(0, 20);
+      }
+      if (req.body.phone !== undefined) {
+        patch.phone = solapi.normalizePhone(req.body.phone || '');
       }
       if (req.body.coins !== undefined) {
         patch.coins = Math.max(0, parseInt(req.body.coins, 10) || 0);

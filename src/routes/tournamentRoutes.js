@@ -383,11 +383,10 @@ function createTournamentRouter(io, gameManager) {
         return res.status(401).json({ error: '로그인한 회원만 토너먼트 참가 신청을 할 수 있습니다.' });
       }
 
-      const { name, phone } = req.body || {};
-      const cleanName = String(name || member.nickname || '').trim().slice(0, 20);
-      const cleanPhone = solapi.normalizePhone(phone || member.phone || '');
+      const cleanName = String(member.nickname || '').trim().slice(0, 20);
+      const cleanPhone = solapi.normalizePhone(member.phone || '');
 
-      if (!cleanName) return res.status(400).json({ error: '참가할 닉네임을 입력해 주세요.' });
+      if (!cleanName) return res.status(400).json({ error: '회원 닉네임 정보를 확인할 수 없습니다.' });
 
       const cleanLower = cleanName.toLowerCase();
       const dup = full.applications.find(

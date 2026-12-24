@@ -656,20 +656,33 @@
       <div class="px-5 py-3.5 bg-gradient-to-b from-[#17468f] to-[#0b2759] border-b border-blue-400/30 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2">
           <span class="text-base">🎭</span>
-          <h3 class="text-sm sm:text-base font-medium text-white">프로필 설정 (아바타 · 닉네임)</h3>
+          <h3 class="text-sm sm:text-base font-medium text-white">프로필 설정 (아바타 · 내 정보)</h3>
         </div>
         <button id="btnCloseAvatarPicker" type="button" class="px-2.5 py-1 rounded-lg bg-blue-900 hover:bg-blue-800 border border-blue-400/35 text-xs font-medium text-blue-100">닫기 ✕</button>
       </div>
       <div class="p-4 overflow-y-auto custom-scroll flex-1 min-h-0 space-y-4">
-        <!-- 닉네임 변경 섹션 -->
-        <form id="profileNicknameForm" class="p-3.5 rounded-xl bg-blue-950/65 border border-blue-500/35 space-y-2">
+        <!-- 내 정보(닉네임 · 이름 · 전화번호) 변경 섹션 -->
+        <form id="profileNicknameForm" class="p-3.5 rounded-xl bg-blue-950/65 border border-blue-500/35 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <label for="inputProfileNickname" class="text-xs font-medium text-amber-300">✏️ 닉네임 변경 (2~14자)</label>
-            <span class="text-[10px] text-sky-200/80">레이팅·전적·코인 유지</span>
+            <label for="inputProfileNickname" class="text-xs font-medium text-amber-300">✏️ 내 정보 설정</label>
+            <span class="text-[10px] text-sky-200/80">닉네임 변경 시 레이팅·전적·코인 유지</span>
           </div>
-          <div class="flex gap-2">
-            <input id="inputProfileNickname" type="text" maxlength="14" autocomplete="off" placeholder="새 닉네임 입력" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-medium text-sm focus:outline-none focus:border-amber-400" />
-            <button id="btnSubmitProfileNickname" type="submit" class="px-4 py-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-medium text-xs shadow transition shrink-0">변경</button>
+          <div class="space-y-2">
+            <div>
+              <label for="inputProfileNickname" class="block text-[11px] text-blue-200/90 mb-1">닉네임 (필수 · 2~14자)</label>
+              <input id="inputProfileNickname" type="text" maxlength="14" autocomplete="off" placeholder="새 닉네임 입력" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-medium text-sm focus:outline-none focus:border-amber-400" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label for="inputProfileRealName" class="block text-[11px] text-blue-200/90 mb-1">본인 이름 (선택)</label>
+                <input id="inputProfileRealName" type="text" maxlength="20" autocomplete="name" placeholder="예: 홍길동" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-blue-500/40 text-white font-medium text-sm focus:outline-none focus:border-amber-400" />
+              </div>
+              <div>
+                <label for="inputProfilePhone" class="block text-[11px] text-blue-200/90 mb-1">전화번호 (선택)</label>
+                <input id="inputProfilePhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="예: 01012345678" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-blue-500/40 text-white font-medium text-sm focus:outline-none focus:border-amber-400" />
+              </div>
+            </div>
+            <button id="btnSubmitProfileNickname" type="submit" class="w-full py-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-medium text-xs shadow transition">내 정보 저장</button>
           </div>
           <div id="profileNicknameError" class="hidden text-center text-xs font-medium text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-lg px-3 py-1.5"></div>
         </form>

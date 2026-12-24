@@ -123,6 +123,7 @@ function toPublicMember(member) {
   return {
     id: member.id,
     nickname: member.nickname,
+    realName: member.realName || '',
     isAI: Boolean(member.isAI),
     avatarId: normalizeAvatarId(member.avatarId),
     phoneMasked: member.phone ? member.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1-****-$2') : '',
@@ -382,6 +383,48 @@ async function updateMemberNickname(memberId, rawNickname) {
   return {
     token: createAuthToken(updated || { ...member, nickname: cleanNick }),
     member: toPublicMember(updated || { ...member, nickname: cleanNick }),
+  };
+}
+
+async function updateMemberProfile(memberId, { nickname, realName, phone } = {}) {
+  if (!memberId) throw new Error('로그인이 필요합니다.');
+  const member = await db.getDocById(COLLECTIONS.MEMBERS, memberId);
+  if (!member || member.isAI) throw new Error('회원 정보를 찾을 수 없습니다.');
+
+  const patch = {};
+  if (nickname !== undefined) {
+    const cleanNick = normalizeNickname(nickname);
+    if (cleanNick.length < 2 || cleanNick.length > 14) {
+      throw new Error('닉네임은 2~14자로 입력해 주세요.');
+    }
+    const nextKey = nicknameKey(cleanNick);
+    if (nextKey !== member.nicknameLower) {
+      const existing = await db.findOneByField(COLLECTIONS.MEMBERS, 'nicknameLower', nextKey);
+      if (existing && existing.id !== member.id) {
+        throw new Error('이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.');
+      }
+    }
+    patch.nickname = cleanNick;
+    patch.nicknameLower = nextKey;
+  }
+
+  if (realName !== undefined) {
+    patch.realName = String(realName || '').trim().slice(0, 20);
+  }
+
+  if (phone !== undefined) {
+    const cleanPhone = solapi.normalizePhone(phone || '');
+    if (cleanPhone && (cleanPhone.length < 10 || cleanPhone.length > 11)) {
+      throw new Error('전화번호는 숫자 10~11자리로 입력해 주세요.');
+    }
+    patch.phone = cleanPhone;
+  }
+
+  const updated = await db.updateDocById(COLLECTIONS.MEMBERS, member.id, patch);
+  const finalMember = updated || { ...member, ...patch };
+  return {
+    token: createAuthToken(finalMember),
+    member: toPublicMember(finalMember),
   };
 }
 
@@ -781,6 +824,7 @@ module.exports = {
   completeKakaoSignup,
   linkKakaoToExistingMember,
   updateMemberNickname,
+  updateMemberProfile,
   updateMemberAvatar,
   normalizeAvatarId,
   loginOrRegisterWithKakao,

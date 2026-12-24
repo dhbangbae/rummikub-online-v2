@@ -242,10 +242,14 @@ window.RummiAuth = (() => {
     const modal = document.getElementById('avatarPickerModal');
     const grid = document.getElementById('avatarPickerGrid');
     const nickInp = document.getElementById('inputProfileNickname');
+    const realNameInp = document.getElementById('inputProfileRealName');
+    const phoneInp = document.getElementById('inputProfilePhone');
     const nickErr = document.getElementById('profileNicknameError');
     if (!modal || !grid) return;
 
     if (nickInp) nickInp.value = currentMember.nickname || '';
+    if (realNameInp) realNameInp.value = currentMember.realName || '';
+    if (phoneInp) phoneInp.value = currentMember.phone || '';
     if (nickErr) { nickErr.textContent = ''; nickErr.classList.add('hidden'); }
 
     const curId = currentMember.avatarId || '';
@@ -907,12 +911,19 @@ window.RummiAuth = (() => {
     document.getElementById('btnCloseAvatarPicker')?.addEventListener('click', () => {
       document.getElementById('avatarPickerModal')?.classList.add('hidden');
     });
+    document.getElementById('inputProfilePhone')?.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 11);
+    });
     document.getElementById('profileNicknameForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const inp = document.getElementById('inputProfileNickname');
+      const realNameInp = document.getElementById('inputProfileRealName');
+      const phoneInp = document.getElementById('inputProfilePhone');
       const errEl = document.getElementById('profileNicknameError');
       const btn = document.getElementById('btnSubmitProfileNickname');
       const nickname = (inp?.value || '').trim();
+      const realName = (realNameInp?.value || '').trim();
+      const phone = (phoneInp?.value || '').replace(/[^0-9]/g, '').slice(0, 11);
       const setErr = (msg) => {
         if (!errEl) return;
         errEl.textContent = msg || '';
@@ -923,20 +934,20 @@ window.RummiAuth = (() => {
         setErr('닉네임은 2~14자로 입력해 주세요.');
         return;
       }
-      if (currentMember && nickname === currentMember.nickname) {
-        setErr('현재 사용 중인 닉네임과 동일합니다.');
+      if (phone && (phone.length < 10 || phone.length > 11)) {
+        setErr('전화번호는 숫자 10~11자리로 입력해 주세요.');
         return;
       }
       if (btn) btn.disabled = true;
       try {
-        const data = await apiFetch('/api/auth/nickname', {
+        const data = await apiFetch('/api/auth/profile', {
           method: 'POST',
-          body: JSON.stringify({ nickname }),
+          body: JSON.stringify({ nickname, realName, phone }),
         });
         saveSession(data.token, data.member);
         if (window.RummiGame) {
           window.RummiGame.enterLobbyAsAuthenticated(data.member);
-          window.RummiGame.showToast(`✅ 닉네임이 [${data.member.nickname}]으로 변경되었습니다!`, 'success');
+          window.RummiGame.showToast('✅ 내 정보(프로필)가 저장되었습니다!', 'success');
         }
       } catch (err) {
         setErr(err.message);
