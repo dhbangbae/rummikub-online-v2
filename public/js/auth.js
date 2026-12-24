@@ -945,6 +945,7 @@ window.RummiAuth = (() => {
           body: JSON.stringify({ nickname, realName, phone }),
         });
         saveSession(data.token, data.member);
+        document.getElementById('avatarPickerModal')?.classList.add('hidden');
         if (window.RummiGame) {
           window.RummiGame.enterLobbyAsAuthenticated(data.member);
           window.RummiGame.showToast('✅ 내 정보(프로필)가 저장되었습니다!', 'success');
