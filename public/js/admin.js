@@ -410,21 +410,36 @@
               <button id="btnAAddManual" class="px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-black shrink-0">추가</button>
             </div>
             <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
-              ${pending.map((a) => `
-                <div class="flex items-center justify-between p-2 rounded-xl bg-amber-500/10 border border-amber-400/35">
-                  <div><b class="text-white">${esc(a.name)}</b>${a.realName ? ` <span class="text-sky-200">(${esc(a.realName)})</span>` : ''} <span class="text-amber-300">[대기]</span> <span class="text-blue-200/70">${esc(fmtPhone(a.phone))}</span></div>
-                  <div class="flex gap-1">
-                    <button data-approve="${a.id}" class="btn-a-approve px-2 py-1 rounded bg-emerald-400 text-slate-950 font-black">승인</button>
-                    <button data-delapp="${a.id}" class="btn-a-delapp px-2 py-1 rounded bg-rose-600 text-white font-bold">삭제</button>
-                  </div>
-                </div>
-              `).join('')}
-              ${accepted.map((a) => `
-                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-950/60 border border-emerald-500/30">
-                  <div><b class="text-white">${esc(a.name)}</b>${a.realName ? ` <span class="text-sky-200">(${esc(a.realName)})</span>` : ''} <span class="text-emerald-300">[확정]</span> <span class="text-blue-200/70">${esc(fmtPhone(a.phone))}</span></div>
-                  <button data-delapp="${a.id}" class="btn-a-delapp px-2 py-1 rounded bg-rose-900/80 text-rose-100 font-bold">삭제</button>
-                </div>
-              `).join('')}
+              ${(() => {
+                const findMem = (a) => {
+                  if (a.isAI) return null;
+                  const low = String(a.name || '').trim().toLowerCase();
+                  return membersData.find((m) =>
+                    (a.memberId && m.id === a.memberId) ||
+                    String(m.nickname || '').trim().toLowerCase() === low
+                  ) || null;
+                };
+                const renderRow = (a, isPending) => {
+                  const mem = findMem(a);
+                  const rName = (a.realName || mem?.realName || '').trim();
+                  const rPhone = a.phone || mem?.phone || '';
+                  return isPending ? `
+                    <div class="flex items-center justify-between p-2 rounded-xl bg-amber-500/10 border border-amber-400/35">
+                      <div><b class="text-white">${esc(a.name)}</b> <span class="text-amber-300">[대기]</span>${rName ? ` <span class="text-sky-200 font-bold">${esc(rName)}</span>` : ''} <span class="text-blue-200/70">${esc(fmtPhone(rPhone))}</span></div>
+                      <div class="flex gap-1">
+                        <button data-approve="${a.id}" class="btn-a-approve px-2 py-1 rounded bg-emerald-400 text-slate-950 font-black">승인</button>
+                        <button data-delapp="${a.id}" class="btn-a-delapp px-2 py-1 rounded bg-rose-600 text-white font-bold">삭제</button>
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="flex items-center justify-between p-2 rounded-xl bg-slate-950/60 border border-emerald-500/30">
+                      <div><b class="text-white">${esc(a.name)}</b> <span class="text-emerald-300">[확정]</span>${rName ? ` <span class="text-sky-200 font-bold">${esc(rName)}</span>` : ''} <span class="text-blue-200/70">${esc(fmtPhone(rPhone))}</span></div>
+                      <button data-delapp="${a.id}" class="btn-a-delapp px-2 py-1 rounded bg-rose-900/80 text-rose-100 font-bold">삭제</button>
+                    </div>
+                  `;
+                };
+                return pending.map((a) => renderRow(a, true)).join('') + accepted.map((a) => renderRow(a, false)).join('');
+              })()}
             </div>
           </div>
 
