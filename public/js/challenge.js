@@ -17,6 +17,18 @@ window.RummiChallenge = (() => {
     }
   }
 
+  function formatWinnerDateTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const yy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return `${yy}.${mm}.${dd} ${hh}:${mi}`;
+  }
+
   async function loadRecentWinners() {
     const box = document.getElementById('challengeRecentWinners');
     if (!box) return;
@@ -28,12 +40,15 @@ window.RummiChallenge = (() => {
         box.innerHTML = '<div class="text-center text-[11px] text-emerald-100/70 py-2">아직 첫 번째 4연승 주인공을 기다리고 있어요! 지금 도전해 보세요 ☕</div>';
         return;
       }
-      box.innerHTML = list.slice(0, 5).map((w) => `
-        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-emerald-400/25 text-[11px]">
-          <span class="font-extrabold text-amber-200">🏆 ${esc(w.playerName)} <span class="text-emerald-200/70 font-normal">(${esc(w.phoneMasked)})</span></span>
-          <span class="text-[10px] text-emerald-300 font-bold">4연승 달성!</span>
+      box.innerHTML = list.slice(0, 5).map((w) => {
+        const dtStr = formatWinnerDateTime(w.createdAt);
+        return `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-emerald-400/25 text-[11px]">
+          <span class="font-extrabold text-amber-200 truncate">🏆 ${esc(w.playerName)}${dtStr ? ` <span class="text-[10px] text-sky-200/85 font-normal tabular-nums">${esc(dtStr)}</span>` : ''}</span>
+          <span class="text-[10px] text-emerald-300 font-bold shrink-0">4연승 달성!</span>
         </div>
-      `).join('');
+      `;
+      }).join('');
     } catch (_err) {
       box.innerHTML = '';
     }

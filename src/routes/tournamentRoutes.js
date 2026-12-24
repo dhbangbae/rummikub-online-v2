@@ -17,6 +17,7 @@ const DEFAULT_SETTINGS = {
   showPopup: false,
   popupTitle: '루미큐브 온라인 토너먼트',
   popupDate: '',
+  scheduledAt: null,
   popupLocation: '온라인 루미큐브 클럽',
   popupFee: '',
   popupContent: '',
@@ -237,6 +238,11 @@ function createTournamentRouter(io, gameManager) {
     }
 
     await broadcastTournamentUpdate();
+
+    // 1라운드 전 경기 종료 -> 자동 2라운드 추첨, 2라운드 전 경기 종료 -> 자동 결승전 추첨
+    if ((match.round === 1 || match.round === 2) && status === 'completed' && !wasAlreadyCompleted) {
+      maybeScheduleNextRoundAutoDraw(match.round);
+    }
   }
 
   if (gameManager && typeof gameManager.setTournamentSetFinishedHandler === 'function') {
@@ -540,191 +546,250 @@ function createTournamentRouter(io, gameManager) {
     }
   });
 
+  let autoDrawInFlight = false;
+
+  async function executeRoundDraw(roundNum, { autoTriggered = false } = {}) {
+    if (![1, 2, 3].includes(roundNum)) {
+      throw new Error('유효하지 않은 라운드입니다.');
+    }
+
+    const full = await getTournamentFullState();
+    const participants = full.applications.filter((a) => a.status === 'accepted');
+    const { matches, settings } = full;
+
+    const isMatchDone = (m, defaultGoal) =>
+      m.status === 'completed' || Number(m.setsPlayed || 0) >= Number(m.targetGames || defaultGoal || 4);
+
+    if (roundNum === 2) {
+      const r1Matches = matches.filter((m) => m.round === 1);
+      if (r1Matches.length === 0) {
+        throw new Error('1라운드 조추첨 및 경기가 먼저 진행되어야 합니다.');
+      }
+      if (!r1Matches.every((m) => isMatchDone(m, settings.round1Games || 4))) {
+        throw new Error('1라운드의 모든 경기가 종료된 후에 2라운드 조추첨을 할 수 있습니다.');
+      }
+    } else if (roundNum === 3) {
+      const r2Matches = matches.filter((m) => m.round === 2);
+      if (r2Matches.length === 0) {
+        throw new Error('2라운드 조추첨 및 경기가 먼저 진행되어야 합니다.');
+      }
+      if (!r2Matches.every((m) => isMatchDone(m, settings.round2Games || 4))) {
+        throw new Error('2라운드의 모든 경기가 종료된 후에 결승전 조추첨을 할 수 있습니다.');
+      }
+    }
+
+    if (participants.length < 2) {
+      throw new Error('대진 추첨을 위해 승인(확정)된 참가자가 최소 2명 이상 필요합니다.');
+    }
+
+    // 조추첨 전 AI 슬롯이 모두 고유 AI 캐릭터(최대 AI_NAMES.length명)로 정리되어 있는지 보장
+    const knownAISet = new Set(AI_NAMES);
+    const usedAINames = new Set(
+      participants.filter((u) => u.isAI && knownAISet.has(u.name)).map((u) => u.name)
+    );
+    const unusedAINames = AI_NAMES.filter((n) => !usedAINames.has(n)).sort(() => Math.random() - 0.5);
+    for (const aiUser of participants.filter((u) => u.isAI && !knownAISet.has(u.name))) {
+      const assignedName = unusedAINames.shift();
+      if (!assignedName) break;
+      aiUser.name = assignedName;
+      aiUser.nickname = assignedName;
+      await db.updateDocById(COLLECTIONS.TOURNAMENT_APPS, aiUser.id, {
+        name: assignedName,
+        nickname: assignedName,
+      });
+    }
+
+    const targetGames = getTargetGamesForRound(settings, roundNum);
+
+    if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
+      gameManager.removeTournamentRoomsForRound(roundNum);
+    }
+    await db.deleteDocsByField(COLLECTIONS.TOURNAMENT_MATCHES, 'round', roundNum);
+
+    let tables = [];
+    if (roundNum === 3) {
+      const stats = {};
+      participants.forEach((u) => {
+        stats[u.id] = { id: u.id, name: u.name, wins: 0, score: 0 };
+      });
+      matches.forEach((m) => {
+        if (m.round !== 3 && m.results) {
+          Object.entries(m.results).forEach(([uid, r]) => {
+            if (stats[uid]) {
+              stats[uid].wins += parseInt(r.wins, 10) || 0;
+              stats[uid].score += parseInt(r.score, 10) || 0;
+            }
+          });
+        }
+      });
+      const top4 = Object.values(stats)
+        .sort((a, b) => b.wins - a.wins || b.score - a.score)
+        .slice(0, 4)
+        .map((s) => participants.find((u) => u.id === s.id))
+        .filter(Boolean);
+
+      if (top4.length < 2) {
+        throw new Error('결승전을 진행할 참가자가 부족합니다.');
+      }
+      tables = [top4];
+    } else {
+      let playersPool = [...participants].sort(() => Math.random() - 0.5);
+      const N = participants.length;
+      let numG4 = 0; let numG3 = 0; let numG2 = 0; let numG1 = 0;
+      if (N === 1) numG1 = 1;
+      else if (N === 2) numG2 = 1;
+      else if (N === 5) { numG3 = 1; numG2 = 1; }
+      else {
+        numG4 = Math.floor(N / 4);
+        const rem = N % 4;
+        if (rem === 1) { numG4 -= 2; numG3 = 3; }
+        else if (rem === 2) { numG4 -= 1; numG3 = 2; }
+        else if (rem === 3) { numG3 = 1; }
+      }
+
+      const tableSizes = [];
+      for (let i = 0; i < numG4; i++) tableSizes.push(4);
+      for (let i = 0; i < numG3; i++) tableSizes.push(3);
+      for (let i = 0; i < numG2; i++) tableSizes.push(2);
+      for (let i = 0; i < numG1; i++) tableSizes.push(1);
+
+      if (roundNum === 2) {
+        const history = {};
+        participants.forEach((u) => { history[u.id] = new Set(); });
+        matches.filter((m) => m.round === 1).forEach((m) => {
+          const pIds = (m.players || []).map((p) => p.id);
+          pIds.forEach((id1) => {
+            pIds.forEach((id2) => {
+              if (id1 !== id2 && history[id1]) history[id1].add(id2);
+            });
+          });
+        });
+
+        const tempTables = Array.from({ length: tableSizes.length }, () => []);
+        for (const p of playersPool) {
+          let bestTable = -1;
+          for (let i = 0; i < tempTables.length; i++) {
+            if (tempTables[i].length < tableSizes[i]) {
+              if (!tempTables[i].some((ext) => history[p.id] && history[p.id].has(ext.id))) {
+                bestTable = i;
+                break;
+              }
+            }
+          }
+          if (bestTable === -1) {
+            bestTable = tempTables.findIndex((t, i) => t.length < tableSizes[i]);
+          }
+          if (bestTable !== -1) tempTables[bestTable].push(p);
+        }
+        playersPool = tempTables.flat();
+      }
+
+      let pIdx = 0;
+      for (const size of tableSizes) {
+        tables.push(playersPool.slice(pIdx, pIdx + size));
+        pIdx += size;
+      }
+    }
+
+    const createdMatches = [];
+    for (let i = 0; i < tables.length; i++) {
+      const playersSlim = tables[i].map((u) => ({
+        id: u.id,
+        name: u.name,
+        nickname: u.nickname || u.name,
+        memberId: u.memberId || null,
+        isAI: Boolean(u.isAI),
+      }));
+      const created = await db.createDoc(COLLECTIONS.TOURNAMENT_MATCHES, {
+        round: roundNum,
+        tableNumber: i + 1,
+        targetGames,
+        setsPlayed: 0,
+        status: 'waiting',
+        roomCode: null,
+        players: playersSlim,
+        results: {},
+      });
+      const room = gameManager.createOrEnsureTournamentRoom(created, targetGames);
+      if (room) {
+        await db.updateDocById(COLLECTIONS.TOURNAMENT_MATCHES, created.id, { roomCode: room.code });
+        created.roomCode = room.code;
+      }
+      createdMatches.push(created);
+    }
+
+    await broadcastTournamentUpdate();
+    const roundLabel = roundNum === 3 ? '결승전' : `${roundNum}라운드`;
+    if (autoTriggered && gameManager && typeof gameManager.pushLobbySystemMessage === 'function') {
+      const title = String(settings?.popupTitle || '루미큐브 온라인 토너먼트').trim();
+      const notice = roundNum === 1
+        ? `📢🏆 [${title}] 대회 시작 시간이 되어 1라운드 조추첨 및 게임방 생성이 자동으로 완료되었습니다! 열린 게임방 목록에서 내 대회방으로 입장해 주세요!`
+        : roundNum === 2
+          ? `🎉🏆 [${title}] 1라운드 모든 경기가 종료되어 2라운드 조추첨이 자동으로 완료되었습니다! 열린 게임방 목록에서 입장해 주세요!`
+          : `🔥🏆 [${title}] 2라운드 모든 경기가 종료되어 결승전 TOP4 조추첨이 자동으로 완료되었습니다!`;
+      gameManager.pushLobbySystemMessage(notice);
+    }
+    return {
+      matches: createdMatches,
+      message: `${roundLabel} 대진 추첨 및 온라인 게임방 ${createdMatches.length}개 생성 완료!`,
+    };
+  }
+
+  function maybeScheduleNextRoundAutoDraw(finishedRound) {
+    if (finishedRound !== 1 && finishedRound !== 2) return;
+    const nextRound = finishedRound + 1;
+    setTimeout(async () => {
+      if (autoDrawInFlight) return;
+      autoDrawInFlight = true;
+      try {
+        const full = await getTournamentFullState();
+        if (!full.settings.tournamentActive) return;
+        if (full.matches.some((m) => m.round === nextRound)) return;
+        const curMatches = full.matches.filter((m) => m.round === finishedRound);
+        if (curMatches.length === 0) return;
+        const defaultGoal = finishedRound === 1 ? (full.settings.round1Games || 4) : (full.settings.round2Games || 4);
+        const allDone = curMatches.every(
+          (m) => m.status === 'completed' || Number(m.setsPlayed || 0) >= Number(m.targetGames || defaultGoal)
+        );
+        if (!allDone) return;
+        await executeRoundDraw(nextRound, { autoTriggered: true });
+      } catch (err) {
+        console.error('[TournamentAutoNextRoundError]', err.message);
+      } finally {
+        autoDrawInFlight = false;
+      }
+    }, 4000);
+  }
+
+  // 예약된 대회 시작 시각(scheduledAt)이 되면 자동으로 1라운드 조추첨 및 시작
+  setInterval(async () => {
+    if (autoDrawInFlight) return;
+    try {
+      const full = await getTournamentFullState();
+      if (!full.settings.tournamentActive || !full.settings.scheduledAt) return;
+      const startMs = Date.parse(full.settings.scheduledAt);
+      if (Number.isNaN(startMs) || Date.now() < startMs) return;
+      if (full.matches.length > 0) return;
+      const accepted = full.applications.filter((a) => a.status === 'accepted');
+      if (accepted.length < 2) return;
+
+      autoDrawInFlight = true;
+      await executeRoundDraw(1, { autoTriggered: true });
+    } catch (err) {
+      console.error('[TournamentScheduledStartError]', err.message);
+    } finally {
+      autoDrawInFlight = false;
+    }
+  }, 10000).unref();
+
   // 온라인 대진 추첨 (승인된 참가자 대상 -> 추첨 즉시 각 테이블별 온라인 게임방 자동 생성!)
   router.post('/admin/draw/:round', requireAdmin, async (req, res) => {
     try {
       const roundNum = parseInt(req.params.round, 10);
-      if (![1, 2, 3].includes(roundNum)) {
-        return res.status(400).json({ error: '유효하지 않은 라운드입니다.' });
-      }
-
-      const full = await getTournamentFullState();
-      const participants = full.applications.filter((a) => a.status === 'accepted');
-      const { matches, settings } = full;
-
-      // 라운드 순차 진행 검증: 1R 완료 후 2R 추첨 가능, 2R 완료 후 결승 추첨 가능
-      const isMatchDone = (m, defaultGoal) =>
-        m.status === 'completed' || Number(m.setsPlayed || 0) >= Number(m.targetGames || defaultGoal || 4);
-
-      if (roundNum === 2) {
-        const r1Matches = matches.filter((m) => m.round === 1);
-        if (r1Matches.length === 0) {
-          return res.status(400).json({ error: '1라운드 조추첨 및 경기가 먼저 진행되어야 합니다.' });
-        }
-        if (!r1Matches.every((m) => isMatchDone(m, settings.round1Games || 4))) {
-          return res.status(400).json({ error: '1라운드의 모든 경기가 종료된 후에 2라운드 조추첨을 할 수 있습니다.' });
-        }
-      } else if (roundNum === 3) {
-        const r2Matches = matches.filter((m) => m.round === 2);
-        if (r2Matches.length === 0) {
-          return res.status(400).json({ error: '2라운드 조추첨 및 경기가 먼저 진행되어야 합니다.' });
-        }
-        if (!r2Matches.every((m) => isMatchDone(m, settings.round2Games || 4))) {
-          return res.status(400).json({ error: '2라운드의 모든 경기가 종료된 후에 결승전 조추첨을 할 수 있습니다.' });
-        }
-      }
-
-      if (participants.length < 2) {
-        return res.status(400).json({ error: '대진 추첨을 위해 승인(확정)된 참가자가 최소 2명 이상 필요합니다.' });
-      }
-
-      // 조추첨 전 AI 슬롯이 모두 고유 AI 캐릭터(최대 AI_NAMES.length명)로 정리되어 있는지 보장
-      const knownAISet = new Set(AI_NAMES);
-      const usedAINames = new Set(
-        participants.filter((u) => u.isAI && knownAISet.has(u.name)).map((u) => u.name)
-      );
-      const unusedAINames = AI_NAMES.filter((n) => !usedAINames.has(n)).sort(() => Math.random() - 0.5);
-      for (const aiUser of participants.filter((u) => u.isAI && !knownAISet.has(u.name))) {
-        const assignedName = unusedAINames.shift();
-        if (!assignedName) break;
-        aiUser.name = assignedName;
-        aiUser.nickname = assignedName;
-        await db.updateDocById(COLLECTIONS.TOURNAMENT_APPS, aiUser.id, {
-          name: assignedName,
-          nickname: assignedName,
-        });
-      }
-
-      const targetGames = getTargetGamesForRound(settings, roundNum);
-
-      // 기존 해당 라운드 게임방 정리 및 DB 삭제
-      if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
-        gameManager.removeTournamentRoomsForRound(roundNum);
-      }
-      await db.deleteDocsByField(COLLECTIONS.TOURNAMENT_MATCHES, 'round', roundNum);
-
-      let tables = [];
-
-      if (roundNum === 3) {
-        const stats = {};
-        participants.forEach((u) => {
-          stats[u.id] = { id: u.id, name: u.name, wins: 0, score: 0 };
-        });
-        matches.forEach((m) => {
-          if (m.round !== 3 && m.results) {
-            Object.entries(m.results).forEach(([uid, r]) => {
-              if (stats[uid]) {
-                stats[uid].wins += parseInt(r.wins, 10) || 0;
-                stats[uid].score += parseInt(r.score, 10) || 0;
-              }
-            });
-          }
-        });
-        const top4 = Object.values(stats)
-          .sort((a, b) => b.wins - a.wins || b.score - a.score)
-          .slice(0, 4)
-          .map((s) => participants.find((u) => u.id === s.id))
-          .filter(Boolean);
-
-        if (top4.length < 2) {
-          return res.status(400).json({ error: '결승전을 진행할 참가자가 부족합니다.' });
-        }
-        tables = [top4];
-      } else {
-        let playersPool = [...participants].sort(() => Math.random() - 0.5);
-        const N = participants.length;
-        let numG4 = 0; let numG3 = 0; let numG2 = 0; let numG1 = 0;
-        if (N === 1) numG1 = 1;
-        else if (N === 2) numG2 = 1;
-        else if (N === 5) { numG3 = 1; numG2 = 1; }
-        else {
-          numG4 = Math.floor(N / 4);
-          const rem = N % 4;
-          if (rem === 1) { numG4 -= 2; numG3 = 3; }
-          else if (rem === 2) { numG4 -= 1; numG3 = 2; }
-          else if (rem === 3) { numG3 = 1; }
-        }
-
-        const tableSizes = [];
-        for (let i = 0; i < numG4; i++) tableSizes.push(4);
-        for (let i = 0; i < numG3; i++) tableSizes.push(3);
-        for (let i = 0; i < numG2; i++) tableSizes.push(2);
-        for (let i = 0; i < numG1; i++) tableSizes.push(1);
-
-        if (roundNum === 2) {
-          const history = {};
-          participants.forEach((u) => { history[u.id] = new Set(); });
-          matches.filter((m) => m.round === 1).forEach((m) => {
-            const pIds = (m.players || []).map((p) => p.id);
-            pIds.forEach((id1) => {
-              pIds.forEach((id2) => {
-                if (id1 !== id2 && history[id1]) history[id1].add(id2);
-              });
-            });
-          });
-
-          const tempTables = Array.from({ length: tableSizes.length }, () => []);
-          for (const p of playersPool) {
-            let bestTable = -1;
-            for (let i = 0; i < tempTables.length; i++) {
-              if (tempTables[i].length < tableSizes[i]) {
-                if (!tempTables[i].some((ext) => history[p.id] && history[p.id].has(ext.id))) {
-                  bestTable = i;
-                  break;
-                }
-              }
-            }
-            if (bestTable === -1) {
-              bestTable = tempTables.findIndex((t, i) => t.length < tableSizes[i]);
-            }
-            if (bestTable !== -1) tempTables[bestTable].push(p);
-          }
-          playersPool = tempTables.flat();
-        }
-
-        let pIdx = 0;
-        for (const size of tableSizes) {
-          tables.push(playersPool.slice(pIdx, pIdx + size));
-          pIdx += size;
-        }
-      }
-
-      const createdMatches = [];
-      for (let i = 0; i < tables.length; i++) {
-        const playersSlim = tables[i].map((u) => ({
-          id: u.id,
-          name: u.name,
-          nickname: u.nickname || u.name,
-          memberId: u.memberId || null,
-          isAI: Boolean(u.isAI),
-        }));
-        const created = await db.createDoc(COLLECTIONS.TOURNAMENT_MATCHES, {
-          round: roundNum,
-          tableNumber: i + 1,
-          targetGames,
-          setsPlayed: 0,
-          status: 'waiting',
-          roomCode: null,
-          players: playersSlim,
-          results: {},
-        });
-        const room = gameManager.createOrEnsureTournamentRoom(created, targetGames);
-        if (room) {
-          await db.updateDocById(COLLECTIONS.TOURNAMENT_MATCHES, created.id, { roomCode: room.code });
-          created.roomCode = room.code;
-        }
-        createdMatches.push(created);
-      }
-
-      await broadcastTournamentUpdate();
-      const roundLabel = roundNum === 3 ? '결승전' : `${roundNum}라운드`;
-      res.json({
-        ok: true,
-        matches: createdMatches,
-        message: `${roundLabel} 대진 추첨 및 온라인 게임방 ${createdMatches.length}개 생성 완료!`,
-      });
+      const result = await executeRoundDraw(roundNum, { autoTriggered: false });
+      res.json({ ok: true, ...result });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      res.status(400).json({ error: err.message });
     }
   });
 
@@ -783,6 +848,9 @@ function createTournamentRouter(io, gameManager) {
         await finalizeFinalsChampionIfCompleted(match, results, full.settings);
       }
       await broadcastTournamentUpdate();
+      if ((match.round === 1 || match.round === 2) && patch.status === 'completed' && match.status !== 'completed') {
+        maybeScheduleNextRoundAutoDraw(match.round);
+      }
       res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: err.message });

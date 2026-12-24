@@ -320,6 +320,27 @@
       </div>
     `;
 
+    let schedDay = '';
+    let schedHour = '20';
+    let schedMin = '00';
+    if (s.scheduledAt) {
+      const d = new Date(s.scheduledAt);
+      if (!Number.isNaN(d.getTime())) {
+        const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+        schedDay = `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, '0')}-${String(kst.getUTCDate()).padStart(2, '0')}`;
+        schedHour = String(kst.getUTCHours()).padStart(2, '0');
+        schedMin = String(kst.getUTCMinutes()).padStart(2, '0');
+      }
+    }
+    const hourOpts = Array.from({ length: 24 }, (_, h) => {
+      const hh = String(h).padStart(2, '0');
+      return `<option value="${hh}" ${hh === schedHour ? 'selected' : ''}>${hh}시</option>`;
+    }).join('');
+    const minOpts = Array.from({ length: 60 }, (_, m) => {
+      const mm = String(m).padStart(2, '0');
+      return `<option value="${mm}" ${mm === schedMin ? 'selected' : ''}>${mm}분</option>`;
+    }).join('');
+
     area.innerHTML = `
       <div class="space-y-4 text-xs">
         <div class="p-4 rounded-2xl ${s.tournamentActive ? 'bg-emerald-950/60 border-emerald-400/60' : 'bg-rose-950/45 border-rose-400/50'} border flex items-center justify-between gap-3 flex-wrap">
@@ -352,8 +373,13 @@
               <input id="aNoticeTitle" type="text" value="${esc(s.popupTitle || '루미큐브 온라인 토너먼트')}" placeholder="예: 제1회 루미큐브 클럽 온라인 대회" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold outline-none focus:border-amber-400" />
             </div>
             <div>
-              <label class="text-[11px] font-bold text-blue-200">일시</label>
-              <input id="aNoticeDate" type="text" value="${esc(s.popupDate || '')}" placeholder="예: 12월 27일(일) 오후 8시" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold outline-none focus:border-amber-400" />
+              <label class="text-[11px] font-bold text-blue-200">대회 시작 일시 (설정 시각 자동 시작)</label>
+              <div class="flex items-center gap-1.5 mt-1">
+                <input id="aNoticeDateDay" type="date" value="${esc(schedDay)}" class="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400" />
+                <select id="aNoticeDateHour" class="w-16 px-1.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400">${hourOpts}</select>
+                <select id="aNoticeDateMin" class="w-16 px-1.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400">${minOpts}</select>
+              </div>
+              <div class="text-[10px] text-sky-300/80 mt-1">${s.scheduledAt ? `⏰ 예약됨: ${esc(s.popupDate || s.scheduledAt)}` : '날짜 선택 시 해당 시각에 1라운드 자동 조추첨·시작'}</div>
             </div>
             <div>
               <label class="text-[11px] font-bold text-blue-200">참가인원 안내 (비워두면 정원 자동 표시)</label>
@@ -570,6 +596,25 @@
 
     const saveTournamentSettingsAndNotice = async (msg = '대회 설정 및 공지 저장 완료!') => {
       try {
+        const dayVal = (document.getElementById('aNoticeDateDay')?.value || '').trim();
+        const hourVal = (document.getElementById('aNoticeDateHour')?.value || '20').padStart(2, '0');
+        const minVal = (document.getElementById('aNoticeDateMin')?.value || '00').padStart(2, '0');
+        let scheduledAt = null;
+        let popupDate = '';
+        if (dayVal) {
+          scheduledAt = `${dayVal}T${hourVal}:${minVal}:00+09:00`;
+          const parsed = new Date(scheduledAt);
+          if (!Number.isNaN(parsed.getTime())) {
+            const dows = ['일', '월', '화', '수', '목', '금', '토'];
+            const kst = new Date(parsed.getTime() + 9 * 60 * 60 * 1000);
+            const y = kst.getUTCFullYear();
+            const mo = String(kst.getUTCMonth() + 1).padStart(2, '0');
+            const da = String(kst.getUTCDate()).padStart(2, '0');
+            const dow = dows[kst.getUTCDay()];
+            popupDate = `${y}.${mo}.${da}(${dow}) ${hourVal}:${minVal}`;
+          }
+        }
+
         await api('/api/tournament/admin/settings', {
           method: 'PUT',
           body: JSON.stringify({
@@ -578,7 +623,8 @@
             round2Games: parseInt(document.getElementById('aR2')?.value, 10) || 4,
             finalGames: parseInt(document.getElementById('aFin')?.value, 10) || 1,
             popupTitle: (document.getElementById('aNoticeTitle')?.value || '').trim(),
-            popupDate: (document.getElementById('aNoticeDate')?.value || '').trim(),
+            popupDate,
+            scheduledAt,
             noticeCapacity: (document.getElementById('aNoticeCapacity')?.value || '').trim(),
             popupContent: (document.getElementById('aNoticeContent')?.value || '').trim(),
             showPopup: Boolean(document.getElementById('aNoticeShowPopup')?.checked),

@@ -370,6 +370,11 @@ function getPublicRoomsList() {
       challengeStreak: room.isChallengeRoom ? Number(room.challengeStreak || 0) : 0,
       isTournamentRoom: Boolean(room.isTournamentRoom),
       tournamentLabel: room.tournamentMeta ? `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블` : null,
+      tournamentAssignedPlayers: room.isTournamentRoom && room.tournamentMeta && Array.isArray(room.tournamentMeta.allowedPlayers)
+        ? room.tournamentMeta.allowedPlayers
+            .filter((ap) => !ap.isAI)
+            .map((ap) => ({ name: ap.name, nickname: ap.nickname || '', memberId: ap.memberId || null }))
+        : [],
       hostName: room.isTournamentRoom && room.tournamentMeta
         ? `🏆 ${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블`
         : (host ? host.name : '방장'),

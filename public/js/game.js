@@ -661,12 +661,34 @@
           return;
         }
 
-        lobbyRoomsData.forEach((r) => {
+        const myMember = window.RummiAuth ? window.RummiAuth.getMember() : null;
+        const myMemberId = myMember ? myMember.id : null;
+        const myLowerName = String((myMember && myMember.nickname) || myPlayerName || '').trim().toLowerCase();
+
+        const isMyAssignedTournamentRoom = (r) => {
+          if (!r || !r.isTournamentRoom || !Array.isArray(r.tournamentAssignedPlayers)) return false;
+          return r.tournamentAssignedPlayers.some((ap) => {
+            if (myMemberId && ap.memberId && ap.memberId === myMemberId) return true;
+            return myLowerName && (
+              String(ap.name || '').trim().toLowerCase() === myLowerName ||
+              String(ap.nickname || '').trim().toLowerCase() === myLowerName
+            );
+          });
+        };
+
+        const sortedRooms = [...lobbyRoomsData].sort((a, b) => {
+          const aMine = isMyAssignedTournamentRoom(a) ? 1 : 0;
+          const bMine = isMyAssignedTournamentRoom(b) ? 1 : 0;
+          return bMine - aMine;
+        });
+
+        sortedRooms.forEach((r) => {
           const isWaiting = r.phase === 'waiting', isFull = r.playerCount >= r.maxPlayers;
           const isChallenge = Boolean(r.isChallengeRoom);
+          const isMyTournament = isMyAssignedTournamentRoom(r);
           const canRejoin = !isWaiting && ((r.rejoinablePlayers || []).some((p) => p.sessionId === sessionId || p.name === myPlayerName) || (r.activePlayerSessionIds || []).includes(sessionId));
-          const canJoin = isWaiting && !isFull && !isChallenge;
-          const canSpectate = !isWaiting && !canRejoin;
+          const canJoin = isWaiting && !isChallenge && (r.isTournamentRoom ? isMyTournament : !isFull);
+          const canSpectate = (!isWaiting && !canRejoin) || (r.isTournamentRoom && isWaiting && !isMyTournament);
           const canEnter = canRejoin || canJoin || canSpectate;
           const specNote = r.spectatorCount > 0 ? ` · 👀${r.spectatorCount}` : '';
           const modeTag = isChallenge
@@ -685,28 +707,37 @@
             }
           }
           const roomTitleText = r.isTournamentRoom ? escapeHtml(r.hostName) : `${escapeHtml(r.hostName)}님의 방`;
+          const myTournamentTag = isMyTournament
+            ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-950 font-black text-[9px] leading-none shrink-0 animate-pulse">⭐ 내 대회방</span>'
+            : '';
           const row = document.createElement('button');
           row.type = 'button';
           row.disabled = !canEnter;
           row.className = `w-full text-left flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border transition ${
             canEnter
-              ? (isChallenge
-                ? 'bg-emerald-950/65 hover:bg-emerald-900/70 border-emerald-400/45 hover:border-amber-300/70 cursor-pointer active:scale-[0.99]'
-                : 'bg-slate-950/60 hover:bg-blue-900/65 border-blue-500/35 hover:border-amber-400/65 cursor-pointer active:scale-[0.99]')
+              ? (isMyTournament
+                ? 'bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-emerald-500/20 hover:from-amber-500/35 hover:to-emerald-500/30 border-2 border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.45)] cursor-pointer active:scale-[0.99]'
+                : isChallenge
+                  ? 'bg-emerald-950/65 hover:bg-emerald-900/70 border-emerald-400/45 hover:border-amber-300/70 cursor-pointer active:scale-[0.99]'
+                  : 'bg-slate-950/60 hover:bg-blue-900/65 border-blue-500/35 hover:border-amber-400/65 cursor-pointer active:scale-[0.99]')
               : 'bg-slate-950/40 border-slate-700/40 opacity-65 cursor-not-allowed'
           }`;
-          const actionBadgeCls = canRejoin
-            ? 'bg-amber-400 text-slate-950'
-            : canJoin
-              ? 'bg-emerald-400 text-slate-950'
-              : canSpectate
-                ? 'bg-sky-400 text-slate-950'
-                : 'bg-slate-800 text-slate-400';
-          const actionLabel = canRejoin ? '이어하기' : canJoin ? '참여' : canSpectate ? '👀 관전' : '만원';
+          const actionBadgeCls = isMyTournament
+            ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black shadow'
+            : canRejoin
+              ? 'bg-amber-400 text-slate-950'
+              : canJoin
+                ? 'bg-emerald-400 text-slate-950'
+                : canSpectate
+                  ? 'bg-sky-400 text-slate-950'
+                  : 'bg-slate-800 text-slate-400';
+          const actionLabel = isMyTournament
+            ? (canRejoin ? '🎮 재입장' : '🎮 입장하기')
+            : (canRejoin ? '이어하기' : canJoin ? '참여' : canSpectate ? '👀 관전' : '만원');
           row.innerHTML = `
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded ${isChallenge ? 'bg-emerald-400/20 border-emerald-400/55 text-emerald-200' : 'bg-amber-400/20 border-amber-400/50 text-amber-300'} border font-medium text-[10px] tracking-wider shrink-0">${escapeHtml(r.code)}</span><span class="font-medium text-xs text-white truncate">${roomTitleText}</span></div>
-              <div class="text-[10px] ${isChallenge ? 'text-emerald-200/85' : 'text-blue-200/75'} mt-0.5 truncate">${modeTag}${phaseStatusText} · ${r.playerCount}/${r.maxPlayers}명${specNote}</div>
+              <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded ${isMyTournament ? 'bg-amber-300 text-slate-950 border-amber-200 font-black' : (isChallenge ? 'bg-emerald-400/20 border-emerald-400/55 text-emerald-200' : 'bg-amber-400/20 border-amber-400/50 text-amber-300')} border font-medium text-[10px] tracking-wider shrink-0">${escapeHtml(r.code)}</span>${myTournamentTag}<span class="font-medium text-xs ${isMyTournament ? 'text-amber-100' : 'text-white'} truncate">${roomTitleText}</span></div>
+              <div class="text-[10px] ${isMyTournament ? 'text-amber-200/90' : (isChallenge ? 'text-emerald-200/85' : 'text-blue-200/75')} mt-0.5 truncate">${modeTag}${phaseStatusText} · ${r.playerCount}/${r.maxPlayers}명${specNote}</div>
             </div>
             <span class="px-2 py-1 rounded-lg text-[11px] font-medium shrink-0 ${actionBadgeCls}">${actionLabel}</span>
           `;
