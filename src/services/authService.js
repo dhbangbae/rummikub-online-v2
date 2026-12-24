@@ -649,6 +649,21 @@ async function getLeaderboard(limit = 50) {
 async function recordGameHistory(entry) {
   if (!entry) return null;
   const now = new Date();
+  const replay = entry.replay && Array.isArray(entry.replay.frames) && entry.replay.frames.length > 0
+    ? entry.replay
+    : null;
+  let replayFramesJson = null;
+  if (replay) {
+    try {
+      const serialized = JSON.stringify(replay.frames);
+      if (serialized.length <= 750000) {
+        replayFramesJson = serialized;
+      }
+    } catch (_e) {
+      replayFramesJson = null;
+    }
+  }
+  const hasReplay = Boolean(replay && replayFramesJson);
   const payload = {
     roomCode: String(entry.roomCode || '----'),
     gameMode: entry.gameMode || 'practice', // 'challenge' | 'practice' | 'tournament'
@@ -662,8 +677,55 @@ async function recordGameHistory(entry) {
     challengeStreak: entry.gameMode === 'challenge' ? Number(entry.challengeStreak || 0) : null,
     participantMemberIds: Array.isArray(entry.participantMemberIds) ? entry.participantMemberIds : [],
     rows: Array.isArray(entry.rows) ? entry.rows : [],
+    hasReplay,
   };
-  return db.createDoc(COLLECTIONS.GAME_HISTORY, payload);
+  const created = await db.createDoc(COLLECTIONS.GAME_HISTORY, payload);
+  if (hasReplay && created && created.id) {
+    try {
+      await db.createDoc(
+        COLLECTIONS.GAME_REPLAYS,
+        {
+          historyId: created.id,
+          roomCode: payload.roomCode,
+          gameMode: payload.gameMode,
+          setNumber: payload.setNumber,
+          playedAt: payload.playedAt,
+          winnerName: payload.winnerName,
+          players: Array.isArray(replay.players) ? replay.players : [],
+          frameCount: replay.frames.length,
+          framesJson: replayFramesJson,
+        },
+        created.id
+      );
+    } catch (repErr) {
+      console.error('[GameReplaySaveError]', repErr);
+    }
+  }
+  return created;
+}
+
+async function getGameReplay(historyId) {
+  if (!historyId) return null;
+  const doc = await db.getDocById(COLLECTIONS.GAME_REPLAYS, String(historyId));
+  if (!doc) return null;
+  let frames = [];
+  if (typeof doc.framesJson === 'string') {
+    try {
+      frames = JSON.parse(doc.framesJson);
+    } catch (_e) {
+      frames = [];
+    }
+  }
+  return {
+    id: doc.id,
+    roomCode: doc.roomCode || '----',
+    gameMode: doc.gameMode || 'practice',
+    setNumber: Number(doc.setNumber || 1),
+    playedAt: doc.playedAt || null,
+    winnerName: doc.winnerName || '',
+    players: Array.isArray(doc.players) ? doc.players : [],
+    frames: Array.isArray(frames) ? frames : [],
+  };
 }
 
 /**
@@ -729,4 +791,5 @@ module.exports = {
   getLeaderboard,
   recordGameHistory,
   getGameHistory,
+  getGameReplay,
 };

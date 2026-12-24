@@ -531,6 +531,10 @@ window.RummiAuth = (() => {
           `;
         }).join('');
 
+        const replayBtnHtml = rec.hasReplay
+          ? `<button type="button" data-replay-id="${escapeHtml(rec.id)}" class="btn-open-replay px-2 py-0.5 rounded-lg bg-sky-500/25 hover:bg-sky-400/35 border border-sky-400/60 text-sky-200 text-[10px] transition cursor-pointer">▶ 리플레이</button>`
+          : '';
+
         return `
           <div class="rounded-xl bg-blue-950/65 border border-blue-500/35 p-3 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -538,13 +542,25 @@ window.RummiAuth = (() => {
                 ${modeBadgeHtml}
                 <span class="text-[10px] text-blue-200/75">방 ${escapeHtml(rec.roomCode)} · ${rec.setNumber || 1}세트</span>
               </div>
-              <span class="text-[10px] text-blue-300/70 tabular-nums">${formatHistoryDate(rec.playedAt)}</span>
+              <div class="flex items-center gap-1.5">
+                ${replayBtnHtml}
+                <span class="text-[10px] text-blue-300/70 tabular-nums">${formatHistoryDate(rec.playedAt)}</span>
+              </div>
             </div>
             <div class="text-xs text-amber-200">🏆 승자: ${escapeHtml(rec.winnerName)}${gainText}</div>
             <div class="pt-1 border-t border-blue-500/20 space-y-0.5">${rowsHtml}</div>
           </div>
         `;
       }).join('');
+
+      listEl.querySelectorAll('.btn-open-replay').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.replayId;
+          if (id && window.RummiGame && typeof window.RummiGame.openReplayById === 'function') {
+            window.RummiGame.openReplayById(id);
+          }
+        });
+      });
 
       document.getElementById('btnClearTargetMemberHistory')?.addEventListener('click', () => {
         historyTargetMember = null;

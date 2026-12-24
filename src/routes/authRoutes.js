@@ -284,6 +284,19 @@ function createAuthRouter() {
     }
   });
 
+  // 경기 리플레이 데이터 조회
+  router.get('/history/:id/replay', async (req, res) => {
+    try {
+      const replay = await authService.getGameReplay(req.params.id);
+      if (!replay || !Array.isArray(replay.frames) || replay.frames.length === 0) {
+        return res.status(404).json({ error: '이 경기의 리플레이 데이터가 없습니다.' });
+      }
+      res.json({ ok: true, replay });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   return router;
 }
 
