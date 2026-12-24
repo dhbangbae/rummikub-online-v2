@@ -161,7 +161,7 @@ window.RummiTournament = (() => {
         <h3 class="text-lg sm:text-xl font-black text-amber-300">${esc(tState.settings.popupTitle || '루미큐브 온라인 토너먼트')}</h3>
         <div class="flex flex-wrap justify-center gap-1.5 text-xs font-bold text-sky-200 mt-2">
           ${tState.settings.popupDate ? `<span class="px-2.5 py-1 rounded-full bg-blue-950/80 border border-blue-400/40">📅 ${esc(tState.settings.popupDate)}</span>` : ''}
-          <span class="px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-400/40 text-emerald-200">👥 ${totalConfirmed} / ${maxCap}명 (유저 ${humanCnt} + AI ${aiCnt}${noticeCapCustom ? ` · ${esc(noticeCapCustom)}` : ''})</span>
+          <span class="px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-400/40 text-emerald-200">👥 ${humanCnt} / ${maxCap}명 (유저 ${humanCnt} + AI ${aiCnt}${noticeCapCustom ? ` · ${esc(noticeCapCustom)}` : ''})</span>
         </div>
         ${tState.settings.popupContent ? `<p class="text-xs sm:text-sm text-blue-100 whitespace-pre-line leading-relaxed mt-3 bg-slate-950/50 rounded-xl p-3 border border-blue-500/30 text-left">${esc(tState.settings.popupContent)}</p>` : ''}
       `;
@@ -316,7 +316,7 @@ window.RummiTournament = (() => {
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span class="px-2.5 py-1 rounded-xl bg-slate-950/65 border border-sky-400/35 text-sky-200">📅 일시: <b class="text-white">${esc(noticeDate || '추후 공지')}</b></span>
-            <span class="px-2.5 py-1 rounded-xl bg-slate-950/65 border border-emerald-400/35 text-emerald-200">👥 참가인원: <b class="text-white">${totalConfirmed} / ${maxCap}명</b> <span class="text-[11px] text-emerald-200/80">(유저 ${humanAcceptedList.length} + AI ${aiAcceptedList.length}${noticeCapacityCustom ? ` · ${esc(noticeCapacityCustom)}` : ''})</span></span>
+            <span class="px-2.5 py-1 rounded-xl bg-slate-950/65 border border-emerald-400/35 text-emerald-200">👥 참가인원: <b class="text-white">${humanAcceptedList.length} / ${maxCap}명</b> <span class="text-[11px] text-emerald-200/80">(유저 ${humanAcceptedList.length} + AI ${aiAcceptedList.length}${noticeCapacityCustom ? ` · ${esc(noticeCapacityCustom)}` : ''})</span></span>
           </div>
           ${noticeContent ? `
             <div class="p-3 rounded-xl bg-slate-950/55 border border-blue-400/25 text-xs text-blue-100 whitespace-pre-line leading-relaxed">${esc(noticeContent)}</div>
@@ -329,7 +329,7 @@ window.RummiTournament = (() => {
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-black text-amber-300">📝 온라인 토너먼트 참가 신청</h3>
             <span class="px-2 py-0.5 rounded-full bg-slate-950/70 border border-amber-400/40 text-[11px] font-bold text-amber-200">
-              ${totalConfirmed} / ${maxCap}명 (유저 ${humanAcceptedList.length} + AI ${aiAcceptedList.length})
+              ${humanAcceptedList.length} / ${maxCap}명 (유저 ${humanAcceptedList.length} + AI ${aiAcceptedList.length})
             </span>
           </div>
           <p class="text-[11px] text-blue-200/80 leading-relaxed">
