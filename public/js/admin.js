@@ -514,6 +514,43 @@
           </div>
         </div>
 
+        <!-- 토너먼트 명예의 전당 관리 (삭제 가능) -->
+        ${(() => {
+          const hofItems = (historyData || [])
+            .filter((h) => h && h.type === 'hall_of_fame' && h.championName)
+            .sort((a, b) => new Date(b.playedAt || b.savedAt || b.createdAt || 0) - new Date(a.playedAt || a.savedAt || a.createdAt || 0));
+          return `
+            <div class="p-4 rounded-2xl bg-[#0b2047] border border-amber-400/45 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-black text-sm text-amber-300">🏛️ 토너먼트 명예의 전당 관리 (${hofItems.length}건)</div>
+                <span class="text-[11px] text-blue-200/70">삭제 시 사용자 명예의 전당에서도 즉시 제거됩니다.</span>
+              </div>
+              ${hofItems.length === 0
+                ? '<div class="p-4 text-center text-xs text-blue-200/60 rounded-xl bg-slate-950/50 border border-blue-500/20">등재된 명예의 전당 기록이 없습니다.</div>'
+                : `<div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                    ${hofItems.map((h) => {
+                      const d = h.playedAt || h.savedAt || h.createdAt;
+                      const dateStr = d && !Number.isNaN(new Date(d).getTime())
+                        ? new Date(d).toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+                        : '-';
+                      const scoreSign = Number(h.championScore || 0) > 0 ? `+${h.championScore}` : `${Number(h.championScore || 0)}`;
+                      const opps = Array.isArray(h.finalists) ? h.finalists.slice(1).map((f) => f.name).join(', ') : '';
+                      return `
+                        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/65 border border-amber-400/30">
+                          <div class="min-w-0">
+                            <div class="text-xs font-bold text-white truncate">👑 <span class="text-amber-300">${esc(h.championName)}</span> <span class="text-emerald-300">(${Number(h.championWins || 0)}승 · ${scoreSign}점)</span> · <span class="text-sky-200">${esc(h.title || '루미큐브 온라인 토너먼트')}</span></div>
+                            <div class="text-[10px] text-blue-200/70 truncate mt-0.5">${dateStr}${opps ? ` · 결승 상대: ${esc(opps)}` : ''}</div>
+                          </div>
+                          <button type="button" data-del-hof="${esc(h.id)}" data-hof-champ="${esc(h.championName)}" class="btn-del-hof px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 font-bold text-[11px] shrink-0">삭제</button>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>`
+              }
+            </div>
+          `;
+        })()}
+
         ${matches.length > 0 ? `
           <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 space-y-3">
             <div class="font-black text-sm text-emerald-300">✏️ 테이블별 결과 및 스코어 수동 수정</div>
@@ -697,6 +734,15 @@
       if (!confirm(`${b.dataset.draw === '3' ? '결승전' : `${b.dataset.draw}라운드`} 대진을 추첨하시겠습니까?`)) return;
       try { const res = await api(`/api/tournament/admin/draw/${b.dataset.draw}`, { method: 'POST' }); showToast(res.message); loadAllData(); }
       catch (err) { showToast(err.message, true); }
+    }));
+
+    area.querySelectorAll('.btn-del-hof').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm(`[${b.dataset.hofChamp}]님의 명예의 전당 기록을 삭제하시겠습니까?`)) return;
+      try {
+        await api(`/api/tournament/admin/history/${b.dataset.delHof}`, { method: 'DELETE' });
+        showToast('명예의 전당 기록이 삭제되었습니다.');
+        loadAllData();
+      } catch (err) { showToast(err.message, true); }
     }));
 
     const saveTournamentSettingsAndNotice = async (msg = '토너먼트 설정 및 공지 저장 완료!') => {

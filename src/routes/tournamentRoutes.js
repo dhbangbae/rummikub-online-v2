@@ -1041,6 +1041,7 @@ function createTournamentRouter(io, gameManager) {
   router.delete('/admin/history/:id', requireAdmin, async (req, res) => {
     try {
       await db.deleteDocById(COLLECTIONS.TOURNAMENT_HISTORY, req.params.id);
+      await broadcastTournamentUpdate();
       res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: err.message });
