@@ -47,6 +47,7 @@ function createAdminRouter() {
           nickname: m.nickname || '',
           realName: m.realName || '',
           phone: m.phone || '',
+          isAI: Boolean(m.isAI),
           level: Number(m.level || INITIAL_LEVEL),
           coins: Math.max(0, Number(m.coins ?? INITIAL_COINS)),
           wins: Number(m.wins || 0),

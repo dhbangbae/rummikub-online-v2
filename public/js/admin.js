@@ -410,7 +410,12 @@
                   const appliedIds = new Set(apps.filter((a) => !a.isAI && a.memberId).map((a) => a.memberId));
                   const appliedNicks = new Set(apps.filter((a) => !a.isAI).map((a) => String(a.name || '').trim().toLowerCase()));
                   const avail = membersData
-                    .filter((m) => !appliedIds.has(m.id) && !appliedNicks.has(String(m.nickname || '').trim().toLowerCase()))
+                    .filter((m) =>
+                      !m.isAI &&
+                      !String(m.id || '').startsWith('ai_') &&
+                      !appliedIds.has(m.id) &&
+                      !appliedNicks.has(String(m.nickname || '').trim().toLowerCase())
+                    )
                     .sort((a, b) => String(a.nickname || '').localeCompare(String(b.nickname || ''), 'ko'));
                   return avail.map((m) => {
                     const extras = [m.realName, m.phone ? fmtPhone(m.phone) : ''].filter(Boolean).join(' · ');
