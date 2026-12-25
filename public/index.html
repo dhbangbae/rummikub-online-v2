@@ -235,13 +235,19 @@
 
         <div class="flex items-center gap-2 text-[10px] text-blue-300/60">
           <div class="flex-1 h-px bg-blue-400/25"></div>
-          <span>기존 회원 로그인</span>
+          <span>카톡 미사용자 · 일반 회원</span>
           <div class="flex-1 h-px bg-blue-400/25"></div>
         </div>
 
+        <!-- 로그인 / 휴대폰 인증 회원가입 탭 -->
+        <div class="flex gap-1.5 p-1 rounded-xl bg-slate-950/65 border border-blue-500/35">
+          <button id="authTabBtn_login" type="button" class="flex-1 py-2 rounded-xl font-black text-xs transition auth-tab-active">🔑 회원 로그인</button>
+          <button id="authTabBtn_signup" type="button" class="flex-1 py-2 rounded-xl font-bold text-xs transition auth-tab-idle hover:bg-blue-900/70">📱 휴대폰 회원가입</button>
+        </div>
+
         <!-- 기존 회원 로그인 -->
-        <form id="memberLoginForm" class="space-y-3">
-          <div id="authPanel_login" class="space-y-3">
+        <div id="authPanel_login">
+          <form id="memberLoginForm" class="space-y-3">
             <div>
               <label for="inputLoginId" class="block text-[11px] font-bold text-blue-200 mb-1">닉네임 또는 전화번호</label>
               <input id="inputLoginId" type="text" placeholder="닉네임 또는 01012345678" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
@@ -250,9 +256,45 @@
               <label for="inputLoginPassword" class="block text-[11px] font-bold text-blue-200 mb-1">비밀번호</label>
               <input id="inputLoginPassword" type="password" placeholder="비밀번호 입력" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
             </div>
-            <button id="btnMemberLogin" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">🔑 기존 회원 로그인</button>
-          </div>
-        </form>
+            <button id="btnMemberLogin" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">🔑 회원 로그인</button>
+          </form>
+        </div>
+
+        <!-- 휴대폰 문자 인증 회원가입 -->
+        <div id="authPanel_signup" class="hidden">
+          <form id="memberSignupForm" class="space-y-2.5">
+            <div>
+              <label for="inputSignupNickname" class="block text-[11px] font-bold text-blue-200 mb-1">닉네임 (2~14자)</label>
+              <div class="flex gap-1.5">
+                <input id="inputSignupNickname" type="text" maxlength="14" autocomplete="off" placeholder="게임에서 쓸 닉네임" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
+                <button id="btnCheckNickname" type="button" class="px-3 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 border border-blue-400/50 text-sky-200 font-bold text-xs shrink-0 transition">중복확인</button>
+              </div>
+              <div id="signupNickStatus"></div>
+            </div>
+            <div>
+              <label for="inputSignupPhone" class="block text-[11px] font-bold text-blue-200 mb-1">휴대폰 번호</label>
+              <div class="flex gap-1.5">
+                <input id="inputSignupPhone" type="tel" inputmode="numeric" maxlength="11" placeholder="01012345678 (- 없이)" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
+                <button id="btnSendSignupCode" type="button" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs shrink-0 transition">인증요청</button>
+              </div>
+            </div>
+            <div id="signupSmsCodeRow" class="hidden">
+              <div class="flex items-center justify-between mb-1">
+                <label for="inputSignupCode" class="text-[11px] font-bold text-blue-200">인증번호 6자리</label>
+                <span id="signupSmsTimer"></span>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="inputSignupCode" type="tel" inputmode="numeric" maxlength="6" placeholder="인증번호 입력" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950/75 border border-amber-400/60 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
+                <button id="btnVerifySignupCode" type="button" class="px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs shrink-0 transition">확인</button>
+              </div>
+            </div>
+            <div>
+              <label for="inputSignupPassword" class="block text-[11px] font-bold text-blue-200 mb-1">비밀번호 (4자 이상)</label>
+              <input id="inputSignupPassword" type="password" placeholder="로그인 시 사용할 비밀번호" class="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
+            </div>
+            <button id="btnMemberSignup" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-b from-emerald-300 to-emerald-500 hover:from-emerald-200 hover:to-emerald-400 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">📱 휴대폰 인증 회원가입</button>
+          </form>
+        </div>
 
         <div id="nicknameError" class="hidden text-center text-xs font-bold text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-lg px-3 py-2"></div>
         <div id="authSuccessBox" class="hidden text-center text-xs font-bold text-emerald-200 bg-emerald-950/60 border border-emerald-500/40 rounded-lg px-3 py-2"></div>

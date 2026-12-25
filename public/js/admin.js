@@ -403,11 +403,22 @@
           <!-- 수동 추가 & 신청자 관리 -->
           <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 space-y-3">
             <div class="font-black text-sm text-amber-300">👥 토너먼트 참가자 관리 (확정 ${accepted.length} / 대기 ${pending.length})</div>
-            <div class="flex flex-wrap sm:flex-nowrap gap-2">
-              <input id="aManualName" type="text" placeholder="참가자 닉네임" class="flex-1 min-w-[110px] px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold" />
-              <input id="aManualRealName" type="text" placeholder="이름(선택)" maxlength="20" class="w-24 sm:w-28 px-2.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold" />
-              <input id="aManualPhone" type="tel" placeholder="전화번호(선택)" maxlength="11" class="w-28 sm:w-32 px-2.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold" />
-              <button id="btnAAddManual" class="px-3.5 py-2 rounded-xl bg-sky-400 text-slate-950 font-black shrink-0">추가</button>
+            <div class="flex gap-2">
+              <select id="aManualMemberSelect" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400 cursor-pointer">
+                <option value="">-- 가입 회원 중 추가할 참가자 선택 --</option>
+                ${(() => {
+                  const appliedIds = new Set(apps.filter((a) => !a.isAI && a.memberId).map((a) => a.memberId));
+                  const appliedNicks = new Set(apps.filter((a) => !a.isAI).map((a) => String(a.name || '').trim().toLowerCase()));
+                  const avail = membersData
+                    .filter((m) => !appliedIds.has(m.id) && !appliedNicks.has(String(m.nickname || '').trim().toLowerCase()))
+                    .sort((a, b) => String(a.nickname || '').localeCompare(String(b.nickname || ''), 'ko'));
+                  return avail.map((m) => {
+                    const extras = [m.realName, m.phone ? fmtPhone(m.phone) : ''].filter(Boolean).join(' · ');
+                    return `<option value="${esc(m.id)}">${esc(m.nickname)}${extras ? ` (${esc(extras)})` : ''}</option>`;
+                  }).join('');
+                })()}
+              </select>
+              <button id="btnAAddManual" class="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black shrink-0">추가</button>
             </div>
             <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
               ${(() => {
@@ -611,12 +622,19 @@
     });
 
     document.getElementById('btnAAddManual')?.addEventListener('click', async () => {
-      const name = (document.getElementById('aManualName')?.value || '').trim();
-      const realName = (document.getElementById('aManualRealName')?.value || '').trim();
-      const phone = (document.getElementById('aManualPhone')?.value || '').replace(/[^0-9]/g, '');
-      if (!name) return showToast('닉네임을 입력하세요.', true);
+      const memberId = (document.getElementById('aManualMemberSelect')?.value || '').trim();
+      if (!memberId) return showToast('추가할 회원을 선택하세요.', true);
+      const mem = membersData.find((m) => m.id === memberId);
+      if (!mem) return showToast('선택한 회원 정보를 찾을 수 없습니다.', true);
       try {
-        const res = await api('/api/tournament/admin/applications/manual', { method: 'POST', body: JSON.stringify({ name, realName, phone }) });
+        const res = await api('/api/tournament/admin/applications/manual', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: mem.nickname,
+            realName: mem.realName || '',
+            phone: mem.phone || '',
+          }),
+        });
         showToast(res.message);
         loadAllData();
       } catch (err) { showToast(err.message, true); }
