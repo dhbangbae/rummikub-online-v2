@@ -50,7 +50,8 @@ const gameManager = attachGameHandlers(io);
 
 // API Routes
 app.use('/api/auth', createAuthRouter());
-app.use('/api/tournament', createTournamentRouter(io, gameManager));
+app.use('/api/tournament', createTournamentRouter(io, gameManager, { isPractice: false }));
+app.use('/api/practice-tournament', createTournamentRouter(io, gameManager, { isPractice: true }));
 app.use('/api/challenge', createChallengeRouter());
 app.use('/api/admin', createAdminRouter());
 

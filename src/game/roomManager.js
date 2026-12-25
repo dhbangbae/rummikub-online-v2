@@ -39,12 +39,17 @@ const authService = require('../services/authService');
 const { issueChallengeWinToken } = require('../routes/challengeRoutes');
 
 function attachGameHandlers(io, options = {}) {
-  let onTournamentSetFinished = typeof options.onTournamentSetFinished === 'function'
-    ? options.onTournamentSetFinished
-    : null;
+  const tournamentSetFinishedHandlers = new Map();
+  if (typeof options.onTournamentSetFinished === 'function') {
+    tournamentSetFinishedHandlers.set('official', options.onTournamentSetFinished);
+  }
 
-  function setTournamentSetFinishedHandler(fn) {
-    onTournamentSetFinished = typeof fn === 'function' ? fn : null;
+  function setTournamentSetFinishedHandler(fn, scope = 'official') {
+    if (typeof fn === 'function') {
+      tournamentSetFinishedHandlers.set(String(scope || 'official'), fn);
+    } else {
+      tournamentSetFinishedHandlers.delete(String(scope || 'official'));
+    }
   }
 
   function matchTournamentPlayer(allowedPlayers, identity) {
@@ -130,8 +135,9 @@ function attachGameHandlers(io, options = {}) {
     );
   }
 
-  function createOrEnsureTournamentRoom(match, targetGames = 4) {
+  function createOrEnsureTournamentRoom(match, targetGames = 4, scope = 'official') {
     if (!match || !match.id) return null;
+    const roomScope = scope === 'practice' ? 'practice' : 'official';
     const desiredCode = String(match.roomCode || '').replace(/\D/g, '').slice(0, 4);
     if (desiredCode && rooms.has(desiredCode)) {
       const existing = rooms.get(desiredCode);
@@ -160,7 +166,8 @@ function attachGameHandlers(io, options = {}) {
       ? desiredCode
       : rules.generateRoomCode(rooms);
 
-    const roundLabel = match.round === 3 ? '결승전' : `${match.round} 라운드`;
+    const baseRoundLabel = match.round === 3 ? '결승전' : `${match.round} 라운드`;
+    const roundLabel = roomScope === 'practice' ? `연습 ${baseRoundLabel}` : baseRoundLabel;
     const allowedPlayers = (match.players || []).map((p) => ({
       id: p.id,
       name: p.name,
@@ -256,6 +263,7 @@ function attachGameHandlers(io, options = {}) {
       gameMode: 'tournament',
       isTournamentRoom: true,
       tournamentMeta: {
+        scope: roomScope,
         matchId: match.id,
         round: match.round,
         tableNumber: match.tableNumber,
@@ -327,9 +335,11 @@ function attachGameHandlers(io, options = {}) {
     return room;
   }
 
-  function removeTournamentRoomsForRound(roundNum = null) {
+  function removeTournamentRoomsForRound(roundNum = null, scope = 'official') {
+    const targetScope = scope === 'practice' ? 'practice' : 'official';
     for (const [code, room] of rooms.entries()) {
-      if (room.isTournamentRoom && (roundNum === null || room.tournamentMeta?.round === roundNum)) {
+      const rScope = room.tournamentMeta?.scope || 'official';
+      if (room.isTournamentRoom && rScope === targetScope && (roundNum === null || room.tournamentMeta?.round === roundNum)) {
         closeRoomCompletely(room, '관리자가 대진표를 초기화하여 토너먼트방이 종료되었습니다.');
       }
     }
@@ -1741,10 +1751,13 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
   });
 
   // 온라인 토너먼트 방인 경우 경기 결과 및 순위 자동 기록
-  if (room.isTournamentRoom && room.tournamentMeta && onTournamentSetFinished) {
-    Promise.resolve(onTournamentSetFinished(room, room.gameOverData)).catch((err) => {
-      console.error('[TournamentAutoScoreError]', err);
-    });
+  if (room.isTournamentRoom && room.tournamentMeta) {
+    const handler = tournamentSetFinishedHandlers.get(room.tournamentMeta.scope || 'official');
+    if (handler) {
+      Promise.resolve(handler(room, room.gameOverData)).catch((err) => {
+        console.error('[TournamentAutoScoreError]', err);
+      });
+    }
   }
 
   // 토너먼트 자동 다음 세트 진행 & 종료 후 자동 닫기

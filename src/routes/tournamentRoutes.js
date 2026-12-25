@@ -56,21 +56,6 @@ async function getHallOfFameList(limit = 10) {
   return items.slice(0, limit);
 }
 
-async function getTournamentFullState() {
-  const [settingsDoc, applications, matches, hallOfFame] = await Promise.all([
-    db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global'),
-    db.listDocs(COLLECTIONS.TOURNAMENT_APPS),
-    db.listDocs(COLLECTIONS.TOURNAMENT_MATCHES),
-    getHallOfFameList(10),
-  ]);
-
-  const settings = { ...DEFAULT_SETTINGS, ...(settingsDoc || {}) };
-  applications.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
-  matches.sort((a, b) => (a.round - b.round) || (a.tableNumber - b.tableNumber));
-
-  return { settings, applications, matches, hallOfFame };
-}
-
 function sanitizeStateForPublic(full, isAdmin = false) {
   if (isAdmin) return full;
 
@@ -113,15 +98,73 @@ function sanitizeStateForPublic(full, isAdmin = false) {
   };
 }
 
-function createTournamentRouter(io, gameManager) {
+function createTournamentRouter(io, gameManager, options = {}) {
   const router = express.Router();
+  const isPractice = Boolean(options && options.isPractice);
+  const SCOPE = isPractice ? 'practice' : 'official';
+  const SOCKET_EVENT = isPractice ? 'practiceTournament:update' : 'tournament:update';
+  const COLLECTIONS = isPractice
+    ? {
+        ...db.COLLECTIONS,
+        TOURNAMENT_APPS: db.COLLECTIONS.PRACTICE_TOURNAMENT_APPS,
+        TOURNAMENT_MATCHES: db.COLLECTIONS.PRACTICE_TOURNAMENT_MATCHES,
+        TOURNAMENT_SETTINGS: db.COLLECTIONS.PRACTICE_TOURNAMENT_SETTINGS,
+      }
+    : db.COLLECTIONS;
+  const DEFAULT_SETTINGS = isPractice
+    ? {
+        tournamentActive: false,
+        round1Games: 2,
+        round2Games: 2,
+        finalGames: 1,
+        maxParticipants: 8,
+        showPopup: false,
+        popupTitle: '연습 토너먼트 (즉석 참가)',
+        popupDate: '상시 · 즉석 시작',
+        scheduledAt: null,
+        popupLocation: '온라인 루미큐브 클럽',
+        popupFee: '',
+        popupContent: '참가 신청 후 [즉석 시작] 버튼을 누르면 빈자리는 AI로 채워져 1라운드→2라운드→결승전까지 바로 진행됩니다. (엘로 레이팅 반영 · 명예의 전당 제외)',
+        smsText: '',
+      }
+    : {
+        tournamentActive: true,
+        round1Games: 4,
+        round2Games: 4,
+        finalGames: 1,
+        maxParticipants: 32,
+        showPopup: false,
+        popupTitle: '루미큐브 온라인 토너먼트',
+        popupDate: '',
+        scheduledAt: null,
+        popupLocation: '온라인 루미큐브 클럽',
+        popupFee: '',
+        popupContent: '',
+        smsText: '',
+      };
+
+  async function getTournamentFullState() {
+    const [settingsDoc, applications, matches, hallOfFame] = await Promise.all([
+      db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global'),
+      db.listDocs(COLLECTIONS.TOURNAMENT_APPS),
+      db.listDocs(COLLECTIONS.TOURNAMENT_MATCHES),
+      isPractice ? Promise.resolve([]) : getHallOfFameList(10),
+    ]);
+
+    const settings = { ...DEFAULT_SETTINGS, ...(settingsDoc || {}) };
+    applications.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+    matches.sort((a, b) => (a.round - b.round) || (a.tableNumber - b.tableNumber));
+
+    return { settings, applications, matches, hallOfFame, isPractice };
+  }
 
   async function broadcastTournamentUpdate() {
     if (!io) return;
     try {
       const full = await getTournamentFullState();
-      io.emit('tournament:update', {
+      io.emit(SOCKET_EVENT, {
         updatedAt: Date.now(),
+        scope: SCOPE,
         tournamentActive: Boolean(full.settings.tournamentActive),
         counts: {
           applications: full.applications.length,
@@ -152,32 +195,35 @@ function createTournamentRouter(io, gameManager) {
     const opponents = finalists.slice(1).map((f) => f.name);
     const title = String(settings?.popupTitle || '루미큐브 온라인 토너먼트').trim();
 
-    // 명예의 전당 자동 기록 (동일 결승 matchId 중복 기록 방지)
-    const existingHist = await db.listDocs(COLLECTIONS.TOURNAMENT_HISTORY);
-    const alreadySaved = existingHist.some((h) => h.type === 'hall_of_fame' && h.matchId === match.id);
-    if (!alreadySaved) {
-      await db.createDoc(COLLECTIONS.TOURNAMENT_HISTORY, {
-        type: 'hall_of_fame',
-        matchId: match.id,
-        title,
-        playedAt: new Date().toISOString(),
-        championName: champion.name,
-        championWins: champion.wins,
-        championScore: champion.score,
-        finalists: finalists.map((f, idx) => ({
-          rank: idx + 1,
-          name: f.name,
-          wins: f.wins,
-          score: f.score,
-        })),
-      });
+    // 명예의 전당 자동 기록 (연습 토너먼트는 명예의 전당 제외)
+    if (!isPractice) {
+      const existingHist = await db.listDocs(COLLECTIONS.TOURNAMENT_HISTORY);
+      const alreadySaved = existingHist.some((h) => h.type === 'hall_of_fame' && h.matchId === match.id);
+      if (!alreadySaved) {
+        await db.createDoc(COLLECTIONS.TOURNAMENT_HISTORY, {
+          type: 'hall_of_fame',
+          matchId: match.id,
+          title,
+          playedAt: new Date().toISOString(),
+          championName: champion.name,
+          championWins: champion.wins,
+          championScore: champion.score,
+          finalists: finalists.map((f, idx) => ({
+            rank: idx + 1,
+            name: f.name,
+            wins: f.wins,
+            score: f.score,
+          })),
+        });
+      }
     }
 
     // 로비 채팅창에 우승 축하 메시지 공지
     if (gameManager && typeof gameManager.pushLobbySystemMessage === 'function') {
       const oppText = opponents.length > 0 ? ` (결승 상대: ${opponents.join(', ')})` : '';
+      const prefix = isPractice ? '🎯 [연습 토너먼트]' : `🏆 [${title}]`;
       gameManager.pushLobbySystemMessage(
-        `🎉🏆 [${title}] 최종 우승! [${champion.name}]님의 우승을 진심으로 축하합니다! 🎊${oppText}`
+        `🎉 ${prefix} 최종 우승! [${champion.name}]님의 우승을 진심으로 축하합니다! 🎊${oppText}`
       );
     }
   }
@@ -267,7 +313,7 @@ function createTournamentRouter(io, gameManager) {
   }
 
   if (gameManager && typeof gameManager.setTournamentSetFinishedHandler === 'function') {
-    gameManager.setTournamentSetFinishedHandler(recordTournamentSetResult);
+    gameManager.setTournamentSetFinishedHandler(recordTournamentSetResult, SCOPE);
   }
 
   // 서버 시작(또는 재배포) 시 미완료 상태인 대회방(특히 AI 전용 자동진행 테이블) 자동 복구 및 재개
@@ -279,7 +325,7 @@ function createTournamentRouter(io, gameManager) {
         for (const m of full.matches) {
           const targetGames = m.targetGames || getTargetGamesForRound(full.settings, m.round);
           if (m.status === 'completed' || Number(m.setsPlayed || 0) >= targetGames) continue;
-          const room = gameManager.createOrEnsureTournamentRoom(m, targetGames);
+          const room = gameManager.createOrEnsureTournamentRoom(m, targetGames, SCOPE);
           if (room && m.roomCode !== room.code) {
             await db.updateDocById(COLLECTIONS.TOURNAMENT_MATCHES, m.id, { roomCode: room.code });
           }
@@ -472,6 +518,74 @@ function createTournamentRouter(io, gameManager) {
     }
   });
 
+  // 연습 토너먼트 전용: 참가자가 버튼 클릭 시 즉석 1라운드 추첨 및 시작
+  router.post('/instant-start', async (req, res) => {
+    try {
+      if (!isPractice) {
+        return res.status(403).json({ error: '연습 토너먼트에서만 즉석 시작을 사용할 수 있습니다.' });
+      }
+      const member = await getRequestMember(req);
+      if (!member) {
+        return res.status(401).json({ error: '로그인한 회원만 즉석 시작을 할 수 있습니다.' });
+      }
+      const full = await getTournamentFullState();
+      if (!full.settings.tournamentActive) {
+        return res.status(400).json({ error: '현재 연습 토너먼트가 비활성화 상태입니다.' });
+      }
+      if (full.matches.length > 0) {
+        return res.status(409).json({ error: '이미 연습 토너먼트 대진이 진행 중입니다.' });
+      }
+      const memberNickLow = String(member.nickname || '').trim().toLowerCase();
+      const isParticipant = full.applications.some(
+        (a) =>
+          !a.isAI && a.status === 'accepted' && (
+            (a.memberId && a.memberId === member.id) ||
+            (memberNickLow && String(a.name || '').trim().toLowerCase() === memberNickLow)
+          )
+      );
+      if (!isParticipant) {
+        return res.status(403).json({ error: '먼저 연습 토너먼트 참가 신청을 완료해 주세요.' });
+      }
+      const result = await executeRoundDraw(1, { autoTriggered: false });
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(400).json({ error: err.message || '즉석 시작에 실패했습니다.' });
+    }
+  });
+
+  // 연습 토너먼트 전용: 결승전 완료 후 새 연습 토너먼트 열기(초기화)
+  router.post('/reset-after-complete', async (req, res) => {
+    try {
+      if (!isPractice) {
+        return res.status(403).json({ error: '연습 토너먼트에서만 사용할 수 있습니다.' });
+      }
+      const member = await getRequestMember(req);
+      if (!member) {
+        return res.status(401).json({ error: '로그인이 필요합니다.' });
+      }
+      const full = await getTournamentFullState();
+      const finalsMatches = full.matches.filter((m) => m.round === 3);
+      const finalsDone = finalsMatches.length > 0 && finalsMatches.every(
+        (m) => m.status === 'completed' || Number(m.setsPlayed || 0) >= Number(m.targetGames || full.settings.finalGames || 1)
+      );
+      if (!finalsDone) {
+        return res.status(400).json({ error: '결승전이 종료된 뒤에만 새 연습 토너먼트를 열 수 있습니다.' });
+      }
+      if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
+        gameManager.removeTournamentRoomsForRound(null, SCOPE);
+      }
+      await Promise.all([
+        db.clearCollection(COLLECTIONS.TOURNAMENT_MATCHES),
+        db.clearCollection(COLLECTIONS.TOURNAMENT_APPS),
+      ]);
+      await syncTournamentAIFillers(full.settings.maxParticipants || 8);
+      await broadcastTournamentUpdate();
+      res.json({ ok: true, message: '새 연습 토너먼트가 열렸습니다! 바로 참가 신청해 보세요.' });
+    } catch (err) {
+      res.status(400).json({ error: err.message || '초기화에 실패했습니다.' });
+    }
+  });
+
   // 대회방 입장 / 관전 요청 (배정 참가자는 플레이어로, 그 외 유저는 관전자로 입장)
   router.post('/matches/:id/enter-room', async (req, res) => {
     try {
@@ -493,7 +607,7 @@ function createTournamentRouter(io, gameManager) {
       });
 
       const targetGames = match.targetGames || getTargetGamesForRound(full.settings, match.round);
-      const room = gameManager.createOrEnsureTournamentRoom(match, targetGames);
+      const room = gameManager.createOrEnsureTournamentRoom(match, targetGames, SCOPE);
       if (!room) return res.status(500).json({ error: '토너먼트 게임방을 생성하지 못했습니다.' });
 
       if (match.roomCode !== room.code) {
@@ -659,7 +773,7 @@ function createTournamentRouter(io, gameManager) {
     const targetGames = getTargetGamesForRound(settings, roundNum);
 
     if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
-      gameManager.removeTournamentRoomsForRound(roundNum);
+      gameManager.removeTournamentRoomsForRound(roundNum, SCOPE);
     }
     await db.deleteDocsByField(COLLECTIONS.TOURNAMENT_MATCHES, 'round', roundNum);
 
@@ -776,7 +890,7 @@ function createTournamentRouter(io, gameManager) {
         players: playersSlim,
         results: {},
       });
-      const room = gameManager.createOrEnsureTournamentRoom(created, targetGames);
+      const room = gameManager.createOrEnsureTournamentRoom(created, targetGames, SCOPE);
       if (room) {
         await db.updateDocById(COLLECTIONS.TOURNAMENT_MATCHES, created.id, { roomCode: room.code });
         created.roomCode = room.code;
@@ -1023,7 +1137,7 @@ function createTournamentRouter(io, gameManager) {
   router.post('/admin/reset/matches', requireAdmin, async (_req, res) => {
     try {
       if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
-        gameManager.removeTournamentRoomsForRound(null);
+        gameManager.removeTournamentRoomsForRound(null, SCOPE);
       }
       await db.clearCollection(COLLECTIONS.TOURNAMENT_MATCHES);
       await broadcastTournamentUpdate();
@@ -1036,7 +1150,7 @@ function createTournamentRouter(io, gameManager) {
   router.post('/admin/reset/all', requireAdmin, async (_req, res) => {
     try {
       if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
-        gameManager.removeTournamentRoomsForRound(null);
+        gameManager.removeTournamentRoomsForRound(null, SCOPE);
       }
       await Promise.all([
         db.clearCollection(COLLECTIONS.TOURNAMENT_MATCHES),
