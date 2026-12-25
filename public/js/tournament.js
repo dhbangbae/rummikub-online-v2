@@ -264,6 +264,7 @@ window.RummiTournament = (() => {
     const member = window.RummiAuth ? window.RummiAuth.getMember() : null;
     const maxCap = tState.settings.maxParticipants || 32;
     const acceptedList = tState.applications.filter((a) => a.status === 'accepted');
+    const heldList = tState.applications.filter((a) => !a.isAI && a.status === 'hold');
     const humanAcceptedList = acceptedList.filter((a) => !a.isAI);
     const aiAcceptedList = acceptedList.filter((a) => a.isAI);
     const pendingList = tState.applications.filter((a) => a.status === 'pending' && !a.isWaitlist && !a.isAI);
@@ -293,9 +294,11 @@ window.RummiTournament = (() => {
               <div class="font-bold">${
                 myApp.status === 'accepted'
                   ? '🟢 토너먼트 참가가 확정되었습니다!'
-                  : myApp.isWaitlist
-                    ? '⚪ 예비 명단에 등록되었습니다.'
-                    : '🟡 토너먼트 참가 신청 완료 (관리자 승인 대기중)'
+                  : myApp.status === 'hold'
+                    ? '⏸️ 참가 보류 상태입니다 (대진 추첨 제외)'
+                    : myApp.isWaitlist
+                      ? '⚪ 예비 명단에 등록되었습니다.'
+                      : '🟡 토너먼트 참가 신청 완료 (관리자 승인 대기중)'
               }</div>
               <div>신청 닉네임: <b class="text-amber-300">${esc(myApp.name)}</b></div>
             </div>
@@ -375,6 +378,14 @@ window.RummiTournament = (() => {
                 ${acceptedList.length === 0 ? '<span class="text-xs text-blue-200/50">아직 확정된 참가자가 없습니다.</span>' : ''}
               </div>
             </div>
+            ${heldList.length > 0 ? `
+              <div>
+                <div class="text-xs font-black text-amber-300/90 mb-1.5">⏸️ 참가 보류 (${heldList.length}명 · 대진 제외)</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${heldList.map((u) => `<span class="px-2.5 py-1 rounded-lg bg-slate-800/75 border border-amber-400/40 text-amber-200/85 text-xs font-bold">⏸ ${esc(u.name)}</span>`).join('')}
+                </div>
+              </div>
+            ` : ''}
             ${waitlist.length > 0 ? `
               <div>
                 <div class="text-xs font-black text-slate-300 mb-1.5">⚪ 예비 명단 (${waitlist.length}명)</div>

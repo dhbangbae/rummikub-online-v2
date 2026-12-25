@@ -588,6 +588,33 @@ function createTournamentRouter(io, gameManager) {
     }
   });
 
+  // 참가자 보류 / 복귀 토글 (보류 시 명단에는 유지하되 대진 추첨에서 제외, 빈자리는 AI 또는 신규 참가자로 자동 충원)
+  router.post('/admin/applications/:id/hold', requireAdmin, async (req, res) => {
+    try {
+      const existing = await db.getDocById(COLLECTIONS.TOURNAMENT_APPS, req.params.id);
+      if (!existing) return res.status(404).json({ error: '참가자를 찾을 수 없습니다.' });
+      if (existing.isAI) return res.status(400).json({ error: 'AI 캐릭터는 보류할 수 없습니다.' });
+
+      const nextStatus = existing.status === 'hold' ? 'accepted' : 'hold';
+      await db.updateDocById(COLLECTIONS.TOURNAMENT_APPS, req.params.id, {
+        status: nextStatus,
+        isWaitlist: false,
+      });
+      const full = await getTournamentFullState();
+      await syncTournamentAIFillers(full.settings.maxParticipants || 32);
+      await broadcastTournamentUpdate();
+      res.json({
+        ok: true,
+        status: nextStatus,
+        message: nextStatus === 'hold'
+          ? `[${existing.name}]님을 보류 상태로 변경했습니다. (대진 추첨 제외 · 빈자리 자동 충원)`
+          : `[${existing.name}]님을 확정 상태로 복귀시켰습니다.`,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   router.delete('/admin/applications/:id', requireAdmin, async (req, res) => {
     try {
       const existing = await db.getDocById(COLLECTIONS.TOURNAMENT_APPS, req.params.id);
