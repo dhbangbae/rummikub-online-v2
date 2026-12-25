@@ -13,7 +13,6 @@ window.RummiTournament = (() => {
     { seatId: 3, seatName: '3번 자리', pIndices: [2, 2, 1, 1] },
   ];
 
-  let currentScope = 'official'; // 'official' | 'practice'
   let activeTab = 'apply'; // apply | bracket | rank | admin
   let activeRound = 1;
   let filterMyTable = false;
@@ -88,44 +87,26 @@ window.RummiTournament = (() => {
     );
   }
 
-  function apiPrefix(scope = currentScope) {
-    return scope === 'practice' ? '/api/practice-tournament' : '/api/tournament';
-  }
-
   async function tFetch(url, options = {}) {
     const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
     const token = window.RummiAuth ? window.RummiAuth.getToken() : '';
     if (token) headers.Authorization = `Bearer ${token}`;
     if (adminPassword) headers['x-admin-password'] = adminPassword;
-    const resolvedUrl = url.startsWith('/api/tournament') && currentScope === 'practice'
-      ? url.replace(/^\/api\/tournament/, '/api/practice-tournament')
-      : url;
-    const res = await fetch(resolvedUrl, { ...options, headers });
+    const res = await fetch(url, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `요청 실패 (${res.status})`);
     return data;
   }
 
-  function syncTournamentButtonVisibility(active, scope = 'official') {
-    const btnId = scope === 'practice' ? 'btnOpenPracticeTournamentFromLobby' : 'btnOpenTournamentFromLobby';
-    const btn = document.getElementById(btnId);
+  function syncTournamentButtonVisibility(active) {
+    const btn = document.getElementById('btnOpenTournamentFromLobby');
     if (btn) btn.classList.toggle('hidden', !active);
-    if (!active && !isAdmin && currentScope === scope) {
+    if (!active && !isAdmin) {
       const modal = document.getElementById('tournamentModal');
       if (modal && !modal.classList.contains('hidden')) {
         modal.classList.add('hidden');
       }
     }
-  }
-
-  async function syncPracticeButtonVisibility() {
-    try {
-      const res = await fetch('/api/practice-tournament/state');
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data && data.settings) {
-        syncTournamentButtonVisibility(Boolean(data.settings.tournamentActive), 'practice');
-      }
-    } catch (_e) {}
   }
 
   async function refreshState(alsoHistory = false) {
@@ -142,14 +123,13 @@ window.RummiTournament = (() => {
         adminPassword = '';
         sessionStorage.removeItem('rummi_t_admin_pwd');
       }
-      syncTournamentButtonVisibility(Boolean(tState.settings && tState.settings.tournamentActive), currentScope);
-      if (currentScope === 'official') syncPracticeButtonVisibility();
+      syncTournamentButtonVisibility(Boolean(tState.settings && tState.settings.tournamentActive));
       if (alsoHistory && isAdmin) {
         const h = await tFetch('/api/tournament/admin/history').catch(() => ({ history: [] }));
         backupHistory = h.history || [];
       }
       renderActiveTab();
-      if (currentScope === 'official') checkIntroPopup();
+      checkIntroPopup();
     } catch (err) {
       console.warn('[TournamentRefresh]', err.message);
     }
@@ -189,18 +169,11 @@ window.RummiTournament = (() => {
     pop.classList.remove('hidden');
   }
 
-  function openModal(initialTab = 'apply', scope = 'official') {
+  function openModal(initialTab = 'apply') {
     const modal = document.getElementById('tournamentModal');
     if (!modal) return;
-    currentScope = scope === 'practice' ? 'practice' : 'official';
     showingAdminLoginWhenInactive = false;
     activeTab = initialTab;
-    const iconEl = document.getElementById('tournamentModalIcon');
-    const titleEl = document.getElementById('tournamentModalTitle');
-    const copyBtn = document.getElementById('btnCopyTournamentLink');
-    if (iconEl) iconEl.textContent = currentScope === 'practice' ? '🎯' : '🏆';
-    if (titleEl) titleEl.textContent = currentScope === 'practice' ? '연습 토너먼트 (즉석 참가)' : '루미큐브 토너먼트';
-    if (copyBtn) copyBtn.classList.toggle('hidden', currentScope === 'practice');
     modal.classList.remove('hidden');
     updateTabButtons();
     refreshState(isAdmin);
@@ -307,19 +280,6 @@ window.RummiTournament = (() => {
       : null;
 
     const canCancelMyApp = Boolean(myApp && (!tState.matches || tState.matches.length === 0));
-    const finalsMatches = (tState.matches || []).filter((m) => m.round === 3);
-    const finalsDone = finalsMatches.length > 0 && finalsMatches.every(
-      (m) => m.status === 'completed' || Number(m.setsPlayed || 0) >= Number(m.targetGames || tState.settings.finalGames || 1)
-    );
-    const canInstantStart = currentScope === 'practice' && myApp && myApp.status === 'accepted' && (!tState.matches || tState.matches.length === 0);
-    const practiceActionHtml = currentScope === 'practice' && member
-      ? (canInstantStart
-          ? `<button id="btnPracticeInstantStart" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-teal-400 to-cyan-400 hover:from-teal-300 hover:to-cyan-300 text-slate-950 font-black text-sm shadow-lg transition">🚀 즉석 시작 (빈자리는 AI로 채우고 1R 추첨)</button>`
-          : (finalsDone
-              ? `<button id="btnPracticeResetNew" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow-lg transition">🔄 결승 완료! 새 연습 토너먼트 열기</button>`
-              : ''))
-      : '';
-
     const myStatusHtml = myApp
       ? `<div class="p-3 rounded-xl ${
           myApp.status === 'accepted'
@@ -343,9 +303,8 @@ window.RummiTournament = (() => {
               ? '<button id="btnTCancelMyApply" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white font-black text-[11px] shrink-0 transition">참가 취소</button>'
               : '<span class="text-[10px] text-blue-200/70 shrink-0">대진 확정 후 취소 불가</span>'}
           </div>
-          ${practiceActionHtml}
         </div>`
-      : (practiceActionHtml ? `<div class="pt-1">${practiceActionHtml}</div>` : '');
+      : '';
 
     const noticeTitle = (tState.settings.popupTitle || '루미큐브 온라인 토너먼트').trim();
     const noticeDate = (tState.settings.popupDate || '').trim();
@@ -446,27 +405,6 @@ window.RummiTournament = (() => {
       try {
         const res = await tFetch('/api/tournament/apply', { method: 'DELETE' });
         toast(res.message || '참가 신청이 취소되었습니다.', 'success');
-        refreshState();
-      } catch (err) { toast(err.message, 'error'); }
-    });
-
-    document.getElementById('btnPracticeInstantStart')?.addEventListener('click', async () => {
-      if (!confirm('지금 바로 빈자리를 AI로 채워 1라운드 조추첨 및 연습 토너먼트를 시작할까요?')) return;
-      try {
-        const res = await tFetch('/api/tournament/instant-start', { method: 'POST' });
-        toast(res.message || '연습 토너먼트 1라운드가 시작되었습니다!', 'success');
-        activeTab = 'bracket';
-        activeRound = 1;
-        updateTabButtons();
-        refreshState();
-      } catch (err) { toast(err.message, 'error'); }
-    });
-
-    document.getElementById('btnPracticeResetNew')?.addEventListener('click', async () => {
-      if (!confirm('지난 연습 토너먼트 기록을 비우고 새 연습 토너먼트를 열까요?')) return;
-      try {
-        const res = await tFetch('/api/tournament/reset-after-complete', { method: 'POST' });
-        toast(res.message || '새 연습 토너먼트가 열렸습니다!', 'success');
         refreshState();
       } catch (err) { toast(err.message, 'error'); }
     });
@@ -775,26 +713,17 @@ window.RummiTournament = (() => {
       </div>
     `;
 
-    if (currentScope === 'practice') {
-      container.innerHTML = `
-        <div class="space-y-4">
-          ${hasFinals ? makeTable('🏆 연습 토너먼트 결승전 최종 순위', finalRankings, 'border-amber-400/60') : ''}
-          ${makeTable('📊 연습 토너먼트 예선 종합 순위 (1~2라운드)', prelimRankings, 'border-blue-500/40')}
+    container.innerHTML = `
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div class="lg:col-span-2 space-y-4">
+          ${hasFinals ? makeTable('🏆 결승전 최종 순위', finalRankings, 'border-amber-400/60') : ''}
+          ${makeTable('📊 예선 종합 순위 (1~2라운드)', prelimRankings, 'border-blue-500/40')}
         </div>
-      `;
-    } else {
-      container.innerHTML = `
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-          <div class="lg:col-span-2 space-y-4">
-            ${hasFinals ? makeTable('🏆 결승전 최종 순위', finalRankings, 'border-amber-400/60') : ''}
-            ${makeTable('📊 예선 종합 순위 (1~2라운드)', prelimRankings, 'border-blue-500/40')}
-          </div>
-          <div class="lg:col-span-1">
-            ${hofHtml}
-          </div>
+        <div class="lg:col-span-1">
+          ${hofHtml}
         </div>
-      `;
-    }
+      </div>
+    `;
 
     container.querySelectorAll('.btn-t-hof-toggle').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1266,9 +1195,8 @@ window.RummiTournament = (() => {
 
   function wireEvents() {
     detectTournamentDeepLink();
-    document.getElementById('btnOpenTournamentFromAuth')?.addEventListener('click', () => openModal('apply', 'official'));
-    document.getElementById('btnOpenTournamentFromLobby')?.addEventListener('click', () => openModal('apply', 'official'));
-    document.getElementById('btnOpenPracticeTournamentFromLobby')?.addEventListener('click', () => openModal('apply', 'practice'));
+    document.getElementById('btnOpenTournamentFromAuth')?.addEventListener('click', () => openModal('apply'));
+    document.getElementById('btnOpenTournamentFromLobby')?.addEventListener('click', () => openModal('apply'));
     document.getElementById('btnCloseTournamentModal')?.addEventListener('click', closeModal);
     document.getElementById('btnCopyTournamentLink')?.addEventListener('click', copyTournamentInviteLink);
     document.getElementById('btnCloseIntroPopup')?.addEventListener('click', () => {
@@ -1298,19 +1226,15 @@ window.RummiTournament = (() => {
   }
 
   function onSocketUpdate(payload) {
-    const payloadScope = payload && payload.scope === 'practice' ? 'practice' : 'official';
     if (payload && typeof payload.tournamentActive === 'boolean') {
-      if (payloadScope === currentScope) {
-        tState.settings = { ...(tState.settings || {}), tournamentActive: payload.tournamentActive };
-      }
-      syncTournamentButtonVisibility(payload.tournamentActive, payloadScope);
+      tState.settings = { ...(tState.settings || {}), tournamentActive: payload.tournamentActive };
+      syncTournamentButtonVisibility(payload.tournamentActive);
     }
     const modal = document.getElementById('tournamentModal');
-    if (modal && !modal.classList.contains('hidden') && payloadScope === currentScope) {
+    if (modal && !modal.classList.contains('hidden')) {
       refreshState(isAdmin && activeTab === 'admin');
     } else if (!payload || typeof payload.tournamentActive !== 'boolean') {
-      if (payloadScope === 'practice') syncPracticeButtonVisibility();
-      else refreshState(false);
+      refreshState(false);
     }
   }
 

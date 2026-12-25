@@ -6,7 +6,6 @@
 
   let membersData = [];
   let tournamentData = { settings: {}, applications: [], matches: [] };
-  let practiceTournamentData = { settings: {}, applications: [], matches: [] };
   let historyData = [];
   let challengeWinners = [];
   let memberSearch = '';
@@ -75,10 +74,9 @@
 
   async function loadAllData() {
     try {
-      const [mRes, tRes, ptRes, hRes, cRes] = await Promise.all([
+      const [mRes, tRes, hRes, cRes] = await Promise.all([
         api('/api/admin/members'),
         api('/api/tournament/state'),
-        api('/api/practice-tournament/state').catch(() => ({ settings: {}, applications: [], matches: [] })),
         api('/api/tournament/admin/history').catch(() => ({ history: [] })),
         api('/api/admin/challenge/winners'),
       ]);
@@ -87,11 +85,6 @@
         settings: tRes.settings || {},
         applications: tRes.applications || [],
         matches: tRes.matches || [],
-      };
-      practiceTournamentData = {
-        settings: ptRes.settings || {},
-        applications: ptRes.applications || [],
-        matches: ptRes.matches || [],
       };
       historyData = hRes.history || [];
       challengeWinners = cRes.winners || [];
@@ -357,7 +350,7 @@
         <div class="p-4 rounded-2xl ${s.tournamentActive ? 'bg-emerald-950/60 border-emerald-400/60' : 'bg-rose-950/45 border-rose-400/50'} border flex items-center justify-between gap-3 flex-wrap">
           <div>
             <div class="font-black text-sm ${s.tournamentActive ? 'text-emerald-300' : 'text-rose-200'}">
-              ${s.tournamentActive ? '🟢 정식 토너먼트 활성화 상태' : '🔴 정식 토너먼트 비활성화 상태'}
+              ${s.tournamentActive ? '🟢 토너먼트 활성화 상태' : '🔴 토너먼트 비활성화 상태'}
             </div>
             <div class="text-[11px] text-blue-100/80 mt-0.5">Firebase 토너먼트 설정 및 대진·방 생성을 관리합니다.</div>
           </div>
@@ -368,41 +361,6 @@
             </button>
           </div>
         </div>
-
-        <!-- 연습 토너먼트 (즉석 참가) ON/OFF 및 설정 카드 -->
-        ${(() => {
-          const ps = practiceTournamentData.settings || {};
-          const pApps = practiceTournamentData.applications || [];
-          const pHumanCnt = pApps.filter((a) => !a.isAI && a.status === 'accepted').length;
-          const pMatches = practiceTournamentData.matches || [];
-          return `
-            <div class="p-4 rounded-2xl ${ps.tournamentActive ? 'bg-teal-950/60 border-cyan-400/60' : 'bg-slate-900/70 border-slate-600/50'} border space-y-3">
-              <div class="flex items-center justify-between gap-3 flex-wrap">
-                <div>
-                  <div class="font-black text-sm ${ps.tournamentActive ? 'text-cyan-300' : 'text-slate-300'}">
-                    ${ps.tournamentActive ? '🎯 연습 토너먼트 활성화 상태 (로비 상단 노출 중)' : '⚪ 연습 토너먼트 비활성화 상태 (로비 숨김)'}
-                  </div>
-                  <div class="text-[11px] text-blue-100/80 mt-0.5">
-                    유저가 신청 후 즉석에서 시작 가능 (엘로 반영 · 명예의 전당 제외) · 현재 유저 ${pHumanCnt}명 / 정원 ${ps.maxParticipants || 8}명 · 진행 매치 ${pMatches.length}개
-                  </div>
-                </div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <button id="btnAPtResetAll" type="button" class="px-3 py-2 rounded-xl bg-rose-900/80 hover:bg-rose-800 text-rose-100 font-bold">초기화</button>
-                  <button id="btnATogglePracticeTournament" type="button" class="px-4 py-2 rounded-xl font-black ${ps.tournamentActive ? 'bg-rose-500 text-white' : 'bg-cyan-400 text-slate-950'}">
-                    ${ps.tournamentActive ? '연습 토너먼트 비활성화' : '🎯 연습 토너먼트 활성화'}
-                  </button>
-                </div>
-              </div>
-              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
-                <div><label class="text-[10px] text-blue-200">정원</label><input id="aPtMaxP" type="number" min="4" max="32" value="${ps.maxParticipants || 8}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-cyan-500/40 text-white font-bold" /></div>
-                <div><label class="text-[10px] text-blue-200">1R 세트</label><input id="aPtR1" type="number" min="1" max="8" value="${ps.round1Games || 2}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-cyan-500/40 text-white font-bold" /></div>
-                <div><label class="text-[10px] text-blue-200">2R 세트</label><input id="aPtR2" type="number" min="1" max="8" value="${ps.round2Games || 2}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-cyan-500/40 text-white font-bold" /></div>
-                <div><label class="text-[10px] text-blue-200">결승 세트</label><input id="aPtFin" type="number" min="1" max="8" value="${ps.finalGames || 1}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-cyan-500/40 text-white font-bold" /></div>
-                <button id="btnAPtSaveSettings" type="button" class="py-1.5 px-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black">설정 저장</button>
-              </div>
-            </div>
-          `;
-        })()}
 
         <!-- 대회 공지 편집 카드 -->
         <div class="p-4 rounded-2xl bg-[#0b2047] border border-amber-400/45 space-y-3">
@@ -664,40 +622,6 @@
       try {
         await api('/api/tournament/admin/settings', { method: 'PUT', body: JSON.stringify({ tournamentActive: !s.tournamentActive }) });
         showToast(!s.tournamentActive ? '토너먼트가 활성화되었습니다.' : '토너먼트가 비활성화되었습니다.');
-        loadAllData();
-      } catch (err) { showToast(err.message, true); }
-    });
-
-    document.getElementById('btnATogglePracticeTournament')?.addEventListener('click', async () => {
-      const curActive = Boolean(practiceTournamentData.settings?.tournamentActive);
-      try {
-        await api('/api/practice-tournament/admin/settings', { method: 'PUT', body: JSON.stringify({ tournamentActive: !curActive }) });
-        showToast(!curActive ? '🎯 연습 토너먼트가 활성화되었습니다!' : '연습 토너먼트가 비활성화되었습니다.');
-        loadAllData();
-      } catch (err) { showToast(err.message, true); }
-    });
-
-    document.getElementById('btnAPtSaveSettings')?.addEventListener('click', async () => {
-      try {
-        await api('/api/practice-tournament/admin/settings', {
-          method: 'PUT',
-          body: JSON.stringify({
-            maxParticipants: parseInt(document.getElementById('aPtMaxP')?.value, 10) || 8,
-            round1Games: parseInt(document.getElementById('aPtR1')?.value, 10) || 2,
-            round2Games: parseInt(document.getElementById('aPtR2')?.value, 10) || 2,
-            finalGames: parseInt(document.getElementById('aPtFin')?.value, 10) || 1,
-          }),
-        });
-        showToast('🎯 연습 토너먼트 설정이 저장되었습니다!');
-        loadAllData();
-      } catch (err) { showToast(err.message, true); }
-    });
-
-    document.getElementById('btnAPtResetAll')?.addEventListener('click', async () => {
-      if (!confirm('연습 토너먼트 신청자와 대진표를 모두 초기화하시겠습니까?')) return;
-      try {
-        await api('/api/practice-tournament/admin/reset/all', { method: 'POST' });
-        showToast('🎯 연습 토너먼트가 초기화되었습니다.');
         loadAllData();
       } catch (err) { showToast(err.message, true); }
     });
