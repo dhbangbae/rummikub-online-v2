@@ -2938,6 +2938,7 @@
         btnCloseRoomGameOver.classList.toggle('hidden', !isHost);
         if (backToLobbyBtn) backToLobbyBtn.classList.remove('hidden');
       }
+      applySpectatorLayoutVisibility();
       gameOverModal.classList.remove('hidden');
       if (isMyWin) playVictoryFanfare(); else playSuccessChord();
       startVictoryEffects(isMyWin);

@@ -137,6 +137,7 @@ function attachGameHandlers(io, options = {}) {
       const existing = rooms.get(desiredCode);
       if (existing.tournamentMeta && existing.tournamentMeta.matchId === match.id) {
         const goalExisting = Number(targetGames) || 4;
+        existing.tournamentMeta.targetGames = goalExisting;
         if (
           isAllAITournamentRoom(existing) &&
           existing.phase === 'waiting' &&
@@ -1700,6 +1701,15 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
     }
   }
 
+  const isTournamentFinalOver = Boolean(
+    room.isTournamentRoom &&
+    room.tournamentMeta &&
+    room.setScoreHistory.length >= Number(room.tournamentMeta.targetGames || 4)
+  );
+  if (isTournamentFinalOver) {
+    nextOrderPreview = null;
+  }
+
   room.gameOverData = {
     gameMode,
     isChallengeRoom: Boolean(room.isChallengeRoom),
@@ -1712,7 +1722,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
     rows: result.rows,
     rotationInfo,
     setCount: room.setScoreHistory.length,
-    isTournamentFinalOver: Boolean(room.isTournamentRoom && room.tournamentMeta && room.setScoreHistory.length >= Number(room.tournamentMeta.targetGames || 4)),
+    isTournamentFinalOver,
     standings,
     nextOrderPreview,
   };
