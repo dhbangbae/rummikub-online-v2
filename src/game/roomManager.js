@@ -291,6 +291,7 @@ function attachGameHandlers(io, options = {}) {
       noShowParticipantIds: new Set(),
       nextSetAutoDeadline: null,
       nextSetAutoTimeout: null,
+      roomAutoCloseDeadline: null,
       cleanupTimeout: null,
       messages: [],
       gameOverData: null,
@@ -479,6 +480,7 @@ function buildRoomPayloadFor(room, targetSessionId) {
     rotationInfo: getRotationInfo(room),
     noShowGraceDeadline: room.noShowGraceDeadline || null,
     nextSetAutoDeadline: room.nextSetAutoDeadline || null,
+    roomAutoCloseDeadline: room.roomAutoCloseDeadline || null,
     hostSessionId: room.hostSessionId,
     currentPlayerIndex: room.currentPlayerIndex,
     poolCount: room.pool.length,
@@ -1710,6 +1712,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
     rows: result.rows,
     rotationInfo,
     setCount: room.setScoreHistory.length,
+    isTournamentFinalOver: Boolean(room.isTournamentRoom && room.tournamentMeta && room.setScoreHistory.length >= Number(room.tournamentMeta.targetGames || 4)),
     standings,
     nextOrderPreview,
   };
@@ -1747,34 +1750,16 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
     });
   }
 
-  // 토너먼트 자동 다음 세트 진행 & 종료 후 자동 닫기
-  if (isAllAITournamentRoom(room)) {
+  // 토너먼트 자동 다음 세트 진행 & 최종 세트 종료 후 30초 자동 닫기 (AI 전용·유저 포함 방 모두 동일 적용)
+  if (room.isTournamentRoom && room.tournamentMeta) {
     const goal = Number(room.tournamentMeta.targetGames || 4);
     const played = Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 1;
-    if (played < goal) {
-      room.aiAutoPlayTimeout = setTimeout(() => {
-        room.aiAutoPlayTimeout = null;
-        if (rooms.get(room.code) !== room || room.phase !== 'gameover') return;
-        startGameInRoom(room, false, true, 'tournament');
-        broadcastLobbyUpdate();
-      }, 3500);
-    } else {
-      room.aiAutoPlayTimeout = setTimeout(() => {
-        room.aiAutoPlayTimeout = null;
-        if (rooms.get(room.code) !== room) return;
-        const label = room.tournamentMeta
-          ? `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블`
-          : `토너먼트방 [${room.code}]`;
-        closeRoomCompletely(room, `🏆 ${label} 경기가 모두 종료되어 방이 자동으로 닫혔습니다.`);
-      }, 30000);
-    }
-  } else if (room.isTournamentRoom && room.tournamentMeta) {
-    const goal = Number(room.tournamentMeta.targetGames || 4);
-    const played = Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 1;
-    const hasConnectedHuman = room.players.some((p) => !p.isAI && !p.hasLeft && p.connected);
+    const isAllAI = isAllAITournamentRoom(room);
+    const hasConnectedHuman = !isAllAI && room.players.some((p) => !p.isAI && !p.hasLeft && p.connected);
     if (played < goal) {
       const nextDelayMs = hasConnectedHuman ? 60 * 1000 : 3500;
       room.nextSetAutoDeadline = Date.now() + nextDelayMs;
+      broadcastRoom(room);
       room.nextSetAutoTimeout = setTimeout(() => {
         room.nextSetAutoTimeout = null;
         room.nextSetAutoDeadline = null;
@@ -1782,12 +1767,15 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
         startGameInRoom(room, false, true, 'tournament');
         broadcastLobbyUpdate();
       }, nextDelayMs);
-    } else if (!hasConnectedHuman) {
+    } else {
+      room.roomAutoCloseDeadline = Date.now() + 30000;
+      broadcastRoom(room);
       room.nextSetAutoTimeout = setTimeout(() => {
         room.nextSetAutoTimeout = null;
+        room.roomAutoCloseDeadline = null;
         if (rooms.get(room.code) !== room) return;
         const label = `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블`;
-        closeRoomCompletely(room, `🏆 ${label} 경기가 모두 종료되어 방이 자동으로 닫혔습니다.`);
+        closeRoomCompletely(room, `🏆 ${label} ${goal}세트가 모두 종료되어 방이 자동으로 닫혔습니다.`);
       }, 30000);
     }
   }
@@ -2330,6 +2318,7 @@ io.on('connection', (socket) => {
       noShowParticipantIds: new Set(),
       nextSetAutoDeadline: null,
       nextSetAutoTimeout: null,
+      roomAutoCloseDeadline: null,
       cleanupTimeout: null,
       messages: [],
       gameOverData: null,
@@ -2926,6 +2915,14 @@ io.on('connection', (socket) => {
     if (!room) return cb({ error: '방을 찾을 수 없습니다.' });
     if (room.hostSessionId !== socket.data.sessionId) return cb({ error: '방장만 다시 시작할 수 있습니다.' });
     if (room.phase !== 'gameover') return cb({ error: '게임 종료 후에만 다시 시작할 수 있습니다.' });
+    if (
+      room.isTournamentRoom &&
+      room.tournamentMeta &&
+      Array.isArray(room.setScoreHistory) &&
+      room.setScoreHistory.length >= Number(room.tournamentMeta.targetGames || 4)
+    ) {
+      return cb({ error: '이미 모든 세트가 종료되었습니다. 잠시 후 대기실로 이동합니다.' });
+    }
 
     if (room.isChallengeRoom && (room.challengeStreak === 0 || room.challengeStreak >= 4)) {
       room.challengeStreak = 0;

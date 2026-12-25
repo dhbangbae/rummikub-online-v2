@@ -1950,8 +1950,9 @@
     function applySpectatorLayoutVisibility() {
       const inRoomView = state.phase === 'playing' || state.phase === 'gameover';
       const isHost = state.hostSessionId === sessionId;
-      btnLeaveRoom.classList.toggle('hidden', !inRoomView); btnLeaveRoom.classList.toggle('flex', inRoomView);
-      btnCloseRoom.classList.toggle('hidden', !(inRoomView && isHost && !state.isReplayMode)); btnCloseRoom.classList.toggle('flex', inRoomView && isHost && !state.isReplayMode);
+      const isTournamentFinalOver = Boolean(state.phase === 'gameover' && state.gameOverData && state.gameOverData.isTournamentFinalOver);
+      btnLeaveRoom.classList.toggle('hidden', !inRoomView || isTournamentFinalOver); btnLeaveRoom.classList.toggle('flex', inRoomView && !isTournamentFinalOver);
+      btnCloseRoom.classList.toggle('hidden', !(inRoomView && isHost && !state.isReplayMode && !isTournamentFinalOver)); btnCloseRoom.classList.toggle('flex', inRoomView && isHost && !state.isReplayMode && !isTournamentFinalOver);
       const replayBarEl = document.getElementById('replayControlBar');
       if (replayBarEl) {
         replayBarEl.classList.toggle('hidden', !(state.isReplayMode && inRoomView));
@@ -2873,7 +2874,8 @@
       });
       scoreTable.appendChild(detailBox);
 
-      if (data.nextOrderPreview) {
+      const isTournamentFinalOver = Boolean(isTournament && data.isTournamentFinalOver);
+      if (data.nextOrderPreview && !isTournamentFinalOver) {
         const nextBox = document.createElement('div');
         nextBox.className = 'rounded-xl bg-sky-950/65 border border-sky-400/45 px-3 py-2 text-[11px] font-bold text-sky-100 text-center';
         if (data.nextOrderPreview.isChallenge) {
@@ -2891,7 +2893,15 @@
         scoreTable.appendChild(nextBox);
       }
 
-      if (isTournament && state.nextSetAutoDeadline && state.nextSetAutoDeadline > Date.now()) {
+      if (isTournamentFinalOver) {
+        const autoCloseBox = document.createElement('div');
+        autoCloseBox.id = 'gameOverAutoCloseBanner';
+        autoCloseBox.className = 'rounded-xl bg-amber-500/15 border border-amber-400/55 px-3 py-2.5 text-center text-xs font-bold text-amber-200';
+        const remSec = state.roomAutoCloseDeadline ? Math.max(0, Math.ceil((state.roomAutoCloseDeadline - Date.now()) / 1000)) : 30;
+        autoCloseBox.textContent = `🏁 모든 세트가 종료되었습니다! ${remSec}초 후 방이 자동 종료되어 대기실로 이동합니다.`;
+        scoreTable.appendChild(autoCloseBox);
+        ensureTournamentCountdownTimer();
+      } else if (isTournament && state.nextSetAutoDeadline && state.nextSetAutoDeadline > Date.now()) {
         const autoNextBox = document.createElement('div');
         autoNextBox.id = 'gameOverAutoNextBanner';
         autoNextBox.className = 'rounded-xl bg-amber-500/15 border border-amber-400/45 px-3 py-2 text-center text-xs font-bold text-amber-200';
@@ -2907,19 +2917,27 @@
 
       const isHost = state.hostSessionId === sessionId && !state.isSpectator;
       const playAgainBtn = document.getElementById('btnPlayAgain');
-      playAgainBtn.classList.toggle('hidden', !isHost);
-      if (data.challengeData && data.challengeData.active) {
-        playAgainBtn.textContent = data.challengeData.wonThisSet && !data.challengeData.completed
-          ? `🔥 다음 연승 도전 (${data.challengeData.streak + 1}/4승)`
-          : '🔄 1승부터 다시 도전하기';
-      } else if (isTournament) {
-        playAgainBtn.textContent = (data.nextOrderPreview && !data.nextOrderPreview.isReshuffle && data.nextOrderPreview.nextSet)
-          ? `${data.nextOrderPreview.nextSet}세트 시작`
-          : '1세트 시작';
+      const backToLobbyBtn = document.getElementById('btnBackToLobby');
+      if (isTournamentFinalOver) {
+        playAgainBtn.classList.add('hidden');
+        btnCloseRoomGameOver.classList.add('hidden');
+        if (backToLobbyBtn) backToLobbyBtn.classList.add('hidden');
       } else {
-        playAgainBtn.textContent = '다시 하기';
+        playAgainBtn.classList.toggle('hidden', !isHost);
+        if (data.challengeData && data.challengeData.active) {
+          playAgainBtn.textContent = data.challengeData.wonThisSet && !data.challengeData.completed
+            ? `🔥 다음 연승 도전 (${data.challengeData.streak + 1}/4승)`
+            : '🔄 1승부터 다시 도전하기';
+        } else if (isTournament) {
+          playAgainBtn.textContent = (data.nextOrderPreview && !data.nextOrderPreview.isReshuffle && data.nextOrderPreview.nextSet)
+            ? `${data.nextOrderPreview.nextSet}세트 시작`
+            : '1세트 시작';
+        } else {
+          playAgainBtn.textContent = '다시 하기';
+        }
+        btnCloseRoomGameOver.classList.toggle('hidden', !isHost);
+        if (backToLobbyBtn) backToLobbyBtn.classList.remove('hidden');
       }
-      btnCloseRoomGameOver.classList.toggle('hidden', !isHost);
       gameOverModal.classList.remove('hidden');
       if (isMyWin) playVictoryFanfare(); else playSuccessChord();
       startVictoryEffects(isMyWin);
@@ -2986,6 +3004,7 @@
       state.rotationInfo = payload.rotationInfo || null;
       state.noShowGraceDeadline = payload.noShowGraceDeadline || null;
       state.nextSetAutoDeadline = payload.nextSetAutoDeadline || null;
+      state.roomAutoCloseDeadline = payload.roomAutoCloseDeadline || null;
       state.hostSessionId = payload.hostSessionId; state.players = payload.players || [];
       state.myPlayerIndex = payload.myPlayerIndex; state.isSpectator = Boolean(payload.isSpectator);
       state.spectatorCount = payload.spectatorCount || 0; state.spectators = payload.spectators || [];
@@ -3412,6 +3431,14 @@
           nextEl.textContent = remSec > 0
             ? `⏰ ${remSec}초 후 자동으로 다음 세트가 시작됩니다`
             : '⏰ 다음 세트를 자동으로 시작합니다...';
+          if (remSec > 0) active = true;
+        }
+        const closeEl = document.getElementById('gameOverAutoCloseBanner');
+        if (closeEl && state.phase === 'gameover' && state.roomAutoCloseDeadline) {
+          const remSec = Math.max(0, Math.ceil((state.roomAutoCloseDeadline - now) / 1000));
+          closeEl.textContent = remSec > 0
+            ? `🏁 모든 세트가 종료되었습니다! ${remSec}초 후 방이 자동 종료되어 대기실로 이동합니다.`
+            : '🏁 방을 종료하고 대기실로 이동합니다...';
           if (remSec > 0) active = true;
         }
         if (!active) {
