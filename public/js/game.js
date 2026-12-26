@@ -1951,112 +1951,6 @@
       renderBoard();
       updateControls();
       renderRedealOverlay();
-      renderVipHintPanel();
-    }
-
-    const VIP_HINT_NAMES = new Set(['달님', '별님']);
-    let vipHintData = null;
-    let vipHintCollapsed = false;
-
-    function isVipHintPlayer() {
-      const me = (state.players || []).find((p) => p.sessionId === sessionId);
-      const myName = me ? String(me.name || '').trim() : '';
-      return VIP_HINT_NAMES.has(myName);
-    }
-
-    function formatHintTileChip(t) {
-      if (!t) return '';
-      if (t.isJoker) {
-        return '<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-purple-500/35 border border-purple-300/70 text-purple-100 font-black text-[10px]">🃏 조커</span>';
-      }
-      const clsMap = {
-        red: 'bg-rose-500/25 border-rose-400/70 text-rose-200',
-        blue: 'bg-sky-500/25 border-sky-400/70 text-sky-200',
-        yellow: 'bg-amber-400/25 border-amber-300/70 text-amber-200',
-        black: 'bg-slate-200/20 border-slate-300/70 text-slate-100',
-      };
-      const labelMap = { red: '빨', blue: '파', yellow: '노', black: '검' };
-      const cls = clsMap[t.color] || 'bg-slate-700/60 border-slate-400/50 text-white';
-      const prefix = labelMap[t.color] || '';
-      return `<span class="inline-flex items-center px-1.5 py-0.5 rounded border font-black text-[10px] ${cls}">${prefix}${t.num}</span>`;
-    }
-
-    function renderVipHintPanel() {
-      const panel = document.getElementById('vipHintPanel');
-      if (!panel) return;
-      const shouldShow = isVipHintPlayer() && isMyTurn() && Boolean(vipHintData) && !isReplayMode;
-      panel.classList.toggle('hidden', !shouldShow);
-      if (!shouldShow) return;
-
-      const body = document.getElementById('vipHintBody');
-      const toggleBtn = document.getElementById('btnVipHintToggle');
-      if (body) body.classList.toggle('hidden', vipHintCollapsed);
-      if (toggleBtn) toggleBtn.textContent = vipHintCollapsed ? '펼치기' : '접기';
-      if (vipHintCollapsed) return;
-
-      const h = vipHintData;
-      const titleEl = document.getElementById('vipHintActionTitle');
-      const reasonEl = document.getElementById('vipHintReason');
-      const tilesEl = document.getElementById('vipHintTiles');
-      const metricsEl = document.getElementById('vipHintMetrics');
-      const altsEl = document.getElementById('vipHintAlts');
-
-      if (titleEl) {
-        const tone = h.recommendedAction === 'win'
-          ? 'text-amber-300'
-          : h.recommendedAction === 'draw'
-            ? 'text-sky-300'
-            : 'text-emerald-300';
-        titleEl.className = `text-xs sm:text-[13px] font-black leading-snug ${tone}`;
-        titleEl.textContent = h.title || '';
-      }
-      if (reasonEl) reasonEl.textContent = h.reason || '';
-
-      if (tilesEl) {
-        const tiles = Array.isArray(h.tilesToPlay) ? h.tilesToPlay : [];
-        if (tiles.length > 0) {
-          tilesEl.innerHTML = tiles.map(formatHintTileChip).join('');
-          tilesEl.classList.remove('hidden');
-        } else {
-          tilesEl.innerHTML = '';
-          tilesEl.classList.add('hidden');
-        }
-      }
-
-      if (metricsEl && h.metrics) {
-        const m = h.metrics;
-        const jokerText = m.jokerStealRisk === 'high' ? '높음⚠️' : '낮음';
-        const jokerCls = m.jokerStealRisk === 'high' ? 'text-rose-300' : 'text-emerald-300';
-        const oppText = m.oppRisk === 'high' ? `위험(${m.oppMinCards}장)` : m.oppRisk === 'medium' ? `주의(${m.oppMinCards}장)` : `안전(${m.oppMinCards}장)`;
-        const oppCls = m.oppRisk === 'high' ? 'text-rose-300' : m.oppRisk === 'medium' ? 'text-amber-300' : 'text-emerald-300';
-        metricsEl.innerHTML = `
-          <div class="rounded-lg bg-slate-950/65 border border-blue-400/20 px-1.5 py-1">
-            <div class="text-[9px] text-blue-200/75">유효패 확률</div>
-            <div class="text-[11px] font-black text-sky-300 tabular-nums">${m.drawUsefulPct}%</div>
-          </div>
-          <div class="rounded-lg bg-slate-950/65 border border-blue-400/20 px-1.5 py-1">
-            <div class="text-[9px] text-blue-200/75">조커 위험도</div>
-            <div class="text-[11px] font-black ${jokerCls}">${jokerText}</div>
-          </div>
-          <div class="rounded-lg bg-slate-950/65 border border-blue-400/20 px-1.5 py-1">
-            <div class="text-[9px] text-blue-200/75">상대 위협</div>
-            <div class="text-[11px] font-black ${oppCls}">${oppText}</div>
-          </div>
-        `;
-      }
-
-      if (altsEl) {
-        const alts = Array.isArray(h.alternatives) ? h.alternatives : [];
-        altsEl.innerHTML = alts.map((a) => {
-          const isRec = a.action === h.recommendedAction || (h.recommendedAction === 'win' && a.action === 'play_multi');
-          return `
-            <div class="flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded ${isRec ? 'bg-emerald-500/20 border border-emerald-400/40' : 'bg-slate-950/40'}">
-              <span class="font-bold text-[10px] ${isRec ? 'text-emerald-200' : 'text-blue-200/80'} shrink-0">${escapeHtml(a.label)}</span>
-              <span class="text-[10px] ${isRec ? 'text-emerald-100 font-bold' : 'text-blue-100/70'} truncate text-right">${escapeHtml(a.note)}</span>
-            </div>
-          `;
-        }).join('');
-      }
     }
 
     function applySpectatorLayoutVisibility() {
@@ -3339,12 +3233,6 @@
           showMyTurnBanner();
         }
       });
-      socket.on('game:hint', ({ roomCode, hint }) => {
-        if (!roomCode || roomCode === state.code) {
-          vipHintData = hint || null;
-          renderVipHintPanel();
-        }
-      });
       socket.on('game:remoteDrag', (payload) => { if (!isMyTurn()) renderRemoteDragGhost(payload); });
     } else {
       showNicknameError('미리보기 모드입니다. 실제 멀티플레이는 Node.js 서버(Render)에서 접속해 주세요.');
@@ -3918,21 +3806,6 @@
     btnSortRun.addEventListener('click', sortRackByRun);
     btnSortGroup.addEventListener('click', sortRackByGroup);
     btnCancelLifted.addEventListener('click', clearLifted);
-    const btnVipHintToggle = document.getElementById('btnVipHintToggle');
-    const btnVipHintRefresh = document.getElementById('btnVipHintRefresh');
-    if (btnVipHintToggle) {
-      btnVipHintToggle.addEventListener('click', () => {
-        vipHintCollapsed = !vipHintCollapsed;
-        renderVipHintPanel();
-      });
-    }
-    if (btnVipHintRefresh) {
-      btnVipHintRefresh.addEventListener('click', () => {
-        if (socket && isMyTurn() && isVipHintPlayer()) {
-          socket.emit('game:requestHint');
-        }
-      });
-    }
 
     btnEndTurn.addEventListener('click', () => {
       if (!socket || !isMyTurn() || endTurnInFlight) return;

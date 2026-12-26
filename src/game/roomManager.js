@@ -1247,7 +1247,6 @@ function startTurn(room, isFirstTurnAfterDeal = false) {
 
   if (!player.isAI && !player.hasLeft && player.connected && player.socketId) {
     io.to(player.socketId).emit('game:yourTurn', { timeLeft: TURN_SECONDS });
-    emitVipHintForPlayer(room, player);
   }
 
   room.timerInterval = setInterval(() => {
@@ -1942,34 +1941,11 @@ async function settleMemberCoinsAndLevels(room, result) {
 
 
 
-  const HINT_VIP_NAMES = new Set(['달님', '별님']);
-
-  const { executeAITurn, computePlayerHint } = createAIEngine({
+  const { executeAITurn } = createAIEngine({
     broadcastRoom,
     advanceToNextPlayer,
     triggerGameOver,
   });
-
-  function emitVipHintForPlayer(room, player) {
-    if (!room || !player || room.phase !== 'playing') return;
-    if (player.isAI || player.hasLeft || !player.connected || !player.socketId) return;
-    if (!HINT_VIP_NAMES.has(String(player.name || '').trim())) return;
-    if (room.redealState && room.redealState.active) return;
-    const current = room.players[room.currentPlayerIndex];
-    if (!current || current.sessionId !== player.sessionId) return;
-    try {
-      const hint = computePlayerHint(room, player);
-      if (hint) {
-        io.to(player.socketId).emit('game:hint', {
-          roomCode: room.code,
-          playerIndex: room.currentPlayerIndex,
-          hint,
-        });
-      }
-    } catch (err) {
-      console.error('[VipHintError]', err);
-    }
-  }
 
 
 // ==================== SOCKET.IO HANDLERS ====================
@@ -2680,18 +2656,7 @@ io.on('connection', (socket) => {
       timeLeft: room.timeLeft,
       currentPlayerIndex: room.currentPlayerIndex,
     });
-    if (room.phase === 'playing') {
-      const curP = room.players[room.currentPlayerIndex];
-      if (curP && curP.sessionId === sid) emitVipHintForPlayer(room, curP);
-    }
     cb({ ok: true });
-  });
-
-  socket.on('game:requestHint', () => {
-    const room = rooms.get(socket.data.roomCode);
-    if (!room || room.phase !== 'playing') return;
-    const player = room.players.find((p) => p.sessionId === socket.data.sessionId);
-    if (player) emitVipHintForPlayer(room, player);
   });
 
   socket.on('game:syncRack', ({ rack }) => {
