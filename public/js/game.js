@@ -142,9 +142,15 @@
           activeTileAnimFlyers.push(flyer);
 
           flyer.getBoundingClientRect();
-          flyer.style.transition = `transform ${dropMs}ms cubic-bezier(0.24, 0.86, 0.34, 1), opacity ${Math.round(dropMs * 0.72)}ms ease-out`;
+          flyer.style.transition = `transform ${dropMs}ms cubic-bezier(0.22, 0.72, 0.32, 1), opacity ${Math.round(dropMs * 0.72)}ms ease-out`;
           flyer.style.opacity = '0.96';
           flyer.style.transform = 'translate3d(0, 0, 0) scale(1)';
+
+          // 시각적 착지 직전(약 76% 지점)에 타일 착지음을 맞춰 애니메이션 종료 후 여분 소리 방지
+          const soundTimer = setTimeout(() => {
+            playDealTile(i, false);
+          }, Math.round(dropMs * 0.76));
+          activeTileAnimTimers.push(soundTimer);
 
           const landTimer = setTimeout(() => {
             if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
@@ -158,7 +164,6 @@
               const cleanLand = setTimeout(() => curEl.classList.remove('deal-landed'), 360);
               activeTileAnimTimers.push(cleanLand);
             }
-            playDealTile(i, false);
             if (--remaining <= 0) finishInitialDealAnim();
           }, dropMs);
           activeTileAnimTimers.push(landTimer);
