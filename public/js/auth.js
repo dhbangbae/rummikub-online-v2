@@ -442,7 +442,7 @@ window.RummiAuth = (() => {
               <span class="text-xs text-white truncate">${escapeHtml(u.nickname)}</span>
               <span class="text-[11px] text-blue-200/85 tabular-nums shrink-0">${statText}</span>
             </div>
-            <span class="text-xs text-amber-300 tabular-nums shrink-0">⭐ ${formatCoins(rating)}</span>
+            <span class="text-xs ${u.hasEloPlayed ? 'text-amber-300' : 'text-slate-400'} tabular-nums shrink-0">⭐ ${formatCoins(rating)}</span>
           </button>
         `;
       }).join('');
