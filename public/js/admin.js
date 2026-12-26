@@ -497,8 +497,7 @@
               <div><label class="text-[10px] text-blue-200">결승 세트</label><input id="aFin" type="number" value="${s.finalGames || 1}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-blue-500/40 text-white font-bold" /></div>
             </div>
             <button id="btnASaveTSettings" class="w-full py-2 rounded-xl bg-sky-500 text-slate-950 font-black">토너먼트 설정 저장</button>
-            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-blue-500/25">
-              <button id="btnABackup" class="py-2 rounded-xl bg-slate-900 border border-blue-400/40 text-blue-100 font-bold">💾 백업</button>
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-blue-500/25">
               <button id="btnAResetMatches" class="py-2 rounded-xl bg-rose-900/70 text-rose-100 font-bold">대진 초기화</button>
               <button id="btnAResetAll" class="py-2 rounded-xl bg-rose-600 text-white font-black">토너먼트 전체초기화</button>
             </div>
@@ -789,10 +788,6 @@
     document.getElementById('btnASaveTNotice')?.addEventListener('click', () => saveTournamentSettingsAndNotice('토너먼트 공지가 저장되었습니다!'));
     document.getElementById('btnASaveTSettings')?.addEventListener('click', () => saveTournamentSettingsAndNotice('토너먼트 설정 저장 완료!'));
 
-    document.getElementById('btnABackup')?.addEventListener('click', async () => {
-      try { await api('/api/tournament/admin/history/backup', { method: 'POST' }); showToast('백업 완료!'); loadAllData(); }
-      catch (err) { showToast(err.message, true); }
-    });
     document.getElementById('btnAResetMatches')?.addEventListener('click', async () => {
       if (!confirm('대진표를 모두 초기화하시겠습니까?')) return;
       try { await api('/api/tournament/admin/reset/matches', { method: 'POST' }); showToast('대진표 초기화 완료'); loadAllData(); }
