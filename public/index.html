@@ -125,6 +125,27 @@
         <button id="btnCancelLifted" type="button" class="px-2 py-0.5 rounded-full bg-slate-950/20 hover:bg-slate-950/35 text-[10px]">취소</button>
       </div>
 
+      <!-- VIP AI 힌트 패널 (달님·별님 전용) -->
+      <div id="vipHintPanel" class="hidden absolute top-2 right-2 z-30 w-[235px] sm:w-[276px] rounded-2xl bg-[#071836]/92 border border-amber-400/65 shadow-[0_10px_30px_rgba(2,8,28,0.85)] backdrop-blur-md text-white pointer-events-auto overflow-hidden">
+        <div class="px-2.5 py-1.5 bg-gradient-to-r from-amber-500/25 via-sky-500/15 to-transparent border-b border-amber-400/30 flex items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1 min-w-0">
+            <span class="text-xs">💡</span>
+            <span class="text-[11px] sm:text-xs font-black text-amber-300 truncate">AI 최적 수 추천</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="btnVipHintRefresh" type="button" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-sky-200 transition" title="현재 패 기준 다시 계산">🔄</button>
+            <button id="btnVipHintToggle" type="button" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-blue-100 transition">접기</button>
+          </div>
+        </div>
+        <div id="vipHintBody" class="p-2.5 space-y-2 text-[11px]">
+          <div id="vipHintActionTitle" class="text-xs sm:text-[13px] font-black text-emerald-300 leading-snug"></div>
+          <div id="vipHintReason" class="text-[10px] sm:text-[11px] text-blue-100/90 leading-snug"></div>
+          <div id="vipHintTiles" class="flex flex-wrap gap-1"></div>
+          <div id="vipHintMetrics" class="grid grid-cols-3 gap-1 pt-0.5 text-center"></div>
+          <div id="vipHintAlts" class="space-y-1 pt-1 border-t border-blue-400/20"></div>
+        </div>
+      </div>
+
       <!-- INITIAL HAND 3-DUPLICATE-PAIRS REDEAL OVERLAY -->
       <div id="redealOverlay" class="hidden absolute inset-0 z-40 flex items-center justify-center p-2 sm:p-3 pointer-events-none">
         <div id="redealPromptCard" class="hidden pointer-events-auto w-full max-w-sm rounded-2xl bg-[#09204d]/95 border-2 border-amber-400/85 shadow-[0_14px_40px_rgba(2,8,28,0.9)] backdrop-blur-md p-3.5 sm:p-4 text-center space-y-2">

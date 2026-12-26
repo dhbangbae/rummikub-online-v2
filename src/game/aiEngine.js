@@ -3274,8 +3274,320 @@ function executeAITurn(room) {
 }
 
 
+  function computePlayerHint(room, player) {
+    if (!room || !player || room.phase !== 'playing') return null;
+
+    const computeDeadline = Date.now() + 120;
+    const budgetLeft = (cap) => Math.max(8, Math.min(cap, computeDeadline - Date.now()));
+
+    const rackTiles = getRackTiles(player);
+    const seenCounts = buildSeenTileCounts(room.board, rackTiles);
+    const threat = analyzeOpponentsThreatPublic(room, player);
+    const oppExposure = buildPublicExposureMap(room, player, seenCounts);
+    const curExtractable = countExtractableBoardJokers(room.board, 14);
+    const rackJokerCount = rackTiles.filter((t) => t.isJoker).length;
+    const hasRackJoker = rackJokerCount > 0;
+    const currentPenaltySum = rackTiles.reduce((acc, t) => acc + (t.isJoker ? 50 : t.num), 0);
+
+    // 1. 미확인 패 & 유효 드로우 확률 계산
+    const rackMap = new Int8Array(53);
+    for (const t of rackTiles) {
+      if (t) rackMap[tileToType(t)]++;
+    }
+    let unseenTotal = Math.max(0, 2 - seenCounts[JOKER_TYPE]);
+    let usefulUnseen = Math.max(0, 2 - seenCounts[JOKER_TYPE]);
+    for (let tp = 0; tp < 52; tp++) {
+      const rem = Math.max(0, 2 - seenCounts[tp]);
+      if (rem === 0) continue;
+      unseenTotal += rem;
+      const c = Math.floor(tp / 13);
+      const n = tp % 13;
+      let otherColors = 0;
+      for (let k = 0; k < 4; k++) {
+        if (k !== c && rackMap[k * 13 + n] > 0) otherColors++;
+      }
+      const runLeft = n >= 2 && rackMap[c * 13 + n - 1] > 0 && rackMap[c * 13 + n - 2] > 0;
+      const runMid = n >= 1 && n <= 11 && rackMap[c * 13 + n - 1] > 0 && rackMap[c * 13 + n + 1] > 0;
+      const runRight = n <= 10 && rackMap[c * 13 + n + 1] > 0 && rackMap[c * 13 + n + 2] > 0;
+      if (otherColors >= 2 || runLeft || runMid || runRight) {
+        usefulUnseen += rem;
+      }
+    }
+    const drawUsefulPct = unseenTotal > 0 ? Math.round((usefulUnseen / unseenTotal) * 100) : 0;
+
+    const minOppCards = Number.isFinite(threat.minOpponentTiles) ? threat.minOpponentTiles : 14;
+    const oppRisk = minOppCards <= 2 ? 'high' : minOppCards <= 5 ? 'medium' : 'low';
+
+    const serializeTile = (t) => ({
+      id: t.id,
+      color: t.color,
+      num: t.num,
+      isJoker: Boolean(t.isJoker),
+    });
+
+    const evalMoveRisk = (nextBoard, usedRackIds) => {
+      const unlocksFreeJoker = countExtractableBoardJokers(nextBoard, 14) > curExtractable;
+      const remainingRack = rackTiles.filter((t) => !usedRackIds.has(t.id));
+      const seenAfter = buildSeenTileCounts(nextBoard, remainingRack);
+      const highJokerSteal = isNewJokerHighStealRisk(room, player, nextBoard, seenAfter);
+      const nextPenalty = calcRemainingPenaltyForMove(rackTiles, usedRackIds);
+      return {
+        unlocksFreeJoker,
+        highJokerSteal,
+        jokerStealRisk: unlocksFreeJoker || highJokerSteal ? 'high' : 'none',
+        remainingAfterPlay: remainingRack.length,
+        nextPenalty,
+        savedPenalty: Math.max(0, currentPenaltySum - nextPenalty),
+      };
+    };
+
+    const boardGroups = getBoardGroups(room.board);
+
+    if (!player.hasMelded) {
+      let chosenMeld = solveFullHandMeldWin(rackTiles, false, budgetLeft(30));
+      if (!chosenMeld && hasRackJoker) {
+        chosenMeld = solveFullHandMeldWin(rackTiles, true, budgetLeft(35));
+      }
+      if (!chosenMeld) {
+        const meldNoJoker = solveInitialMeldInternal(rackTiles, false, budgetLeft(45), {
+          minimizeTiles: !threat.isLastTurnOfGame && !threat.damageControlMode,
+          allowJokerDump: threat.isFinalRound || threat.damageControlMode,
+          allowFreeJokerDump: threat.isLastTurnOfGame,
+          oppExposure,
+          seenCounts,
+          allowDoubleJoker: false,
+        });
+        const meldWithJoker = !meldNoJoker && hasRackJoker
+          ? solveInitialMeldInternal(rackTiles, true, budgetLeft(40), {
+              minimizeTiles: !threat.isLastTurnOfGame && !threat.damageControlMode,
+              allowJokerDump: true,
+              allowFreeJokerDump: threat.isLastTurnOfGame,
+              oppExposure,
+              seenCounts,
+              allowDoubleJoker: rackJokerCount >= 2,
+            })
+          : null;
+        chosenMeld = meldNoJoker || meldWithJoker;
+      }
+
+      let meldRisk = null;
+      let meldTiles = [];
+      let setsSummary = [];
+      let meldBoardOk = false;
+
+      if (chosenMeld && chosenMeld.sets.length > 0) {
+        const simBoard = cloneBoard(room.board);
+        const placedIds = new Set();
+        meldBoardOk = true;
+        for (const tiles of chosenMeld.sets) {
+          const spot = findEmptySpotOnBoard(simBoard, tiles.length);
+          if (spot) {
+            for (let i = 0; i < tiles.length; i++) {
+              simBoard[spot.row][spot.col + i] = tiles[i];
+              placedIds.add(tiles[i].id);
+            }
+          } else if (tryLocalCompactionForSet(simBoard, tiles)) {
+            for (const t of tiles) placedIds.add(t.id);
+          } else {
+            meldBoardOk = false;
+            break;
+          }
+        }
+        if (meldBoardOk && placedIds.size > 0) {
+          meldRisk = evalMoveRisk(simBoard, placedIds);
+          meldTiles = chosenMeld.sets.flat().map(serializeTile);
+          setsSummary = chosenMeld.sets.map((s) => s.map(serializeTile));
+        }
+      }
+
+      const canMeldSafely = meldBoardOk && meldRisk && (chosenMeld.isWin || meldRisk.jokerStealRisk !== 'high' || threat.mustMeldUrgently);
+      let recommendedAction = 'draw';
+      let title = '1. 추가로 패 뽑기';
+      let reason = `첫 등록(30점) 조합이 없어 패를 뽑는 것이 최선입니다. (유효 패 확률 ${drawUsefulPct}%)`;
+
+      if (chosenMeld && meldBoardOk && chosenMeld.isWin) {
+        recommendedAction = 'win';
+        title = '🏆 즉시 승리 가능! (전체 등록)';
+        reason = `손패 ${rackTiles.length}장을 한 번에 모두 내려놓고 승리할 수 있습니다.`;
+      } else if (chosenMeld && meldBoardOk && canMeldSafely) {
+        recommendedAction = 'play_multi';
+        title = `3. 첫 등록 ${chosenMeld.points}점 (${meldTiles.length}장 내리기)`;
+        reason = `30점 이상 첫 등록이 가능하며, 조커 도난 위험이 낮습니다.`;
+      } else if (chosenMeld && meldBoardOk && !canMeldSafely) {
+        recommendedAction = 'draw';
+        title = '1. 추가로 패 뽑기 (조커 위험 회피)';
+        reason = `첫 등록(${chosenMeld.points}점)은 가능하지만 보드에 조커를 뺏길 위험이 높아 1턴 보류를 추천합니다.`;
+      }
+
+      return {
+        recommendedAction,
+        title,
+        reason,
+        tilesToPlay: recommendedAction === 'draw' ? [] : meldTiles,
+        setsSummary: recommendedAction === 'draw' ? [] : setsSummary,
+        recombined: false,
+        metrics: {
+          drawUsefulPct,
+          unseenTilesCount: unseenTotal,
+          poolCount: room.pool.length,
+          jokerStealRisk: meldRisk ? meldRisk.jokerStealRisk : 'none',
+          oppRisk,
+          oppMinCards: minOppCards,
+          remainingAfterPlay: meldRisk && recommendedAction !== 'draw' ? meldRisk.remainingAfterPlay : rackTiles.length,
+          savedPenalty: meldRisk && recommendedAction !== 'draw' ? meldRisk.savedPenalty : 0,
+        },
+        alternatives: [
+          { action: 'draw', label: '1. 패 뽑기', note: `유효 패 ${drawUsefulPct}% (미확인 ${unseenTotal}장)` },
+          { action: 'play_one', label: '2. 1장 내리기', note: '첫 등록(30점) 전 불가' },
+          {
+            action: 'play_multi',
+            label: '3. 메이드 패 내리기',
+            note: chosenMeld && meldBoardOk
+              ? `${chosenMeld.points}점 / ${meldTiles.length}장${meldRisk?.jokerStealRisk === 'high' ? ' (조커 위험⚠️)' : ''}`
+              : '30점 미만 (불가)',
+          },
+        ],
+      };
+    }
+
+    // 이미 등록(hasMelded)한 상태
+    let winMove = solveExactWinRecombination(boardGroups, rackTiles, false, budgetLeft(35));
+    if (!winMove && hasRackJoker) {
+      winMove = solveExactWinRecombination(boardGroups, rackTiles, true, budgetLeft(40));
+    }
+    if (!winMove) {
+      const fastWin = solveFastBaseline(boardGroups, rackTiles, hasRackJoker, {
+        allowJokerDump: true,
+        allowFreeJokerDump: true,
+        seenCounts,
+      });
+      if (fastWin && fastWin.isWin) winMove = fastWin;
+    }
+
+    const oneTileMove = findSafeSingleTileBuyTurnMove(
+      room,
+      player,
+      boardGroups,
+      rackTiles,
+      curExtractable,
+      oppExposure,
+      seenCounts,
+      threat,
+      false
+    );
+
+    let multiMove = solveRecombinationPro(boardGroups, rackTiles, false, {
+      maxPureSets: 2,
+      maxUseCount: 6,
+      allowFreeJokerDump: false,
+      curExtractableJokers: curExtractable,
+      oppExposure,
+      seenCounts,
+      computeDeadline,
+    });
+    if (!multiMove && hasRackJoker && (threat.mustAvoidLastCard || threat.damageControlMode)) {
+      multiMove = solveRecombinationPro(boardGroups, rackTiles, true, {
+        maxPureSets: 2,
+        maxUseCount: 6,
+        allowJokerDump: true,
+        allowFreeJokerDump: false,
+        curExtractableJokers: curExtractable,
+        oppExposure,
+        seenCounts,
+        computeDeadline,
+      });
+    }
+
+    const oneRisk = oneTileMove ? evalMoveRisk(oneTileMove.nextBoard, oneTileMove.usedRackIds) : null;
+    const multiRisk = multiMove ? evalMoveRisk(multiMove.nextBoard, multiMove.usedRackIds) : null;
+    const winRisk = winMove ? evalMoveRisk(winMove.nextBoard, winMove.usedRackIds) : null;
+
+    const extractTiles = (move) =>
+      move && move.usedRackIds
+        ? rackTiles.filter((t) => move.usedRackIds.has(t.id)).map(serializeTile)
+        : [];
+
+    let recommendedAction = 'draw';
+    let title = '1. 추가로 패 뽑기';
+    let reason = `안전하게 내려놓을 조합이 없어 패를 뽑는 편이 유리합니다. (유효 패 확률 ${drawUsefulPct}%)`;
+    let activeMove = null;
+    let activeRisk = null;
+
+    if (winMove && winMove.isWin) {
+      recommendedAction = 'win';
+      activeMove = winMove;
+      activeRisk = winRisk;
+      title = `🏆 즉시 승리 가능! (${winMove.usedRackIds.size}장 모두 내리기)`;
+      reason = winMove.recombined
+        ? '바닥 패를 재조합해 남은 손패를 모두 털고 승리할 수 있습니다!'
+        : '남은 손패를 모두 내려놓고 승리할 수 있습니다!';
+    } else if (multiMove && multiMove.usedRackIds.size >= 2 && multiRisk && multiRisk.jokerStealRisk !== 'high') {
+      recommendedAction = 'play_multi';
+      activeMove = multiMove;
+      activeRisk = multiRisk;
+      title = `3. 메이드 패 ${multiMove.usedRackIds.size}장 내려놓기`;
+      reason = `${multiMove.recombined ? '바닥 패 재조합 포함 ' : ''}${multiRisk.savedPenalty}점 감축 가능 · 조커 도난 위험 낮음`;
+    } else if (oneTileMove && oneRisk && oneRisk.jokerStealRisk !== 'high') {
+      recommendedAction = 'play_one';
+      activeMove = oneTileMove;
+      activeRisk = oneRisk;
+      const t = extractTiles(oneTileMove)[0];
+      const tLabel = t ? (t.isJoker ? '조커' : `${t.num}`) : '1장';
+      title = `2. 1장만 내려놓기 (${tLabel})`;
+      reason = `큰 패는 아끼고 안전하게 1장만 내려놓아 턴을 넘깁니다. (${oneRisk.savedPenalty}점 감축)`;
+    } else if (multiMove && multiMove.usedRackIds.size >= 1 && multiRisk && multiRisk.jokerStealRisk !== 'high') {
+      recommendedAction = multiMove.usedRackIds.size === 1 ? 'play_one' : 'play_multi';
+      activeMove = multiMove;
+      activeRisk = multiRisk;
+      title = multiMove.usedRackIds.size === 1
+        ? '2. 1장만 내려놓기'
+        : `3. 메이드 패 ${multiMove.usedRackIds.size}장 내려놓기`;
+      reason = `${multiRisk.savedPenalty}점 감축 가능 · 조커 도난 위험 낮음`;
+    }
+
+    const oneTiles = extractTiles(oneTileMove);
+    const multiTiles = extractTiles(multiMove);
+
+    return {
+      recommendedAction,
+      title,
+      reason,
+      tilesToPlay: extractTiles(activeMove),
+      setsSummary: [],
+      recombined: Boolean(activeMove && activeMove.recombined),
+      metrics: {
+        drawUsefulPct,
+        unseenTilesCount: unseenTotal,
+        poolCount: room.pool.length,
+        jokerStealRisk: activeRisk ? activeRisk.jokerStealRisk : 'none',
+        oppRisk,
+        oppMinCards: minOppCards,
+        remainingAfterPlay: activeRisk ? activeRisk.remainingAfterPlay : rackTiles.length,
+        savedPenalty: activeRisk ? activeRisk.savedPenalty : 0,
+      },
+      alternatives: [
+        { action: 'draw', label: '1. 패 뽑기', note: `유효 패 ${drawUsefulPct}% (미확인 ${unseenTotal}장)` },
+        {
+          action: 'play_one',
+          label: '2. 1장 내리기',
+          note: oneTileMove
+            ? `${oneTiles[0]?.isJoker ? '조커' : `${oneTiles[0]?.num || ''}번`} (${oneRisk?.jokerStealRisk === 'high' ? '위험⚠️' : '안전'})`
+            : '가능한 패 없음',
+        },
+        {
+          action: 'play_multi',
+          label: '3. 메이드 패 내리기',
+          note: multiMove
+            ? `${multiTiles.length}장 (-${multiRisk?.savedPenalty || 0}점${multiRisk?.jokerStealRisk === 'high' ? ', 위험⚠️' : ''})`
+            : '가능한 조합 없음',
+        },
+      ],
+    };
+  }
+
   return {
     executeAITurn,
+    computePlayerHint,
   };
 }
 
