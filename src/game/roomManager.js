@@ -1941,7 +1941,7 @@ async function settleMemberCoinsAndLevels(room, result) {
 
 
 
-  const { executeAITurn } = createAIEngine({
+  const { executeAITurn, evaluatePlayerMoveScore } = createAIEngine({
     broadcastRoom,
     advanceToNextPlayer,
     triggerGameOver,
@@ -2784,8 +2784,26 @@ io.on('connection', (socket) => {
     }
 
     if (evalRes.canConfirm) {
+      let moveEval = null;
+      if (String(curr.name || '').trim() === '달님' && room.turnSnapshot && curr.socketId) {
+        try {
+          moveEval = evaluatePlayerMoveScore(
+            room,
+            curr,
+            room.turnSnapshot.board,
+            room.turnSnapshot.rack,
+            room.board,
+            curr.rack
+          );
+        } catch (err) {
+          console.error('[MoveEvalError]', err);
+        }
+      }
       cb({ ok: true, action: 'confirm' });
       confirmTurnSuccess(room);
+      if (moveEval && curr.socketId) {
+        io.to(curr.socketId).emit('game:moveEval', moveEval);
+      }
       return;
     }
 

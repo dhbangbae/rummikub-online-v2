@@ -3233,6 +3233,9 @@
           showMyTurnBanner();
         }
       });
+      socket.on('game:moveEval', (ev) => {
+        showMoveEvalCard(ev);
+      });
       socket.on('game:remoteDrag', (payload) => { if (!isMyTurn()) renderRemoteDragGhost(payload); });
     } else {
       showNicknameError('미리보기 모드입니다. 실제 멀티플레이는 Node.js 서버(Render)에서 접속해 주세요.');
@@ -3806,6 +3809,45 @@
     btnSortRun.addEventListener('click', sortRackByRun);
     btnSortGroup.addEventListener('click', sortRackByGroup);
     btnCancelLifted.addEventListener('click', clearLifted);
+
+    let moveEvalHideTimer = null;
+    function showMoveEvalCard(ev) {
+      const card = document.getElementById('moveEvalCard');
+      if (!card || !ev) return;
+      const scoreEl = document.getElementById('moveEvalScore');
+      const gradeEl = document.getElementById('moveEvalGrade');
+      const summaryEl = document.getElementById('moveEvalSummary');
+      const breakdownEl = document.getElementById('moveEvalBreakdown');
+      const scoreColor = ev.score >= 90 ? 'text-amber-300' : ev.score >= 75 ? 'text-emerald-300' : ev.score >= 55 ? 'text-sky-300' : 'text-rose-300';
+      if (scoreEl) {
+        scoreEl.className = `text-base sm:text-lg font-black tabular-nums ${scoreColor}`;
+        scoreEl.textContent = `${ev.score} / 100점`;
+      }
+      if (gradeEl) gradeEl.textContent = ev.grade || '';
+      if (summaryEl) summaryEl.textContent = ev.summary || '';
+      if (breakdownEl && ev.breakdown) {
+        const b = ev.breakdown;
+        breakdownEl.innerHTML = `
+          <div class="rounded bg-slate-950/65 border border-blue-400/20 py-1 px-0.5"><div class="text-blue-200/75">효율</div><div class="font-black text-sky-300 tabular-nums">${b.efficiency}/40</div></div>
+          <div class="rounded bg-slate-950/65 border border-blue-400/20 py-1 px-0.5"><div class="text-blue-200/75">조커안전</div><div class="font-black text-emerald-300 tabular-nums">${b.jokerSafety}/25</div></div>
+          <div class="rounded bg-slate-950/65 border border-blue-400/20 py-1 px-0.5"><div class="text-blue-200/75">노출방어</div><div class="font-black text-amber-300 tabular-nums">${b.exposureSafety}/20</div></div>
+          <div class="rounded bg-slate-950/65 border border-blue-400/20 py-1 px-0.5"><div class="text-blue-200/75">잔여패</div><div class="font-black text-purple-300 tabular-nums">${b.rackSynergy}/15</div></div>
+        `;
+      }
+      card.classList.remove('hidden');
+      if (moveEvalHideTimer) clearTimeout(moveEvalHideTimer);
+      moveEvalHideTimer = setTimeout(() => {
+        card.classList.add('hidden');
+      }, 6500);
+    }
+    const btnCloseMoveEval = document.getElementById('btnCloseMoveEval');
+    if (btnCloseMoveEval) {
+      btnCloseMoveEval.addEventListener('click', () => {
+        if (moveEvalHideTimer) clearTimeout(moveEvalHideTimer);
+        const card = document.getElementById('moveEvalCard');
+        if (card) card.classList.add('hidden');
+      });
+    }
 
     btnEndTurn.addEventListener('click', () => {
       if (!socket || !isMyTurn() || endTurnInFlight) return;
