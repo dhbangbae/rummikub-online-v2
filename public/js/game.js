@@ -27,7 +27,6 @@
 
     const STORAGE_NAME_KEY = 'rummikub_player_name';
     const STORAGE_SID_KEY = 'rummikub_session_id';
-    const STORAGE_THREE_MODE_KEY = 'rummikub_three_3d';
     let sessionId = sessionStorage.getItem(STORAGE_SID_KEY);
     if (!sessionId) { sessionId = 'sid-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); sessionStorage.setItem(STORAGE_SID_KEY, sessionId); }
     const socket = typeof io !== 'undefined' ? io() : null;
@@ -813,7 +812,6 @@
       finalRoundBadge.classList.add('hidden');
       renderRedealOverlay();
       hideInGameChatPeek(); closeAllLobbyRightPanels(); gameOverModal.classList.add('hidden');
-      if (window.RummiThreeBoard) window.RummiThreeBoard.setEnabled(false);
       if (hasEnteredLobby) {
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.remove('hidden');
         requestAnimationFrame(() => { lobbyChatMessages.scrollTop = lobbyChatMessages.scrollHeight; });
@@ -1820,9 +1818,6 @@
       el.className = `rk-tile ${extraClasses}`.trim();
       el.style.width = `${width}px`; el.style.height = `${height}px`;
       el.dataset.tileId = String(tile.id); el.draggable = false;
-      el.dataset.tileColor = tile.color || 'black';
-      el.dataset.tileNum = String(tile.num || 0);
-      el.dataset.tileJoker = tile.isJoker ? '1' : '0';
       if (tile.isJoker) el.innerHTML = createClassicJokerSVG(tile.color, Math.round(Math.min(width, height) * 0.78));
       else {
         const numSpan = document.createElement('span');
@@ -1951,7 +1946,6 @@
       renderBoard();
       updateControls();
       renderRedealOverlay();
-      syncThreeBoardVisibility();
     }
 
     function applySpectatorLayoutVisibility() {
@@ -2137,7 +2131,6 @@
         el.classList.toggle('hold-preview-selected', holdPreviewIds.has(id) && !isFullHold);
         el.classList.toggle('hold-preview-full', holdPreviewIds.has(id) && isFullHold);
       });
-      if (window.RummiThreeBoard && window.RummiThreeBoard.isEnabled()) window.RummiThreeBoard.syncScene();
     }
 
     function renderBoard(justSnappedIds = new Set()) {
@@ -2375,7 +2368,6 @@
       const w = Math.max(26, state.cellW - 2), h = Math.max(36, state.cellH - 2);
       dragLayer.style.left = `${clientX - (interact.selectedTiles.length * (w + 2)) / 2}px`;
       dragLayer.style.top = `${clientY - h / 2 - interact.dragLiftY}px`;
-      if (window.RummiThreeBoard && window.RummiThreeBoard.isEnabled()) window.RummiThreeBoard.syncScene();
     }
     function computeDropTargetAt(clientX, clientY) {
       const dropX = clientX, dropY = clientY - interact.dragLiftY;
@@ -3757,42 +3749,6 @@
       socket.emit('game:playAgain', {}, (res) => { if (res && res.error) showToast(res.error, 'error'); });
     });
 
-    let preferThree3D = (localStorage.getItem(STORAGE_THREE_MODE_KEY) || '3d') !== '2d';
-    function updateView3DButtonUI() {
-      const btn = document.getElementById('btnView3D');
-      const icon = document.getElementById('view3DIcon');
-      const label = document.getElementById('view3DLabel');
-      if (icon) icon.textContent = preferThree3D ? '🧊' : '📐';
-      if (label) label.textContent = preferThree3D ? '3D' : '2D';
-      if (btn) {
-        btn.classList.toggle('text-amber-200', preferThree3D);
-        btn.classList.toggle('text-sky-200', !preferThree3D);
-      }
-    }
-    function syncThreeBoardVisibility() {
-      if (!window.RummiThreeBoard) return;
-      const inGame = state.phase === 'playing' || state.phase === 'gameover';
-      if (inGame && preferThree3D) {
-        const ok = window.RummiThreeBoard.setEnabled(true);
-        if (!ok) {
-          preferThree3D = false;
-          updateView3DButtonUI();
-        } else {
-          window.RummiThreeBoard.syncScene();
-        }
-      } else {
-        window.RummiThreeBoard.setEnabled(false);
-      }
-    }
-    updateView3DButtonUI();
-    document.getElementById('btnView3D')?.addEventListener('click', () => {
-      preferThree3D = !preferThree3D;
-      try { localStorage.setItem(STORAGE_THREE_MODE_KEY, preferThree3D ? '3d' : '2d'); } catch (_e) {}
-      updateView3DButtonUI();
-      syncThreeBoardVisibility();
-      showToast(preferThree3D ? '🧊 Three.js 3D 모드로 전환되었습니다.' : '📐 2D 기본 모드로 전환되었습니다.', 'info');
-    });
-
     document.getElementById('btnSound').addEventListener('click', () => {
       const enabled = window.RummiAudio.toggle();
       document.getElementById('soundIcon').textContent = enabled ? '🔊' : '🔇';
@@ -3834,7 +3790,6 @@
       updateLayoutMode();
       if (state.phase === 'playing' || state.phase === 'gameover') renderAll();
       else computeBoardDimensions(false);
-      if (window.RummiThreeBoard) window.RummiThreeBoard.onResize();
     }
 
     window.RummiGame = {

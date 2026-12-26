@@ -380,27 +380,3 @@
   45% { transform: scale(1.09); filter: brightness(1.18); }
   100% { transform: scale(1); }
 }
-
-/* ==================== THREE.JS 3D OVERLAY MODE ==================== */
-body.mode-three3d .felt-watermark,
-body.mode-three3d .wood-rack-logo {
-  opacity: 0 !important;
-}
-body.mode-three3d #boardGrid .rk-tile,
-body.mode-three3d #woodRack .rk-tile,
-body.mode-three3d #dragLayer .rk-tile {
-  opacity: 0 !important;
-}
-body.mode-three3d #woodRack {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  transform: none !important;
-}
-body.mode-three3d .wood-tier {
-  border-bottom-color: transparent !important;
-  box-shadow: none !important;
-}
-body.mode-three3d #tableRoot {
-  z-index: 10;
-}
