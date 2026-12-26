@@ -13,11 +13,13 @@
     }
 
     body.chat-split-open { padding-right: var(--split-chat-w); }
+    body.chat-split-open .felt-watermark { right: var(--split-chat-w); }
     body.chat-split-open #waitingModal, body.chat-split-open #gameOverModal,
     body.chat-split-open #helpModal, body.chat-split-open #confirmActionModal { right: var(--split-chat-w); }
     @media (max-width: 767px) {
       :root { --split-chat-w: 100vw; }
       body.chat-split-open { padding-right: 0; padding-bottom: 38vh; }
+      body.chat-split-open .felt-watermark { right: 0; bottom: 38vh; }
       body.chat-split-open #waitingModal, body.chat-split-open #gameOverModal,
       body.chat-split-open #helpModal, body.chat-split-open #confirmActionModal { right: 0; bottom: 38vh; }
     }
