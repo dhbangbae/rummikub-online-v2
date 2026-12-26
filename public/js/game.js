@@ -27,6 +27,7 @@
 
     const STORAGE_NAME_KEY = 'rummikub_player_name';
     const STORAGE_SID_KEY = 'rummikub_session_id';
+    const STORAGE_VIEW_MODE_KEY = 'rummikub_view_mode';
     let sessionId = sessionStorage.getItem(STORAGE_SID_KEY);
     if (!sessionId) { sessionId = 'sid-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); sessionStorage.setItem(STORAGE_SID_KEY, sessionId); }
     const socket = typeof io !== 'undefined' ? io() : null;
@@ -3748,6 +3749,30 @@
       if (!socket) return; ensureAudio();
       socket.emit('game:playAgain', {}, (res) => { if (res && res.error) showToast(res.error, 'error'); });
     });
+
+    function applyViewMode(mode, notify = false) {
+      const is3D = mode !== '2d';
+      document.body.classList.toggle('mode-3d', is3D);
+      try { localStorage.setItem(STORAGE_VIEW_MODE_KEY, is3D ? '3d' : '2d'); } catch (_e) {}
+      const btn = document.getElementById('btnView3D');
+      const icon = document.getElementById('view3DIcon');
+      const label = document.getElementById('view3DLabel');
+      if (icon) icon.textContent = is3D ? '🧊' : '📐';
+      if (label) label.textContent = is3D ? '3D' : '2D';
+      if (btn) {
+        btn.classList.toggle('text-amber-200', is3D);
+        btn.classList.toggle('text-sky-200', !is3D);
+      }
+      if (notify) {
+        showToast(is3D ? '🧊 3D 입체 테이블 모드로 전환되었습니다.' : '📐 2D 기본 모드로 전환되었습니다.', 'info');
+      }
+    }
+
+    document.getElementById('btnView3D')?.addEventListener('click', () => {
+      const nextMode = document.body.classList.contains('mode-3d') ? '2d' : '3d';
+      applyViewMode(nextMode, true);
+    });
+    applyViewMode(localStorage.getItem(STORAGE_VIEW_MODE_KEY) || '3d', false);
 
     document.getElementById('btnSound').addEventListener('click', () => {
       const enabled = window.RummiAudio.toggle();
