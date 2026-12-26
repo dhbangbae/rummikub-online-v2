@@ -120,12 +120,13 @@ function normalizeAvatarId(raw) {
 
 function toPublicMember(member) {
   if (!member) return null;
+  const isSpecialByeolnim = !member.isAI && String(member.nickname || '').trim() === '별님';
   return {
     id: member.id,
     nickname: member.nickname,
     realName: member.realName || '',
     isAI: Boolean(member.isAI),
-    avatarId: normalizeAvatarId(member.avatarId),
+    avatarId: isSpecialByeolnim ? 'avatar_byeolnim' : normalizeAvatarId(member.avatarId),
     phoneMasked: member.phone ? member.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1-****-$2') : '',
     phone: member.phone || '',
     rating: Math.round(Number(member.rating ?? INITIAL_RATING)),
