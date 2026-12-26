@@ -118,15 +118,21 @@ function normalizeAvatarId(raw) {
   return VALID_AVATAR_SET.has(s) ? s : null;
 }
 
+const SPECIAL_AVATAR_BY_NICK = {
+  별님: 'avatar_byeolnim',
+  달님: 'avatar_dalnim',
+};
+
 function toPublicMember(member) {
   if (!member) return null;
-  const isSpecialByeolnim = !member.isAI && String(member.nickname || '').trim() === '별님';
+  const cleanNick = String(member.nickname || '').trim();
+  const specialAvatar = !member.isAI ? SPECIAL_AVATAR_BY_NICK[cleanNick] : null;
   return {
     id: member.id,
     nickname: member.nickname,
     realName: member.realName || '',
     isAI: Boolean(member.isAI),
-    avatarId: isSpecialByeolnim ? 'avatar_byeolnim' : normalizeAvatarId(member.avatarId),
+    avatarId: specialAvatar || normalizeAvatarId(member.avatarId),
     phoneMasked: member.phone ? member.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1-****-$2') : '',
     phone: member.phone || '',
     rating: Math.round(Number(member.rating ?? INITIAL_RATING)),
