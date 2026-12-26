@@ -442,7 +442,8 @@ window.RummiTournament = (() => {
             const amIAssigned = isMeInMatch(m);
             const target = m.targetGames || gameCount;
             const played = Number(m.setsPlayed || 0);
-            const statusBadge = m.status === 'completed'
+            const isCompleted = m.status === 'completed' || played >= target;
+            const statusBadge = isCompleted
               ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 text-[10px] font-black">완료</span>'
               : played > 0
                 ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[10px] font-black">진행중 ${played}/${target}</span>`
@@ -529,7 +530,7 @@ window.RummiTournament = (() => {
                     ${statusBadge}
                     ${scoreBtnHtml}
                   </div>
-                  ${m.roomCode ? `<button type="button" data-enter-match="${m.id}" class="btn-t-enter-room text-[11px] font-black text-amber-200 bg-slate-950/75 hover:bg-amber-400/20 border border-amber-400/40 px-2 py-0.5 rounded-lg tracking-wider transition">방 ${esc(m.roomCode)}</button>` : ''}
+                  ${m.roomCode && !isCompleted ? `<button type="button" data-enter-match="${m.id}" class="btn-t-enter-room text-[11px] font-black text-amber-200 bg-slate-950/75 hover:bg-amber-400/20 border border-amber-400/40 px-2 py-0.5 rounded-lg tracking-wider transition">방 ${esc(m.roomCode)}</button>` : (m.roomCode ? `<span class="text-[11px] font-bold text-slate-400 bg-slate-950/50 border border-slate-700 px-2 py-0.5 rounded-lg">방 ${esc(m.roomCode)} (종료)</span>` : '')}
                 </div>
                 ${scoreTableHtml}
 
@@ -559,7 +560,11 @@ window.RummiTournament = (() => {
                 </div>
 
                 <div class="pt-1">
-                  ${amIAssigned ? `
+                  ${isCompleted ? `
+                    <div class="w-full py-2.5 rounded-xl bg-slate-900/75 border border-slate-700 text-slate-400 font-bold text-xs sm:text-sm text-center">
+                      ✅ 종료된 라운드입니다 (입장 불가)
+                    </div>
+                  ` : (amIAssigned ? `
                     <button type="button" data-enter-match="${m.id}" class="btn-t-enter-room w-full py-2.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-300 hover:to-emerald-500 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition active:scale-[0.99]">
                       🎮 내 토너먼트방 입장하기 ${m.roomCode ? `(방 ${esc(m.roomCode)})` : ''}
                     </button>
@@ -567,7 +572,7 @@ window.RummiTournament = (() => {
                     <button type="button" data-enter-match="${m.id}" class="btn-t-enter-room w-full py-2.5 rounded-xl bg-sky-900/75 hover:bg-sky-800/85 border border-sky-400/50 text-sky-100 font-bold text-xs sm:text-sm shadow transition active:scale-[0.99]">
                       👀 게임방 참관(관전) 입장하기 ${m.roomCode ? `(방 ${esc(m.roomCode)})` : ''}
                     </button>
-                  `}
+                  `)}
                 </div>
               </div>
             `;

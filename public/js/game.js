@@ -2903,7 +2903,7 @@
         const autoCloseBox = document.createElement('div');
         autoCloseBox.id = 'gameOverAutoCloseBanner';
         autoCloseBox.className = 'rounded-xl bg-amber-500/15 border border-amber-400/55 px-3 py-2.5 text-center text-xs font-bold text-amber-200';
-        const remSec = state.roomAutoCloseDeadline ? Math.max(0, Math.ceil((state.roomAutoCloseDeadline - Date.now()) / 1000)) : 30;
+        const remSec = state.roomAutoCloseDeadline ? Math.max(0, Math.ceil((state.roomAutoCloseDeadline - Date.now()) / 1000)) : 5;
         autoCloseBox.textContent = `🏁 모든 세트가 종료되었습니다! ${remSec}초 후 방이 자동 종료되어 대기실로 이동합니다.`;
         scoreTable.appendChild(autoCloseBox);
         ensureTournamentCountdownTimer();
@@ -3133,6 +3133,50 @@
       });
       socket.on('tournament:update', (payload) => {
         if (window.RummiTournament) window.RummiTournament.onSocketUpdate(payload);
+      });
+      socket.on('tournament:drawReady', (payload) => {
+        if (!payload || !Array.isArray(payload.tables)) return;
+        const member = window.RummiAuth ? window.RummiAuth.getMember() : null;
+        const myMemberId = member ? member.id : null;
+        const myNameLow = String((member ? member.nickname : getCleanPlayerName()) || '').trim().toLowerCase();
+        if (!myMemberId && !myNameLow) return;
+
+        const myTable = payload.tables.find((t) =>
+          Array.isArray(t.players) && t.players.some((p) => {
+            if (!p || p.isAI) return false;
+            if (myMemberId && p.memberId && p.memberId === myMemberId) return true;
+            return myNameLow && (
+              String(p.name || '').trim().toLowerCase() === myNameLow ||
+              String(p.nickname || '').trim().toLowerCase() === myNameLow
+            );
+          })
+        );
+        if (!myTable || !myTable.roomCode) return;
+
+        const prevBanner = document.getElementById('tournamentDrawLinkBanner');
+        if (prevBanner) prevBanner.remove();
+
+        const banner = document.createElement('div');
+        banner.id = 'tournamentDrawLinkBanner';
+        banner.className = 'fixed top-4 left-1/2 -translate-x-1/2 z-[110] w-[92vw] max-w-md rounded-2xl bg-gradient-to-br from-[#12397a] to-[#081c42] border-2 border-amber-300 shadow-[0_14px_40px_rgba(0,0,0,0.85)] p-4 text-center space-y-2.5';
+        banner.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-300 text-[11px] font-black">🏆 ${escapeHtml(payload.roundLabel || '토너먼트')} 대진 확정!</span>
+            <button type="button" id="btnCloseDrawLinkBanner" class="px-2 py-0.5 rounded-lg bg-slate-900/70 text-blue-200 hover:text-white text-xs">✕</button>
+          </div>
+          <div class="text-sm font-black text-white">${escapeHtml(payload.roundLabel || '')} ${myTable.tableNumber}번 테이블에 배정되었습니다!</div>
+          <button type="button" id="btnJoinDrawnRoomNow" class="w-full py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow-lg transition active:scale-95">
+            🎮 내 토너먼트방 바로 입장하기 (방 ${escapeHtml(myTable.roomCode)})
+          </button>
+        `;
+        document.body.appendChild(banner);
+        document.getElementById('btnCloseDrawLinkBanner')?.addEventListener('click', () => banner.remove());
+        document.getElementById('btnJoinDrawnRoomNow')?.addEventListener('click', () => {
+          banner.remove();
+          closeAllLobbyRightPanels();
+          if (window.RummiTournament) window.RummiTournament.closeModal();
+          joinRoomByCode(myTable.roomCode);
+        });
       });
       socket.on('lobby:update', ({ users, rooms }) => { renderLobbyUsers(users); renderOpenRooms(rooms); });
       socket.on('lobby:chatMessage', (msg) => appendLobbyChatMessage(msg, true));

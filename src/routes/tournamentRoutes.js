@@ -194,17 +194,65 @@ function createTournamentRouter(io, gameManager) {
 
     const results = { ...(match.results || {}) };
     const standings = Array.isArray(gameOverData.standings) ? gameOverData.standings : [];
+    const updatedMatchPlayers = Array.isArray(match.players) ? [...match.players] : [];
+    let matchPlayersChanged = false;
+
+    // 불참(노쇼) 유저를 대타 AI로 정식 전환 및 유효 참가자 등록
+    for (const pObj of room.players) {
+      if (!pObj.isNoShowSubstitute || !pObj.replacedParticipantId) continue;
+      const subId = pObj.tournamentParticipantId || `sub_${pObj.replacedParticipantId}`;
+      const pIdx = updatedMatchPlayers.findIndex((mp) => mp.id === pObj.replacedParticipantId || mp.id === subId);
+      if (pIdx !== -1 && updatedMatchPlayers[pIdx].id !== subId) {
+        updatedMatchPlayers[pIdx] = {
+          id: subId,
+          name: pObj.name,
+          nickname: pObj.name,
+          memberId: null,
+          isAI: true,
+          replacedName: pObj.replacedName || '',
+        };
+        delete results[pObj.replacedParticipantId];
+        matchPlayersChanged = true;
+
+        try {
+          const origApp = await db.getDocById(COLLECTIONS.TOURNAMENT_APPS, pObj.replacedParticipantId);
+          if (origApp && origApp.status === 'accepted') {
+            await db.updateDocById(COLLECTIONS.TOURNAMENT_APPS, origApp.id, { status: 'noshow' });
+          }
+          const existingSubApp = await db.getDocById(COLLECTIONS.TOURNAMENT_APPS, subId);
+          if (!existingSubApp) {
+            await db.createDoc(
+              COLLECTIONS.TOURNAMENT_APPS,
+              {
+                name: pObj.name,
+                nickname: pObj.name,
+                phone: '',
+                memberId: null,
+                status: 'accepted',
+                isVerified: true,
+                isWaitlist: false,
+                isManual: false,
+                isAI: true,
+                isNoShowSubstitute: true,
+                replacedName: pObj.replacedName || '',
+              },
+              subId
+            );
+          }
+        } catch (subSyncErr) {
+          console.error('[TournamentSubSyncError]', subSyncErr);
+        }
+      }
+    }
 
     for (const st of standings) {
       const playerObj = room.players.find((p) => p.sessionId === st.sessionId);
       if (!playerObj) continue;
-      // 노쇼 대타 AI의 성적은 노쇼 유저에게 반영하지 않음
-      if (playerObj.isNoShowSubstitute) continue;
 
       let participantId = playerObj.tournamentParticipantId;
       if (!participantId) {
         const cleanLower = String(playerObj.name || '').trim().toLowerCase();
-        const found = (match.players || []).find((mp) => {
+        const found = updatedMatchPlayers.find((mp) => {
           if (playerObj.memberId && mp.memberId && mp.memberId === playerObj.memberId) return true;
           return String(mp.name || '').trim().toLowerCase() === cleanLower ||
                  String(mp.nickname || '').trim().toLowerCase() === cleanLower;
@@ -213,9 +261,10 @@ function createTournamentRouter(io, gameManager) {
       }
       if (!participantId) continue;
 
-      const mp = (match.players || []).find((x) => x.id === participantId);
+      const mp = updatedMatchPlayers.find((x) => x.id === participantId);
       results[participantId] = {
         name: mp ? mp.name : playerObj.name,
+        isAI: Boolean(playerObj.isAI),
         wins: Number(st.wins || 0),
         score: Number(st.totalScore || 0),
         noShow: false,
@@ -225,32 +274,19 @@ function createTournamentRouter(io, gameManager) {
       };
     }
 
-    // 노쇼(기권) 참가자는 0승 0점(기권)으로 기록
-    if (room.noShowParticipantIds && room.noShowParticipantIds.size > 0) {
-      for (const noShowId of room.noShowParticipantIds) {
-        const mp = (match.players || []).find((x) => x.id === noShowId);
-        if (!mp) continue;
-        results[noShowId] = {
-          name: mp.name,
-          wins: 0,
-          score: 0,
-          noShow: true,
-          setScores: [],
-          setsPlayed: Number(gameOverData.setCount || 1),
-          updatedAt: new Date().toISOString(),
-        };
-      }
-    }
-
     const setsPlayed = Number(gameOverData.setCount || 1);
     const goal = Number(match.targetGames || targetGames || 4);
     const status = setsPlayed >= goal ? 'completed' : 'in_progress';
 
-    await db.updateDocById(COLLECTIONS.TOURNAMENT_MATCHES, matchId, {
+    const matchPatch = {
       results,
       setsPlayed,
       status,
-    });
+    };
+    if (matchPlayersChanged) {
+      matchPatch.players = updatedMatchPlayers;
+    }
+    await db.updateDocById(COLLECTIONS.TOURNAMENT_MATCHES, matchId, matchPatch);
 
     if (match.round === 3 && status === 'completed' && !wasAlreadyCompleted) {
       const settingsDoc = await db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global');
@@ -493,6 +529,9 @@ function createTournamentRouter(io, gameManager) {
       });
 
       const targetGames = match.targetGames || getTargetGamesForRound(full.settings, match.round);
+      if (match.status === 'completed' || Number(match.setsPlayed || 0) >= targetGames) {
+        return res.status(400).json({ error: '이미 종료된 라운드의 토너먼트방에는 입장할 수 없습니다.' });
+      }
       const room = gameManager.createOrEnsureTournamentRoom(match, targetGames);
       if (!room) return res.status(500).json({ error: '토너먼트 게임방을 생성하지 못했습니다.' });
 
@@ -813,8 +852,21 @@ function createTournamentRouter(io, gameManager) {
 
     await broadcastTournamentUpdate();
     const roundLabel = roundNum === 3 ? '결승전' : `${roundNum}라운드`;
+    const title = String(settings?.popupTitle || '루미큐브 온라인 토너먼트').trim();
+    if (io) {
+      io.emit('tournament:drawReady', {
+        round: roundNum,
+        roundLabel,
+        title,
+        tables: createdMatches.map((m) => ({
+          matchId: m.id,
+          roomCode: m.roomCode,
+          tableNumber: m.tableNumber,
+          players: m.players,
+        })),
+      });
+    }
     if (autoTriggered && gameManager && typeof gameManager.pushLobbySystemMessage === 'function') {
-      const title = String(settings?.popupTitle || '루미큐브 온라인 토너먼트').trim();
       const notice = roundNum === 1
         ? `📢🏆 [${title}] 토너먼트 시작 시간이 되어 1라운드 조추첨 및 게임방 생성이 자동으로 완료되었습니다! 열린 게임방 목록에서 내 토너먼트방으로 입장해 주세요!`
         : roundNum === 2

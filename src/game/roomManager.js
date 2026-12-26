@@ -376,6 +376,7 @@ function getPublicRoomsList() {
     const currentSetNumber = room.phase === 'playing' ? finishedSets + 1 : Math.max(1, finishedSets);
     const targetSets = room.isTournamentRoom && room.tournamentMeta ? Number(room.tournamentMeta.targetGames || 4) : null;
     const isTournamentCompleted = Boolean(targetSets && room.phase === 'gameover' && finishedSets >= targetSets);
+    if (isTournamentCompleted) continue;
     list.push({
       code: room.code,
       phase: room.phase,
@@ -906,7 +907,7 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
               socketId: null,
               name: subName,
               memberId: authService.getAIMemberId(subName) || null,
-              tournamentParticipantId: null,
+              tournamentParticipantId: `sub_${ap.id}`,
               isNoShowSubstitute: true,
               replacedParticipantId: ap.id,
               replacedName: ap.name,
@@ -1778,7 +1779,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
         broadcastLobbyUpdate();
       }, nextDelayMs);
     } else {
-      room.roomAutoCloseDeadline = Date.now() + 30000;
+      room.roomAutoCloseDeadline = Date.now() + 5000;
       broadcastRoom(room);
       room.nextSetAutoTimeout = setTimeout(() => {
         room.nextSetAutoTimeout = null;
@@ -1786,7 +1787,7 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
         if (rooms.get(room.code) !== room) return;
         const label = `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블`;
         closeRoomCompletely(room, `🏆 ${label} ${goal}세트가 모두 종료되어 방이 자동으로 닫혔습니다.`);
-      }, 30000);
+      }, 5000);
     }
   }
 }
@@ -2365,6 +2366,11 @@ io.on('connection', (socket) => {
     let matchedTournamentPlayer = null;
     let forceTournamentSpectator = false;
     if (room.isTournamentRoom && room.tournamentMeta) {
+      const goal = Number(room.tournamentMeta.targetGames || 4);
+      const played = Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 0;
+      if (room.phase === 'gameover' && played >= goal) {
+        return cb({ error: '이미 종료된 라운드의 토너먼트방에는 입장할 수 없습니다.' });
+      }
       matchedTournamentPlayer = matchTournamentPlayer(room.tournamentMeta.allowedPlayers, identity);
       if (!matchedTournamentPlayer) {
         forceTournamentSpectator = true;
