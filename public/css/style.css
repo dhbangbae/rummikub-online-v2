@@ -138,31 +138,39 @@
     #boardViewport, #boardGrid, #woodRack { touch-action: none; }
 
     .rk-tile {
-      position: relative; background: linear-gradient(180deg, var(--tile-top) 0%, #f3eee2 68%, var(--tile-bot) 100%);
-      border-radius: 4px; border: 1px solid #d5cebe; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      box-shadow: 0 2px 0 var(--tile-bevel), 0 3px 6px rgba(4, 14, 38, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 1px rgba(145, 136, 118, 0.35);
+      position: relative; background: linear-gradient(175deg, #fffdf7 0%, #f5efe2 62%, #e4dccb 100%);
+      border-radius: 5px; border: 1px solid #cfc6b2; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow:
+        0 1px 0 #ded6c4,
+        0 2px 0 #c9bfa9,
+        0 3px 0 #b2a78f,
+        0 4px 0 #958970,
+        0 7px 11px rgba(2, 8, 28, 0.62),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.99),
+        inset 1px 0 0 rgba(255, 255, 255, 0.65),
+        inset -1px 0 0 rgba(162, 152, 132, 0.38);
       cursor: grab; touch-action: none; -webkit-user-drag: none; overflow: hidden;
       transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.12s ease, opacity 0.1s ease;
     }
     .rk-tile:active { cursor: grabbing; }
     .rk-tile::before {
       content: ''; position: absolute; width: 80%; aspect-ratio: 1 / 1; top: 20.5%; left: 10%; border-radius: 50%;
-      background: radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.58) 0%, rgba(212, 204, 186, 0.24) 72%, rgba(185, 176, 158, 0.38) 100%);
-      box-shadow: inset 0 1px 2px rgba(120, 110, 92, 0.24); pointer-events: none;
+      background: radial-gradient(circle at 38% 30%, rgba(255, 255, 255, 0.68) 0%, rgba(212, 204, 186, 0.28) 70%, rgba(176, 166, 146, 0.45) 100%);
+      box-shadow: inset 0 2px 3px rgba(105, 95, 78, 0.34), 0 1px 0 rgba(255, 255, 255, 0.78); pointer-events: none;
     }
     .rk-tile-num { position: relative; z-index: 2; font-family: 'Pretendard Variable', Pretendard, sans-serif; font-weight: 900; line-height: 1; margin-top: -2%; letter-spacing: -0.04em; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65); }
     .rk-tile-brand { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-family: 'Playfair Display', Georgia, serif; font-weight: 700; color: rgba(130, 121, 104, 0.42); line-height: 1; pointer-events: none; z-index: 2; letter-spacing: -0.02em; }
     .rk-color-black { color: #111827; } .rk-color-red { color: #c81912; } .rk-color-blue { color: #0b47e6; }
     .rk-color-orange { color: #f59e0b; -webkit-text-stroke: 0.45px rgba(161, 98, 7, 0.48); text-shadow: 0 1px 0 rgba(161, 98, 7, 0.2); }
 
-    .rk-tile.from-rack-this-turn { box-shadow: 0 2px 0 #c78b4b, 0 0 8px rgba(251, 146, 60, 0.85), 0 0 0 1.5px rgba(253, 186, 116, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.95); }
-    .rk-tile.ai-placed-turn { box-shadow: 0 2px 0 #c78b4b, 0 0 8px rgba(251, 146, 60, 0.72), 0 0 0 1.5px rgba(254, 215, 170, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.95); }
+    .rk-tile.from-rack-this-turn { box-shadow: 0 1px 0 #e6b87c, 0 2px 0 #cf934c, 0 3px 0 #b37632, 0 4px 0 #8d591f, 0 0 10px rgba(251, 146, 60, 0.88), 0 7px 12px rgba(2, 8, 28, 0.58), 0 0 0 1.5px rgba(253, 186, 116, 0.95), inset 0 1.5px 0 rgba(255, 255, 255, 0.96); }
+    .rk-tile.ai-placed-turn { box-shadow: 0 1px 0 #e6b87c, 0 2px 0 #cf934c, 0 3px 0 #b37632, 0 4px 0 #8d591f, 0 0 9px rgba(251, 146, 60, 0.75), 0 7px 12px rgba(2, 8, 28, 0.58), 0 0 0 1.5px rgba(254, 215, 170, 0.9), inset 0 1.5px 0 rgba(255, 255, 255, 0.96); }
     .rk-tile.ai-highlight { animation: aiPulse 0.85s ease-out; }
     @keyframes aiPulse { 0% { transform: scale(1.18); box-shadow: 0 0 16px #fb923c, 0 0 0 2.5px #fed7aa; } 100% { transform: scale(1); } }
     .rk-tile.snap-pop { animation: snapPop 0.2s cubic-bezier(0.2, 1.4, 0.4, 1); }
     @keyframes snapPop { 0% { transform: scale(1.12) translateY(-2px); } 65% { transform: scale(0.97) translateY(0); } 100% { transform: scale(1) translateY(0); } }
     .rk-tile.dragging-source { opacity: 0.22 !important; }
-    .rk-tile.lifted-selected { transform: translateY(-6px) scale(1.06); box-shadow: 0 4px 0 #b88424, 0 0 14px rgba(250, 204, 21, 0.85), 0 0 0 2.5px #fde047, 0 10px 18px rgba(0, 0, 0, 0.55); z-index: 30 !important; }
+    .rk-tile.lifted-selected { transform: translateY(-9px) scale(1.07); box-shadow: 0 2px 0 #d9a742, 0 4px 0 #b88424, 0 5px 0 #8f6215, 0 0 16px rgba(250, 204, 21, 0.9), 0 0 0 2.5px #fde047, 0 14px 22px rgba(0, 0, 0, 0.62); z-index: 30 !important; }
     .rk-tile.hold-preview-selected { transform: translateY(-4px) scale(1.04); box-shadow: 0 3px 0 #0284c7, 0 0 12px rgba(56, 189, 248, 0.75), 0 0 0 2px #38bdf8; z-index: 25 !important; }
     .rk-tile.hold-preview-full { transform: translateY(-5px) scale(1.05); box-shadow: 0 3px 0 #ca8a04, 0 0 14px rgba(250, 204, 21, 0.85), 0 0 0 2px #facc15; z-index: 26 !important; }
 
@@ -181,11 +189,13 @@
     .wood-rack {
       position: relative;
       background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0px, rgba(255, 255, 255, 0.04) 2px, rgba(95, 56, 20, 0.06) 2px, rgba(95, 56, 20, 0.06) 5px),
-        linear-gradient(180deg, #e5be8d 0%, #cfa06d 38%, #bc8852 72%, #a26f3e 100%);
-      border: 1.5px solid #e9cba2; border-bottom: 4px solid #7d522a; border-radius: 6px 6px 4px 4px;
-      box-shadow: 0 10px 26px rgba(4, 12, 34, 0.72), inset 0 2px 0 rgba(255, 244, 222, 0.55);
+        linear-gradient(180deg, #e7c292 0%, #cfa06d 36%, #b9834c 72%, #9a6736 100%);
+      border: 1.5px solid #edd0a8; border-bottom: 6px solid #744a22; border-radius: 7px 7px 5px 5px;
+      box-shadow: 0 5px 0 #543214, 0 14px 28px rgba(3, 10, 28, 0.84), inset 0 2px 0 rgba(255, 244, 222, 0.68);
+      transform: perspective(760px) rotateX(4deg);
+      transform-origin: center bottom;
     }
-    .wood-tier { position: relative; display: flex; align-items: flex-end; justify-content: flex-start; border-bottom: 3px solid rgba(112, 71, 32, 0.45); box-shadow: inset 0 -2px 4px rgba(92, 56, 22, 0.22); }
+    .wood-tier { position: relative; display: flex; align-items: flex-end; justify-content: flex-start; border-bottom: 4px solid rgba(98, 60, 24, 0.58); box-shadow: inset 0 -3px 5px rgba(82, 48, 16, 0.3), 0 1px 0 rgba(255, 232, 198, 0.25); }
     .wood-rack-logo { position: absolute; right: 10px; bottom: 3px; font-family: 'Playfair Display', Georgia, serif; font-weight: 900; font-size: 12px; color: rgba(105, 64, 28, 0.42); text-shadow: 0 1px 0 rgba(255, 232, 198, 0.35); pointer-events: none; }
     .rack-slot { border-radius: 4px; display: flex; align-items: center; justify-content: center; position: relative; transition: background 0.1s ease; }
     .rack-slot.drag-over { background: rgba(250, 204, 21, 0.38); outline: 2px dashed #fde047; }
