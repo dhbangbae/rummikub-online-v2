@@ -435,6 +435,32 @@ async function updateMemberProfile(memberId, { nickname, realName, phone } = {})
   };
 }
 
+async function resetMemberPasswordByPhone({ phone, newPassword }) {
+  const cleanPhone = solapi.normalizePhone(phone);
+  const cleanPwd = String(newPassword || '');
+  if (cleanPhone.length !== 11 || !cleanPhone.startsWith('01')) {
+    throw new Error('휴대폰 번호 11자리(010...)를 정확히 입력해 주세요.');
+  }
+  if (cleanPwd.length < 4 || cleanPwd.length > 32) {
+    throw new Error('새 비밀번호는 4~32자로 입력해 주세요.');
+  }
+  if (!solapi.isPhoneVerified(cleanPhone)) {
+    throw new Error('휴대폰 인증번호 확인을 먼저 완료해 주세요.');
+  }
+  const member = await db.findOneByField(COLLECTIONS.MEMBERS, 'phone', cleanPhone);
+  if (!member || member.isAI) {
+    throw new Error('해당 휴대폰 번호로 가입된 회원을 찾을 수 없습니다.');
+  }
+  await db.updateDocById(COLLECTIONS.MEMBERS, member.id, {
+    passwordHash: hashPassword(cleanPwd),
+  });
+  solapi.consumePhoneVerification(cleanPhone);
+  return {
+    ok: true,
+    nickname: member.nickname,
+  };
+}
+
 async function updateMemberAvatar(memberId, rawAvatarId) {
   if (!memberId) throw new Error('로그인이 필요합니다.');
   const member = await db.getDocById(COLLECTIONS.MEMBERS, memberId);
@@ -825,6 +851,7 @@ module.exports = {
   isNicknameTaken,
   registerMember,
   loginMember,
+  resetMemberPasswordByPhone,
   createKakaoSetupToken,
   verifyKakaoSetupToken,
   findMemberByKakaoId,

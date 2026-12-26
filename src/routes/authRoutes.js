@@ -31,6 +31,11 @@ function createAuthRouter() {
         if (dup) {
           return res.status(409).json({ error: '이미 가입된 전화번호입니다. 로그인해 주세요.' });
         }
+      } else if (purpose === 'reset') {
+        const member = await db.findOneByField(db.COLLECTIONS.MEMBERS, 'phone', cleanPhone);
+        if (!member || member.isAI) {
+          return res.status(404).json({ error: '해당 전화번호로 가입된 회원이 없습니다.' });
+        }
       }
 
       const result = await solapi.sendVerificationCode(cleanPhone, purpose);
@@ -87,6 +92,28 @@ function createAuthRouter() {
       res.json({ ok: true, ...result });
     } catch (err) {
       res.status(401).json({ error: err.message || '로그인에 실패했습니다.' });
+    }
+  });
+
+  // 휴대폰 문자 인증을 통한 비밀번호 초기화
+  router.post('/reset-password', async (req, res) => {
+    try {
+      const { phone, code, newPassword } = req.body || {};
+      const cleanPhone = solapi.normalizePhone(phone);
+      if (!solapi.isPhoneVerified(cleanPhone) && code) {
+        solapi.verifyCode(cleanPhone, code);
+      }
+      const result = await authService.resetMemberPasswordByPhone({
+        phone: cleanPhone,
+        newPassword,
+      });
+      res.json({
+        ok: true,
+        nickname: result.nickname,
+        message: `[${result.nickname}]님의 비밀번호가 초기화되었습니다. 새 비밀번호로 로그인해 주세요.`,
+      });
+    } catch (err) {
+      res.status(400).json({ error: err.message || '비밀번호 초기화에 실패했습니다.' });
     }
   });
 

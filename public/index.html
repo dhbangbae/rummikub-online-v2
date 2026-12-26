@@ -239,14 +239,15 @@
           <div class="flex-1 h-px bg-blue-400/25"></div>
         </div>
 
-        <!-- 로그인 / 휴대폰 인증 회원가입 탭 -->
-        <div class="flex gap-1.5 p-1 rounded-xl bg-slate-950/65 border border-blue-500/35">
-          <button id="authTabBtn_login" type="button" class="flex-1 py-2 rounded-xl font-black text-xs transition auth-tab-active">🔑 회원 로그인</button>
-          <button id="authTabBtn_signup" type="button" class="flex-1 py-2 rounded-xl font-bold text-xs transition auth-tab-idle hover:bg-blue-900/70">📱 휴대폰 회원가입</button>
+        <!-- 로그인 / 휴대폰 인증 회원가입 / 게스트 탭 -->
+        <div class="flex gap-1 p-1 rounded-xl bg-slate-950/65 border border-blue-500/35">
+          <button id="authTabBtn_login" type="button" class="flex-1 py-2 rounded-xl font-black text-xs transition auth-tab-active">🔑 로그인</button>
+          <button id="authTabBtn_signup" type="button" class="flex-1 py-2 rounded-xl font-bold text-xs transition auth-tab-idle hover:bg-blue-900/70">📱 회원가입</button>
+          <button id="authTabBtn_guest" type="button" class="flex-1 py-2 rounded-xl font-bold text-xs transition auth-tab-idle hover:bg-blue-900/70">🚀 게스트</button>
         </div>
 
-        <!-- 기존 회원 로그인 -->
-        <div id="authPanel_login">
+        <!-- 기존 회원 로그인 & 비밀번호 초기화 -->
+        <div id="authPanel_login" class="space-y-2.5">
           <form id="memberLoginForm" class="space-y-3">
             <div>
               <label for="inputLoginId" class="block text-[11px] font-bold text-blue-200 mb-1">닉네임 또는 전화번호</label>
@@ -258,6 +259,33 @@
             </div>
             <button id="btnMemberLogin" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">🔑 회원 로그인</button>
           </form>
+          <div class="text-right">
+            <button id="btnToggleResetPwd" type="button" class="text-[11px] font-bold text-sky-300 hover:text-amber-300 underline underline-offset-2 transition">🔑 비밀번호를 잊으셨나요? (휴대폰 인증 초기화)</button>
+          </div>
+          <div id="resetPasswordBox" class="hidden p-3.5 rounded-xl bg-slate-950/75 border border-sky-400/45 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-sky-300">📱 휴대폰 인증 비밀번호 초기화</span>
+              <button id="btnCloseResetPwd" type="button" class="text-[11px] text-blue-200/75 hover:text-white">닫기 ✕</button>
+            </div>
+            <form id="resetPasswordForm" class="space-y-2">
+              <div class="flex gap-1.5">
+                <input id="inputResetPhone" type="tel" inputmode="numeric" maxlength="11" placeholder="가입된 휴대폰 010..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900/90 border border-blue-500/50 text-white font-bold text-xs focus:outline-none focus:border-amber-400" />
+                <button id="btnSendResetCode" type="button" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs shrink-0 transition">인증요청</button>
+              </div>
+              <div id="resetSmsCodeRow" class="hidden space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-blue-200">인증번호 6자리</span>
+                  <span id="resetSmsTimer" class="text-[11px] font-black text-amber-300 tabular-nums"></span>
+                </div>
+                <div class="flex gap-1.5">
+                  <input id="inputResetCode" type="tel" inputmode="numeric" maxlength="6" placeholder="인증번호 6자리" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900/90 border border-amber-400/60 text-white font-bold text-xs focus:outline-none focus:border-amber-400" />
+                  <button id="btnVerifyResetCode" type="button" class="px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs shrink-0 transition">확인</button>
+                </div>
+              </div>
+              <input id="inputResetNewPassword" type="password" maxlength="32" placeholder="새 비밀번호 (4자 이상)" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-blue-500/50 text-white font-bold text-xs focus:outline-none focus:border-amber-400" />
+              <button id="btnSubmitResetPwd" type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-b from-sky-300 to-sky-500 hover:from-sky-200 hover:to-sky-400 text-slate-950 font-black text-xs shadow transition">비밀번호 초기화 완료</button>
+            </form>
+          </div>
         </div>
 
         <!-- 휴대폰 문자 인증 회원가입 -->
@@ -294,6 +322,19 @@
             </div>
             <button id="btnMemberSignup" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-b from-emerald-300 to-emerald-500 hover:from-emerald-200 hover:to-emerald-400 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">📱 휴대폰 인증 회원가입</button>
           </form>
+        </div>
+
+        <!-- 게스트 입장 -->
+        <div id="authPanel_guest" class="hidden space-y-3">
+          <div>
+            <label for="inputPlayerName" class="block text-[11px] font-bold text-blue-200 mb-1">게스트 닉네임 (최대 14자)</label>
+            <input id="inputPlayerName" type="text" maxlength="14" autocomplete="off" placeholder="사용할 닉네임 입력" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-950/55 border border-blue-500/30 text-[11px] text-blue-200/80 leading-relaxed">
+            💡 게스트로도 일반 게임방 참여 및 관전이 가능합니다.<br/>
+            <span class="text-amber-200/85">(※ 랭킹·루미코인·챌린지·토너먼트 참가신청은 회원 전용입니다)</span>
+          </div>
+          <button id="btnEnterLobby" type="button" class="w-full py-3 rounded-xl bg-gradient-to-b from-sky-300 to-sky-500 hover:from-sky-200 hover:to-sky-400 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">🚀 게스트로 입장하기</button>
         </div>
 
         <div id="nicknameError" class="hidden text-center text-xs font-bold text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-lg px-3 py-2"></div>

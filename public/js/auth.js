@@ -628,6 +628,152 @@ window.RummiAuth = (() => {
       });
     }
 
+    // ==================== 비밀번호 초기화 (휴대폰 SMS 인증) ====================
+    let resetVerifiedPhone = '';
+    let resetTimerId = null;
+    let resetTimerSec = 0;
+
+    function stopResetTimer() {
+      if (resetTimerId) {
+        clearInterval(resetTimerId);
+        resetTimerId = null;
+      }
+      resetTimerSec = 0;
+    }
+
+    function updateResetTimerDisplay() {
+      const el = document.getElementById('resetSmsTimer');
+      if (!el) return;
+      if (resetVerifiedPhone) {
+        el.textContent = '인증완료';
+        el.className = 'text-[11px] font-black text-emerald-300';
+      } else if (resetTimerSec > 0) {
+        const m = Math.floor(resetTimerSec / 60);
+        const s = resetTimerSec % 60;
+        el.textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
+        el.className = 'text-[11px] font-black text-amber-300 tabular-nums';
+      } else {
+        el.textContent = '';
+      }
+    }
+
+    const resetBox = document.getElementById('resetPasswordBox');
+    document.getElementById('btnToggleResetPwd')?.addEventListener('click', () => {
+      showAuthError('');
+      showAuthSuccess('');
+      if (resetBox) resetBox.classList.toggle('hidden');
+    });
+    document.getElementById('btnCloseResetPwd')?.addEventListener('click', () => {
+      if (resetBox) resetBox.classList.add('hidden');
+    });
+
+    const inputResetPhone = document.getElementById('inputResetPhone');
+    inputResetPhone?.addEventListener('input', () => {
+      const digits = inputResetPhone.value.replace(/[^0-9]/g, '').slice(0, 11);
+      inputResetPhone.value = digits;
+      if (resetVerifiedPhone && resetVerifiedPhone !== digits) {
+        resetVerifiedPhone = '';
+        updateResetTimerDisplay();
+      }
+    });
+
+    document.getElementById('btnSendResetCode')?.addEventListener('click', async () => {
+      showAuthError('');
+      showAuthSuccess('');
+      const phone = (inputResetPhone?.value || '').replace(/[^0-9]/g, '');
+      if (phone.length !== 11) {
+        showAuthError('가입된 휴대폰 번호 11자리(010...)를 정확히 입력해 주세요.');
+        return;
+      }
+      const btn = document.getElementById('btnSendResetCode');
+      if (btn) btn.disabled = true;
+      try {
+        const data = await apiFetch('/api/auth/send-code', {
+          method: 'POST',
+          body: JSON.stringify({ phone, purpose: 'reset' }),
+        });
+        resetVerifiedPhone = '';
+        stopResetTimer();
+        resetTimerSec = data.expiresInSeconds || 180;
+        updateResetTimerDisplay();
+        document.getElementById('resetSmsCodeRow')?.classList.remove('hidden');
+        resetTimerId = setInterval(() => {
+          resetTimerSec = Math.max(0, resetTimerSec - 1);
+          updateResetTimerDisplay();
+          if (resetTimerSec <= 0) stopResetTimer();
+        }, 1000);
+        if (data.devMode && data.devCode) {
+          showAuthSuccess(`[테스트 모드] 인증번호: ${data.devCode}`);
+        } else {
+          showAuthSuccess('비밀번호 초기화 인증번호가 문자로 발송되었습니다.');
+        }
+      } catch (err) {
+        showAuthError(err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btnVerifyResetCode')?.addEventListener('click', async () => {
+      showAuthError('');
+      showAuthSuccess('');
+      const phone = (inputResetPhone?.value || '').replace(/[^0-9]/g, '');
+      const code = (document.getElementById('inputResetCode')?.value || '').trim();
+      if (!code) {
+        showAuthError('인증번호 6자리를 입력해 주세요.');
+        return;
+      }
+      const btn = document.getElementById('btnVerifyResetCode');
+      if (btn) btn.disabled = true;
+      try {
+        await apiFetch('/api/auth/verify-code', {
+          method: 'POST',
+          body: JSON.stringify({ phone, code }),
+        });
+        resetVerifiedPhone = phone;
+        stopResetTimer();
+        updateResetTimerDisplay();
+        showAuthSuccess('휴대폰 인증이 완료되었습니다! 새 비밀번호를 입력하고 완료 버튼을 눌러주세요.');
+      } catch (err) {
+        showAuthError(err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    document.getElementById('resetPasswordForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showAuthError('');
+      showAuthSuccess('');
+      const phone = (inputResetPhone?.value || '').replace(/[^0-9]/g, '');
+      const code = (document.getElementById('inputResetCode')?.value || '').trim();
+      const newPassword = document.getElementById('inputResetNewPassword')?.value || '';
+      if (phone.length !== 11) return showAuthError('휴대폰 번호 11자리를 입력해 주세요.');
+      if (resetVerifiedPhone !== phone && !code) return showAuthError('휴대폰 인증번호 확인을 완료해 주세요.');
+      if (newPassword.length < 4) return showAuthError('새 비밀번호는 4자 이상 입력해 주세요.');
+
+      const btn = document.getElementById('btnSubmitResetPwd');
+      if (btn) btn.disabled = true;
+      try {
+        const data = await apiFetch('/api/auth/reset-password', {
+          method: 'POST',
+          body: JSON.stringify({ phone, code, newPassword }),
+        });
+        resetVerifiedPhone = '';
+        stopResetTimer();
+        if (resetBox) resetBox.classList.add('hidden');
+        document.getElementById('resetPasswordForm')?.reset();
+        document.getElementById('resetSmsCodeRow')?.classList.add('hidden');
+        const loginIdInp = document.getElementById('inputLoginId');
+        if (loginIdInp && data.nickname) loginIdInp.value = data.nickname;
+        showAuthSuccess(data.message || '비밀번호가 초기화되었습니다. 새 비밀번호로 로그인해 주세요.');
+      } catch (err) {
+        showAuthError(err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
     // 닉네임 중복 확인
     const inputSignupNick = document.getElementById('inputSignupNickname');
     const nickStatusEl = document.getElementById('signupNickStatus');

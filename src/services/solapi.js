@@ -114,7 +114,9 @@ async function sendVerificationCode(rawPhone, purpose = 'signup') {
   }
 
   const code = String(Math.floor(100000 + Math.random() * 900000));
-  const label = purpose === 'tournament' ? '대회 참가신청' : '루미큐브 회원가입';
+  const label = purpose === 'tournament'
+    ? '대회 참가신청'
+    : (purpose === 'reset' ? '비밀번호 초기화' : '루미큐브 회원가입');
   const msg = `[루미큐브] ${label} 인증번호는 [${code}] 입니다. (3분 이내 입력)`;
 
   const result = await sendSolapiMessage(phone, msg);
