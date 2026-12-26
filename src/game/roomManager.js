@@ -933,9 +933,9 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
       if (!ordered.includes(h)) ordered.push(h);
     }
     room.players = ordered;
-    if (newlyReplacedNotices.length > 0) {
+    if (newlyReplacedNotices.length > 0 && typeof pushLobbySystemMessage === 'function') {
       const tLabel = `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블`;
-      emitLobbySystemMessage(
+      pushLobbySystemMessage(
         `⏰ [${tLabel}] 미입장 참가자는 기권 처리되어 AI 대타로 교체 후 자동 시작합니다. (${newlyReplacedNotices.join(', ')})`,
         room.code
       );
