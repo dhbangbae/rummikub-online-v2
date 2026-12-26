@@ -42,17 +42,19 @@ function createAdminRouter() {
     try {
       const list = await db.listDocs(COLLECTIONS.MEMBERS);
       const members = list
+        .filter((m) => !m.isAI && !String(m.id || '').startsWith('ai_'))
         .map((m) => ({
           id: m.id,
           nickname: m.nickname || '',
           realName: m.realName || '',
           phone: m.phone || '',
-          isAI: Boolean(m.isAI),
+          isAI: false,
           level: Number(m.level || INITIAL_LEVEL),
           coins: Math.max(0, Number(m.coins ?? INITIAL_COINS)),
           wins: Number(m.wins || 0),
           gamesPlayed: Number(m.gamesPlayed || 0),
           createdAt: m.createdAt || null,
+          lastLoginAt: m.lastLoginAt || null,
         }))
         .sort((a, b) => (b.coins - a.coins) || (b.level - a.level));
       res.json({ ok: true, members, dbStatus: db.getDbStatus() });

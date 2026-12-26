@@ -9,6 +9,7 @@
   let historyData = [];
   let challengeWinners = [];
   let memberSearch = '';
+  let memberSort = 'coins'; // coins | oldestLogin | recentLogin | recentSignup
 
   function esc(s) {
     return String(s ?? '')
@@ -21,6 +22,34 @@
   function fmtPhone(p) {
     const d = String(p || '').replace(/[^0-9]/g, '');
     return d.length === 11 ? d.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3') : (p || '-');
+  }
+
+  function fmtDateTimeShort(iso) {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '-';
+    const yy = String(d.getFullYear()).slice(-2);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return `${yy}.${mm}.${dd} ${hh}:${mi}`;
+  }
+
+  function fmtLastLoginBadge(iso) {
+    if (!iso) return '<span class="text-slate-400">기록 없음</span>';
+    const ms = Date.parse(iso);
+    if (Number.isNaN(ms)) return '<span class="text-slate-400">-</span>';
+    const diffDays = Math.floor((Date.now() - ms) / (1000 * 60 * 60 * 24));
+    const dateText = fmtDateTimeShort(iso);
+    const dayTag = diffDays <= 0
+      ? '<span class="text-emerald-300">(오늘)</span>'
+      : diffDays >= 30
+        ? `<span class="text-rose-300 font-black">(${diffDays}일 전)</span>`
+        : diffDays >= 14
+          ? `<span class="text-amber-300 font-bold">(${diffDays}일 전)</span>`
+          : `<span class="text-sky-200/80">(${diffDays}일 전)</span>`;
+    return `<span class="tabular-nums">${dateText}</span> ${dayTag}`;
   }
 
   let toastTimer = null;
@@ -104,13 +133,34 @@
   // ==================== TAB 1: 회원 명단 & 랭킹 초기화 ====================
   function renderMembersTab(area) {
     const q = memberSearch.trim().toLowerCase();
-    const filtered = q
-      ? membersData.filter((m) =>
+    const humanMembers = membersData.filter((m) => !m.isAI && !String(m.id || '').startsWith('ai_'));
+    const filteredBase = q
+      ? humanMembers.filter((m) =>
           m.nickname.toLowerCase().includes(q) ||
           String(m.realName || '').toLowerCase().includes(q) ||
           String(m.phone || '').includes(q)
         )
-      : membersData;
+      : [...humanMembers];
+
+    const toMs = (iso) => {
+      if (!iso) return 0;
+      const t = Date.parse(iso);
+      return Number.isNaN(t) ? 0 : t;
+    };
+    const filtered = filteredBase.sort((a, b) => {
+      if (memberSort === 'oldestLogin') {
+        const aMs = toMs(a.lastLoginAt) || toMs(a.createdAt) || 0;
+        const bMs = toMs(b.lastLoginAt) || toMs(b.createdAt) || 0;
+        return aMs - bMs;
+      }
+      if (memberSort === 'recentLogin') {
+        return toMs(b.lastLoginAt) - toMs(a.lastLoginAt);
+      }
+      if (memberSort === 'recentSignup') {
+        return toMs(b.createdAt) - toMs(a.createdAt);
+      }
+      return (b.coins - a.coins) || (b.level - a.level);
+    });
 
     area.innerHTML = `
       <div class="space-y-4">
@@ -130,7 +180,13 @@
         <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2 flex-1 min-w-[220px]">
             <input id="inputMemberSearch" type="text" value="${esc(memberSearch)}" placeholder="닉네임, 이름 또는 전화번호 검색..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-amber-400" />
-            <span class="text-xs font-black text-amber-300 shrink-0">총 ${membersData.length}명</span>
+            <select id="selectMemberSort" class="px-2.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-amber-200 text-xs font-bold outline-none focus:border-amber-400 cursor-pointer">
+              <option value="coins" ${memberSort === 'coins' ? 'selected' : ''}>코인순</option>
+              <option value="oldestLogin" ${memberSort === 'oldestLogin' ? 'selected' : ''}>오래된 미접속순</option>
+              <option value="recentLogin" ${memberSort === 'recentLogin' ? 'selected' : ''}>최근 접속순</option>
+              <option value="recentSignup" ${memberSort === 'recentSignup' ? 'selected' : ''}>최근 가입순</option>
+            </select>
+            <span class="text-xs font-black text-amber-300 shrink-0">총 ${humanMembers.length}명</span>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <button id="btnExportMembersCsv" type="button" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-blue-400/40 text-blue-100 text-xs font-bold">📥 회원 CSV</button>
@@ -146,6 +202,8 @@
                 <th class="p-3">닉네임</th>
                 <th class="p-3">이름</th>
                 <th class="p-3">전화번호</th>
+                <th class="p-3">가입일시</th>
+                <th class="p-3">마지막 접속</th>
                 <th class="p-3">레벨</th>
                 <th class="p-3">루미코인</th>
                 <th class="p-3">승 / 전</th>
@@ -154,13 +212,15 @@
             </thead>
             <tbody class="divide-y divide-blue-900/50">
               ${filtered.length === 0
-                ? '<tr><td colspan="8" class="p-8 text-center text-blue-200/60">회원이 없습니다.</td></tr>'
+                ? '<tr><td colspan="10" class="p-8 text-center text-blue-200/60">회원이 없습니다.</td></tr>'
                 : filtered.map((m, idx) => `
                   <tr class="hover:bg-blue-950/40">
                     <td class="p-3 font-black text-amber-300">${idx + 1}</td>
                     <td class="p-2.5"><input type="text" data-mid="${m.id}" data-f="nickname" value="${esc(m.nickname)}" class="w-28 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-white font-bold" /></td>
                     <td class="p-3 text-sky-100 font-bold whitespace-nowrap">${m.realName ? esc(m.realName) : '<span class="text-blue-300/40">-</span>'}</td>
                     <td class="p-3 text-blue-200 font-mono whitespace-nowrap">${m.phone ? esc(fmtPhone(m.phone)) : '<span class="text-blue-300/40">-</span>'}</td>
+                    <td class="p-3 text-blue-200/85 tabular-nums whitespace-nowrap text-[11px]">${fmtDateTimeShort(m.createdAt)}</td>
+                    <td class="p-3 whitespace-nowrap text-[11px]">${fmtLastLoginBadge(m.lastLoginAt)}</td>
                     <td class="p-2.5"><input type="number" min="1" data-mid="${m.id}" data-f="level" value="${m.level}" class="w-16 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-sky-300 font-black text-center" /></td>
                     <td class="p-2.5"><input type="number" min="0" data-mid="${m.id}" data-f="coins" value="${m.coins}" class="w-24 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-amber-300 font-black text-right" /></td>
                     <td class="p-2.5 whitespace-nowrap">
@@ -202,10 +262,15 @@
       renderMembersTab(area);
     });
 
+    document.getElementById('selectMemberSort')?.addEventListener('change', (e) => {
+      memberSort = e.target.value || 'coins';
+      renderMembersTab(area);
+    });
+
     document.getElementById('btnExportMembersCsv')?.addEventListener('click', () => {
-      let csv = '\uFEFF순위,닉네임,이름,전화번호,레벨,루미코인,승,전,가입일\n';
-      membersData.forEach((m, i) => {
-        csv += `"${i + 1}","${m.nickname}","${m.realName || ''}","${m.phone ? fmtPhone(m.phone) : ''}","${m.level}","${m.coins}","${m.wins}","${m.gamesPlayed}","${m.createdAt || ''}"\n`;
+      let csv = '\uFEFF순위,닉네임,이름,전화번호,가입일시,마지막접속일시,레벨,루미코인,승,전\n';
+      filtered.forEach((m, i) => {
+        csv += `"${i + 1}","${m.nickname}","${m.realName || ''}","${m.phone ? fmtPhone(m.phone) : ''}","${fmtDateTimeShort(m.createdAt)}","${fmtDateTimeShort(m.lastLoginAt)}","${m.level}","${m.coins}","${m.wins}","${m.gamesPlayed}"\n`;
       });
       downloadBlob('루미큐브_회원명단.csv', csv, 'text/csv;charset=utf-8;');
     });

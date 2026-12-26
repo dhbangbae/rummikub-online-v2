@@ -140,7 +140,25 @@ function toPublicMember(member) {
     wins: Number(member.wins || 0),
     gamesPlayed: Number(member.gamesPlayed || 0),
     createdAt: member.createdAt || null,
+    lastLoginAt: member.lastLoginAt || null,
   };
+}
+
+const LAST_LOGIN_THROTTLE_MS = 15 * 60 * 1000;
+async function touchMemberLastLogin(member, force = false) {
+  if (!member || member.isAI || !member.id) return member;
+  const nowMs = Date.now();
+  const prevMs = member.lastLoginAt ? Date.parse(member.lastLoginAt) : 0;
+  if (!force && prevMs && nowMs - prevMs < LAST_LOGIN_THROTTLE_MS) {
+    return member;
+  }
+  const nowIso = new Date(nowMs).toISOString();
+  try {
+    const updated = await db.updateDocById(COLLECTIONS.MEMBERS, member.id, { lastLoginAt: nowIso });
+    return updated || { ...member, lastLoginAt: nowIso };
+  } catch (_err) {
+    return { ...member, lastLoginAt: nowIso };
+  }
 }
 
 /**
@@ -199,6 +217,7 @@ async function registerMember({ nickname, phone, password }) {
     wins: 0,
     gamesPlayed: 0,
     eloGamesPlayed: 0,
+    lastLoginAt: new Date().toISOString(),
   });
 
   solapi.consumePhoneVerification(cleanPhone);
@@ -230,10 +249,11 @@ async function loginMember({ identifier, password }) {
     throw new Error('닉네임(전화번호) 또는 비밀번호가 일치하지 않습니다.');
   }
 
-  const token = createAuthToken(member);
+  const touched = await touchMemberLastLogin(member, true);
+  const token = createAuthToken(touched);
   return {
     token,
-    member: toPublicMember(member),
+    member: toPublicMember(touched),
   };
 }
 
@@ -310,6 +330,7 @@ async function completeKakaoSignup({ setupToken, nickname }) {
     wins: 0,
     gamesPlayed: 0,
     eloGamesPlayed: 0,
+    lastLoginAt: new Date().toISOString(),
   });
 
   return {
@@ -485,10 +506,11 @@ async function loginOrRegisterWithKakao({ kakaoId, nickname }) {
 
   const existing = await db.findOneByField(COLLECTIONS.MEMBERS, 'kakaoId', cleanKakaoId);
   if (existing && !existing.isAI) {
-    const token = createAuthToken(existing);
+    const touched = await touchMemberLastLogin(existing, true);
+    const token = createAuthToken(touched);
     return {
       token,
-      member: toPublicMember(existing),
+      member: toPublicMember(touched),
       isNewUser: false,
     };
   }
@@ -517,6 +539,7 @@ async function loginOrRegisterWithKakao({ kakaoId, nickname }) {
     wins: 0,
     gamesPlayed: 0,
     eloGamesPlayed: 0,
+    lastLoginAt: new Date().toISOString(),
   });
 
   const token = createAuthToken(member);
@@ -531,7 +554,9 @@ async function getMemberFromToken(token) {
   const decoded = verifyAuthToken(token);
   if (!decoded) return null;
   const member = await db.getDocById(COLLECTIONS.MEMBERS, decoded.id);
-  return member ? toPublicMember(member) : null;
+  if (!member) return null;
+  const touched = await touchMemberLastLogin(member, false);
+  return toPublicMember(touched);
 }
 
 async function getMemberById(memberId) {
