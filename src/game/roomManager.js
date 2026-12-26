@@ -2031,6 +2031,10 @@ function leaveCurrentRoom(socket) {
 
     if (!hasAnyConnectedHuman(room)) {
       clearRoomTimers(room);
+      if (room.isChallengeRoom && room.phase === 'gameover') {
+        closeRoomCompletely(room, `☕ 챌린지 방 [${code}]이 종료되었습니다.`);
+        return;
+      }
       cleanupRoomIfEmpty(code);
       broadcastLobbyUpdate();
       return;
@@ -2839,6 +2843,17 @@ io.on('connection', (socket) => {
       socket.data.sessionId = sid;
       socket.data.playerName = cleanName;
       if (socket.data.roomCode) leaveCurrentRoom(socket);
+
+      // 동일 회원이 이전에 열었던 미종료 챌린지 방이 남아있으면 즉시 정리
+      for (const [oldCode, oldRoom] of Array.from(rooms.entries())) {
+        if (!oldRoom || !oldRoom.isChallengeRoom) continue;
+        const isMine = (oldRoom.players || []).some(
+          (pl) => !pl.isAI && ((identity.memberId && pl.memberId === identity.memberId) || pl.sessionId === sid)
+        );
+        if (isMine) {
+          closeRoomCompletely(oldRoom, `☕ 새 챌린지 도전을 시작하여 기존 방 [${oldCode}]이 종료되었습니다.`);
+        }
+      }
 
       const code = rules.generateRoomCode(rooms);
       const room = {
