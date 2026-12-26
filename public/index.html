@@ -125,19 +125,6 @@
         <button id="btnCancelLifted" type="button" class="px-2 py-0.5 rounded-full bg-slate-950/20 hover:bg-slate-950/35 text-[10px]">취소</button>
       </div>
 
-      <!-- 달님 수 판정 결과 카드 -->
-      <div id="moveEvalCard" class="hidden absolute top-2 right-2 z-30 w-[236px] sm:w-[272px] rounded-2xl bg-[#071836]/94 border border-amber-400/70 shadow-[0_10px_28px_rgba(2,8,28,0.88)] backdrop-blur-md p-2.5 text-white pointer-events-auto">
-        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-blue-400/25">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span id="moveEvalScore" class="text-base sm:text-lg font-black text-amber-300 tabular-nums">0점</span>
-            <span id="moveEvalGrade" class="text-xs font-black text-emerald-300 truncate"></span>
-          </div>
-          <button id="btnCloseMoveEval" type="button" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-blue-100 transition">✕</button>
-        </div>
-        <div id="moveEvalSummary" class="mt-1.5 text-[10px] sm:text-[11px] text-blue-100/90 leading-snug"></div>
-        <div id="moveEvalBreakdown" class="mt-2 grid grid-cols-4 gap-1 text-center text-[9px]"></div>
-      </div>
-
       <!-- INITIAL HAND 3-DUPLICATE-PAIRS REDEAL OVERLAY -->
       <div id="redealOverlay" class="hidden absolute inset-0 z-40 flex items-center justify-center p-2 sm:p-3 pointer-events-none">
         <div id="redealPromptCard" class="hidden pointer-events-auto w-full max-w-sm rounded-2xl bg-[#09204d]/95 border-2 border-amber-400/85 shadow-[0_14px_40px_rgba(2,8,28,0.9)] backdrop-blur-md p-3.5 sm:p-4 text-center space-y-2">
