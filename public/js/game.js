@@ -759,7 +759,8 @@
         wrap.className = 'flex flex-col items-center my-1';
         const inner = document.createElement('div');
         inner.className = 'px-2.5 py-1 rounded-full bg-blue-950/80 border border-blue-400/30 text-[11px] font-bold text-blue-200/90 flex items-center gap-1.5 flex-wrap justify-center';
-        inner.innerHTML = `<span>${escapeHtml(msg.text)}</span>`;
+        const timeStr = msg.timestamp ? formatChatTime(msg.timestamp) : '';
+        inner.innerHTML = `<span>${escapeHtml(msg.text)}</span>${timeStr ? `<span class="text-[10px] font-normal text-blue-300/65 tabular-nums">(${escapeHtml(timeStr)})</span>` : ''}`;
         if (allowRoomJoinBtn && msg.roomCode) {
           const btn = document.createElement('button');
           btn.type = 'button'; btn.className = 'px-2 py-0.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[10px] shadow transition';
