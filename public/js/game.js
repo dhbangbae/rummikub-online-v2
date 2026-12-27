@@ -2907,6 +2907,14 @@
         autoCloseBox.textContent = `🏁 모든 세트가 종료되었습니다! ${remSec}초 후 방이 자동 종료되어 대기실로 이동합니다.`;
         scoreTable.appendChild(autoCloseBox);
         ensureTournamentCountdownTimer();
+      } else if (data.isChallengeRoom && state.roomAutoCloseDeadline && state.roomAutoCloseDeadline > Date.now()) {
+        const autoCloseBox = document.createElement('div');
+        autoCloseBox.id = 'gameOverAutoCloseBanner';
+        autoCloseBox.className = 'rounded-xl bg-amber-500/15 border border-amber-400/55 px-3 py-2.5 text-center text-xs font-bold text-amber-200';
+        const remSec = Math.max(0, Math.ceil((state.roomAutoCloseDeadline - Date.now()) / 1000));
+        autoCloseBox.textContent = `⏰ AI 승리! ${remSec}초 후 방이 자동 종료됩니다. (다시 도전 시 계속 진행)`;
+        scoreTable.appendChild(autoCloseBox);
+        ensureTournamentCountdownTimer();
       } else if (isTournament && state.nextSetAutoDeadline && state.nextSetAutoDeadline > Date.now()) {
         const autoNextBox = document.createElement('div');
         autoNextBox.id = 'gameOverAutoNextBanner';
@@ -3487,9 +3495,15 @@
         const closeEl = document.getElementById('gameOverAutoCloseBanner');
         if (closeEl && state.phase === 'gameover' && state.roomAutoCloseDeadline) {
           const remSec = Math.max(0, Math.ceil((state.roomAutoCloseDeadline - now) / 1000));
-          closeEl.textContent = remSec > 0
-            ? `🏁 모든 세트가 종료되었습니다! ${remSec}초 후 방이 자동 종료되어 대기실로 이동합니다.`
-            : '🏁 방을 종료하고 대기실로 이동합니다...';
+          if (state.isChallengeRoom) {
+            closeEl.textContent = remSec > 0
+              ? `⏰ AI 승리! ${remSec}초 후 방이 자동 종료됩니다. (다시 도전 시 계속 진행)`
+              : '☕ 방을 종료하고 대기실로 이동합니다...';
+          } else {
+            closeEl.textContent = remSec > 0
+              ? `🏁 모든 세트가 종료되었습니다! ${remSec}초 후 방이 자동 종료되어 대기실로 이동합니다.`
+              : '🏁 방을 종료하고 대기실로 이동합니다...';
+          }
           if (remSec > 0) active = true;
         }
         if (!active) {

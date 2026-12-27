@@ -305,9 +305,9 @@ function attachGameHandlers(io, options = {}) {
     rooms.set(code, room);
     broadcastLobbyUpdate();
 
-    // 토너먼트: AI끼리만 배정된 테이블은 2초 후 자동 시작, 사람이 포함된 테이블은 5분 노쇼 유예 후 자동 시작
+    // 토너먼트: AI끼리만 배정된 테이블은 2초 후 자동 시작, 사람이 포함된 테이블은 3분 노쇼 유예 후 자동 시작
     const goal = Number(targetGames) || 4;
-    const TOURNAMENT_NOSHOW_GRACE_MS = 5 * 60 * 1000;
+    const TOURNAMENT_NOSHOW_GRACE_MS = 3 * 60 * 1000;
     if (isAllAITournamentRoom(room) && match.status !== 'completed' && prevSetsPlayed < goal) {
       room.aiAutoPlayTimeout = setTimeout(() => {
         room.aiAutoPlayTimeout = null;
@@ -588,6 +588,11 @@ function clearRoomTimers(room) {
     clearTimeout(room.aiAutoPlayTimeout);
     room.aiAutoPlayTimeout = null;
   }
+  if (room.challengeAutoCloseTimeout) {
+    clearTimeout(room.challengeAutoCloseTimeout);
+    room.challengeAutoCloseTimeout = null;
+  }
+  room.roomAutoCloseDeadline = null;
   if (Array.isArray(room.aiStepTimeouts)) {
     room.aiStepTimeouts.forEach((t) => clearTimeout(t));
     room.aiStepTimeouts = [];
@@ -1753,6 +1758,18 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
   settleMemberCoinsAndLevels(room, result).catch((err) => {
     console.error('[CoinSettlementError]', err);
   });
+
+  // 챌린지 방에서 AI가 승리한 경우 30초 후 방 자동 종료 (다시 도전 시 clearRoomTimers로 취소됨)
+  if (room.isChallengeRoom && result.winner && result.winner.isAI) {
+    room.roomAutoCloseDeadline = Date.now() + 30 * 1000;
+    broadcastRoom(room);
+    room.challengeAutoCloseTimeout = setTimeout(() => {
+      room.challengeAutoCloseTimeout = null;
+      room.roomAutoCloseDeadline = null;
+      if (rooms.get(room.code) !== room || room.phase !== 'gameover') return;
+      closeRoomCompletely(room, `☕ 챌린지 방 [${room.code}]이 종료되어 대기실로 이동했습니다.`);
+    }, 30 * 1000);
+  }
 
   // 온라인 토너먼트 방인 경우 경기 결과 및 순위 자동 기록
   if (room.isTournamentRoom && room.tournamentMeta && onTournamentSetFinished) {
