@@ -135,6 +135,18 @@ window.RummiTournament = (() => {
     }
   }
 
+  function getMyTournamentApplication() {
+    const member = window.RummiAuth ? window.RummiAuth.getMember() : null;
+    if (!member) return null;
+    return (tState.applications || []).find(
+      (a) =>
+        !a.isAI && (
+          (a.memberId && a.memberId === member.id) ||
+          String(a.name || '').trim().toLowerCase() === String(member.nickname || '').trim().toLowerCase()
+        )
+    ) || null;
+  }
+
   function checkIntroPopup(forceCheck = false) {
     const lobbyEl = document.getElementById('chatLobbyModal');
     const inLobby = Boolean(lobbyEl && !lobbyEl.classList.contains('hidden'));
@@ -165,6 +177,17 @@ window.RummiTournament = (() => {
         </div>
         ${tState.settings.popupContent ? `<p class="text-xs sm:text-sm text-blue-100 whitespace-pre-line leading-relaxed mt-3 bg-slate-950/50 rounded-xl p-3 border border-blue-500/30 text-left">${esc(tState.settings.popupContent)}</p>` : ''}
       `;
+    }
+    const goBtn = document.getElementById('btnGoTournamentFromPopup');
+    if (goBtn) {
+      const myApp = getMyTournamentApplication();
+      if (myApp) {
+        goBtn.textContent = '🏆 토너먼트 보기';
+        goBtn.dataset.mode = 'view';
+      } else {
+        goBtn.textContent = '📝 토너먼트 신청';
+        goBtn.dataset.mode = 'apply';
+      }
     }
     pop.classList.remove('hidden');
   }
@@ -1218,7 +1241,27 @@ window.RummiTournament = (() => {
     document.getElementById('btnCloseIntroPopup')?.addEventListener('click', () => {
       document.getElementById('tournamentIntroPopup')?.classList.add('hidden');
     });
-    document.getElementById('btnGoTournamentFromPopup')?.addEventListener('click', () => {
+    document.getElementById('btnGoTournamentFromPopup')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const mode = btn?.dataset?.mode || 'view';
+      const member = window.RummiAuth ? window.RummiAuth.getMember() : null;
+      if (mode === 'apply' && member) {
+        btn.disabled = true;
+        try {
+          const res = await tFetch('/api/tournament/apply', {
+            method: 'POST',
+            body: JSON.stringify({}),
+          });
+          document.getElementById('tournamentIntroPopup')?.classList.add('hidden');
+          toast(res.message || '토너먼트 참가 신청이 완료되었습니다!', 'success');
+          await refreshState();
+        } catch (err) {
+          toast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+        return;
+      }
       document.getElementById('tournamentIntroPopup')?.classList.add('hidden');
       openModal('apply');
     });
