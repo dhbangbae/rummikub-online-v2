@@ -1246,14 +1246,15 @@ window.RummiTournament = (() => {
       const mode = btn?.dataset?.mode || 'view';
       const member = window.RummiAuth ? window.RummiAuth.getMember() : null;
       if (mode === 'apply' && member) {
+        if (!confirm('대회 신청하시겠습니까?')) return;
         btn.disabled = true;
         try {
-          const res = await tFetch('/api/tournament/apply', {
+          await tFetch('/api/tournament/apply', {
             method: 'POST',
             body: JSON.stringify({}),
           });
           document.getElementById('tournamentIntroPopup')?.classList.add('hidden');
-          toast(res.message || '토너먼트 참가 신청이 완료되었습니다!', 'success');
+          toast('대회 신청이 되었습니다.', 'success');
           await refreshState();
         } catch (err) {
           toast(err.message, 'error');
