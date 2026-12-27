@@ -1254,8 +1254,8 @@ window.RummiTournament = (() => {
             body: JSON.stringify({}),
           });
           document.getElementById('tournamentIntroPopup')?.classList.add('hidden');
-          toast('대회 신청이 되었습니다.', 'success');
           await refreshState();
+          alert('대회 신청이 되었습니다.');
         } catch (err) {
           toast(err.message, 'error');
         } finally {
