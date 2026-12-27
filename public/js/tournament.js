@@ -161,7 +161,7 @@ window.RummiTournament = (() => {
         <h3 class="text-lg sm:text-xl font-black text-amber-300">${esc(tState.settings.popupTitle || '루미큐브 온라인 토너먼트')}</h3>
         <div class="flex flex-wrap justify-center gap-1.5 text-xs font-bold text-sky-200 mt-2">
           ${tState.settings.popupDate ? `<span class="px-2.5 py-1 rounded-full bg-blue-950/80 border border-blue-400/40">📅 ${esc(tState.settings.popupDate)}</span>` : ''}
-          <span class="px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-400/40 text-emerald-200">👥 ${humanCnt} / ${maxCap}명 (유저 ${humanCnt} + AI ${aiCnt}${noticeCapCustom ? ` · ${esc(noticeCapCustom)}` : ''})</span>
+          <span class="px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-400/40 text-emerald-200">👥 현재 신청자 ${humanCnt}명</span>
         </div>
         ${tState.settings.popupContent ? `<p class="text-xs sm:text-sm text-blue-100 whitespace-pre-line leading-relaxed mt-3 bg-slate-950/50 rounded-xl p-3 border border-blue-500/30 text-left">${esc(tState.settings.popupContent)}</p>` : ''}
       `;
