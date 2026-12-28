@@ -430,49 +430,78 @@ window.RummiAuth = (() => {
     }
   }
 
+  let leaderboardSortMode = 'rating'; // 'rating' | 'gold'
+  let cachedLeaderboardRows = [];
+
+  function updateLeaderboardSortButtons() {
+    document.querySelectorAll('.rank-sort-btn').forEach((btn) => {
+      const active = (btn.dataset.rankSort || 'rating') === leaderboardSortMode;
+      btn.className = active
+        ? 'rank-sort-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-amber-400 text-slate-950 shadow'
+        : 'rank-sort-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-blue-950/80 text-blue-200 border border-blue-500/35 hover:bg-blue-900';
+    });
+  }
+
+  function renderLeaderboardRows() {
+    const listEl = document.getElementById('leaderboardList');
+    if (!listEl) return;
+    if (!Array.isArray(cachedLeaderboardRows) || cachedLeaderboardRows.length === 0) {
+      listEl.innerHTML = '<div class="text-center text-xs text-blue-200/70 py-8">아직 등록된 회원이 없습니다. 첫 회원이 되어보세요!</div>';
+      return;
+    }
+    const rows = [...cachedLeaderboardRows];
+    if (leaderboardSortMode === 'gold') {
+      rows.sort((a, b) => (Number(b.gold ?? 10000) - Number(a.gold ?? 10000)) || (Number(b.rating ?? 1000) - Number(a.rating ?? 1000)));
+    }
+    listEl.innerHTML = rows.map((u, idx) => {
+      const isMe = currentMember && currentMember.id === u.id;
+      const badge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+      const losses = Math.max(0, Number(u.gamesPlayed || 0) - Number(u.wins || 0));
+      const rating = Math.round(Number(u.rating ?? 1000));
+      const gold = Math.max(0, Math.round(Number(u.gold ?? 10000)));
+      const statText = u.isAI
+        ? `${u.wins}승 ${losses}패`
+        : `${u.wins}승 ${losses}패, ${formatCoins(u.coins)} P`;
+      const ratingHtml = `<span class="text-[11px] ${u.hasEloPlayed ? 'text-amber-300' : 'text-slate-400'} tabular-nums">${u.hasEloPlayed ? '⭐' : '<span class="grayscale opacity-65">⭐</span>'} ${formatCoins(rating)}</span>`;
+      const goldHtml = `<span class="text-[11px] text-yellow-300 font-semibold tabular-nums">💰 ${formatCoins(gold)}</span>`;
+      const rightHtml = leaderboardSortMode === 'gold'
+        ? `${goldHtml} <span class="text-blue-300/40">·</span> ${ratingHtml}`
+        : `${ratingHtml} <span class="text-blue-300/40">·</span> ${goldHtml}`;
+      return `
+        <button type="button" data-rank-member-id="${escapeHtml(u.id)}" data-rank-member-nick="${escapeHtml(u.nickname)}" class="rank-member-row w-full text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border transition cursor-pointer hover:border-sky-400/75 hover:bg-blue-900/65 active:scale-[0.99] ${
+          isMe ? 'bg-amber-400/15 border-amber-400/60' : 'bg-blue-950/60 border-blue-700/40'
+        }" title="레이팅 ${rating} · 골드 ${formatCoins(gold)} · 클릭 시 전체 경기 기록 보기">
+          <div class="flex items-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
+            <span class="w-5 text-center font-medium text-xs shrink-0 ${idx < 3 ? 'text-amber-300' : 'text-blue-200/70'}">${badge}</span>
+            <span class="text-xs text-white truncate">${escapeHtml(u.nickname)}</span>
+            <span class="text-[11px] text-blue-200/85 tabular-nums shrink-0">${statText}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">${rightHtml}</div>
+        </button>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('.rank-member-row').forEach((rowBtn) => {
+      rowBtn.addEventListener('click', () => {
+        const mid = rowBtn.dataset.rankMemberId;
+        const mnick = rowBtn.dataset.rankMemberNick || '';
+        if (!mid) return;
+        historyTargetMember = { id: mid, nickname: mnick };
+        historyFilterMode = 'all';
+        setRankModalTab('history');
+      });
+    });
+  }
+
   async function loadLeaderboardList() {
     const listEl = document.getElementById('leaderboardList');
     if (!listEl) return;
+    updateLeaderboardSortButtons();
     listEl.innerHTML = '<div class="text-center text-xs text-blue-200/70 py-8">랭킹을 불러오는 중...</div>';
     try {
       const data = await apiFetch('/api/auth/leaderboard');
-      const rows = data.leaderboard || [];
-      if (rows.length === 0) {
-        listEl.innerHTML = '<div class="text-center text-xs text-blue-200/70 py-8">아직 등록된 회원이 없습니다. 첫 회원이 되어보세요!</div>';
-        return;
-      }
-      listEl.innerHTML = rows.map((u, idx) => {
-        const isMe = currentMember && currentMember.id === u.id;
-        const badge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
-        const losses = Math.max(0, Number(u.gamesPlayed || 0) - Number(u.wins || 0));
-        const rating = Math.round(Number(u.rating ?? 1000));
-        const statText = u.isAI
-          ? `${u.wins}승 ${losses}패`
-          : `${u.wins}승 ${losses}패, ${formatCoins(u.coins)} P`;
-        return `
-          <button type="button" data-rank-member-id="${escapeHtml(u.id)}" data-rank-member-nick="${escapeHtml(u.nickname)}" class="rank-member-row w-full text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border transition cursor-pointer hover:border-sky-400/75 hover:bg-blue-900/65 active:scale-[0.99] ${
-            isMe ? 'bg-amber-400/15 border-amber-400/60' : 'bg-blue-950/60 border-blue-700/40'
-          }" title="엘로(Elo) 레이팅 ${rating}점 · 클릭 시 전체 경기 기록 보기">
-            <div class="flex items-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
-              <span class="w-5 text-center font-medium text-xs shrink-0 ${idx < 3 ? 'text-amber-300' : 'text-blue-200/70'}">${badge}</span>
-              <span class="text-xs text-white truncate">${escapeHtml(u.nickname)}</span>
-              <span class="text-[11px] text-blue-200/85 tabular-nums shrink-0">${statText}</span>
-            </div>
-            <span class="text-xs ${u.hasEloPlayed ? 'text-amber-300' : 'text-slate-400'} tabular-nums shrink-0">${u.hasEloPlayed ? '⭐' : '<span class="grayscale opacity-65">⭐</span>'} ${formatCoins(rating)}</span>
-          </button>
-        `;
-      }).join('');
-
-      listEl.querySelectorAll('.rank-member-row').forEach((rowBtn) => {
-        rowBtn.addEventListener('click', () => {
-          const mid = rowBtn.dataset.rankMemberId;
-          const mnick = rowBtn.dataset.rankMemberNick || '';
-          if (!mid) return;
-          historyTargetMember = { id: mid, nickname: mnick };
-          historyFilterMode = 'all';
-          setRankModalTab('history');
-        });
-      });
+      cachedLeaderboardRows = data.leaderboard || [];
+      renderLeaderboardRows();
     } catch (err) {
       listEl.innerHTML = `<div class="text-center text-xs text-rose-300 py-8">${escapeHtml(err.message)}</div>`;
     }
@@ -1136,6 +1165,13 @@ window.RummiAuth = (() => {
     });
     document.getElementById('btnRankTabLeaderboard')?.addEventListener('click', () => setRankModalTab('leaderboard'));
     document.getElementById('btnRankTabHistory')?.addEventListener('click', () => setRankModalTab('history'));
+    document.querySelectorAll('.rank-sort-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        leaderboardSortMode = btn.dataset.rankSort || 'rating';
+        updateLeaderboardSortButtons();
+        renderLeaderboardRows();
+      });
+    });
     document.querySelectorAll('.history-mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         historyFilterMode = btn.dataset.historyMode || 'all';
