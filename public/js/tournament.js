@@ -1326,34 +1326,47 @@ window.RummiTournament = (() => {
 
         ${matchesHtml}
 
-        ${standings.length > 0 ? `
-          <div class="rounded-2xl bg-blue-950/65 border border-cyan-400/40 overflow-hidden">
-            <div class="px-4 py-2.5 bg-slate-950/60 border-b border-cyan-500/25 flex items-center justify-between">
-              <span class="font-black text-sm text-cyan-300">📊 즉석 토너먼트 실시간 순위표</span>
-              <span class="text-[10px] font-bold text-emerald-300">실시간 자동 집계</span>
-            </div>
-            <table class="w-full text-xs">
-              <thead>
-                <tr class="bg-slate-950/40 text-blue-200/80">
-                  <th class="p-2.5 text-center">순위</th>
-                  <th class="p-2.5 text-left">참가자</th>
-                  <th class="p-2.5 text-center">승수</th>
-                  <th class="p-2.5 text-right">총점</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${standings.map((u, idx) => `
-                  <tr class="border-t border-blue-900/40">
-                    <td class="p-2.5 text-center font-black ${idx === 0 ? 'text-amber-300' : 'text-blue-200'}">${idx + 1}위</td>
-                    <td class="p-2.5 font-bold text-white">${u.isAI ? '🤖 ' : '👤 '}${esc(u.name)}</td>
-                    <td class="p-2.5 text-center font-black text-amber-300 tabular-nums">${u.wins}승</td>
-                    <td class="p-2.5 text-right font-black tabular-nums ${u.score > 0 ? 'text-emerald-300' : u.score < 0 ? 'text-rose-300' : 'text-slate-300'}">${u.score > 0 ? `+${u.score}` : u.score}</td>
+        ${(() => {
+          const prelimRows = Array.isArray(inst.prelimStandings) ? inst.prelimStandings : standings;
+          const finalRows = Array.isArray(inst.finalStandings) ? inst.finalStandings : [];
+          const hasFinals = Boolean(inst.hasFinals && finalRows.length > 0);
+          const buildRankCard = (cardTitle, rows, borderCls, titleCls) => `
+            <div class="rounded-2xl bg-blue-950/65 border ${borderCls} overflow-hidden">
+              <div class="px-4 py-2.5 bg-slate-950/60 border-b border-cyan-500/25 flex items-center justify-between">
+                <span class="font-black text-sm ${titleCls}">${cardTitle}</span>
+                <span class="text-[10px] font-bold text-emerald-300">실시간 자동 집계</span>
+              </div>
+              <table class="w-full text-xs">
+                <thead>
+                  <tr class="bg-slate-950/40 text-blue-200/80">
+                    <th class="p-2.5 text-center">순위</th>
+                    <th class="p-2.5 text-left">참가자</th>
+                    <th class="p-2.5 text-center">승수</th>
+                    <th class="p-2.5 text-right">총점</th>
                   </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        ` : ''}
+                </thead>
+                <tbody>
+                  ${rows.map((u, idx) => `
+                    <tr class="border-t border-blue-900/40">
+                      <td class="p-2.5 text-center font-black ${idx === 0 ? 'text-amber-300' : 'text-blue-200'}">${idx + 1}위</td>
+                      <td class="p-2.5 font-bold text-white">${u.isAI ? '🤖 ' : '👤 '}${esc(u.name)}</td>
+                      <td class="p-2.5 text-center font-black text-amber-300 tabular-nums">${u.wins}승</td>
+                      <td class="p-2.5 text-right font-black tabular-nums ${u.score > 0 ? 'text-emerald-300' : u.score < 0 ? 'text-rose-300' : 'text-slate-300'}">${u.score > 0 ? `+${u.score}` : u.score}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+          let html = '';
+          if (hasFinals) {
+            html += buildRankCard('🏆 결선 라운드 순위표 (결승전)', finalRows, 'border-amber-400/55', 'text-amber-300');
+          }
+          if (prelimRows.length > 0) {
+            html += buildRankCard('📊 예선 라운드 순위표 (1~2R)', prelimRows, 'border-cyan-400/40', 'text-cyan-300');
+          }
+          return html;
+        })()}
 
         ${recentHistory.length > 0 ? `
           <div class="p-3.5 rounded-2xl bg-slate-950/55 border border-cyan-400/25 space-y-2">

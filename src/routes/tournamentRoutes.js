@@ -1277,21 +1277,61 @@ function createTournamentRouter(io, gameManager) {
           });
         });
       });
-      const tempTables = Array.from({ length: tableSizes.length }, () => []);
-      for (const p of pool) {
-        let bestTable = -1;
-        for (let i = 0; i < tempTables.length; i++) {
-          if (tempTables[i].length < tableSizes[i]) {
-            if (!tempTables[i].some((ext) => history[p.id] && history[p.id].has(ext.id))) {
-              bestTable = i;
-              break;
+
+      const humans = participants.filter((p) => !p.isAI);
+      const ais = participants.filter((p) => p.isAI);
+      const shuffleCopy = (arr) => [...arr].sort(() => Math.random() - 0.5);
+
+      let bestTables = null;
+      let bestCost = Infinity;
+
+      for (let trial = 0; trial < 80; trial++) {
+        const tempTables = Array.from({ length: tableSizes.length }, () => []);
+        const ordered = [...shuffleCopy(humans), ...shuffleCopy(ais)];
+        let totalCost = 0;
+
+        for (const p of ordered) {
+          let chosenIdx = -1;
+          let chosenScore = Infinity;
+          const metSet = history[p.id] || new Set();
+
+          for (let i = 0; i < tempTables.length; i++) {
+            if (tempTables[i].length >= tableSizes[i]) continue;
+            let r1HumanCollisions = 0;
+            let r1AICollisions = 0;
+            let humanCount = 0;
+            for (const ext of tempTables[i]) {
+              if (!ext.isAI) humanCount++;
+              if (metSet.has(ext.id)) {
+                if (!p.isAI && !ext.isAI) r1HumanCollisions++;
+                else r1AICollisions++;
+              }
+            }
+            const score =
+              (r1HumanCollisions * 10000) +
+              (r1AICollisions * 100) +
+              (!p.isAI ? humanCount * 2 : 0) +
+              Math.random() * 0.5;
+            if (score < chosenScore) {
+              chosenScore = score;
+              chosenIdx = i;
             }
           }
+
+          if (chosenIdx !== -1) {
+            totalCost += Math.floor(chosenScore / 100) * 100;
+            tempTables[chosenIdx].push(p);
+          }
         }
-        if (bestTable === -1) bestTable = tempTables.findIndex((t, i) => t.length < tableSizes[i]);
-        if (bestTable !== -1) tempTables[bestTable].push(p);
+
+        if (totalCost < bestCost) {
+          bestCost = totalCost;
+          bestTables = tempTables;
+          if (bestCost === 0) break;
+        }
       }
-      pool = tempTables.flat();
+
+      pool = (bestTables || []).flat();
     }
 
     const tables = [];
@@ -1328,6 +1368,18 @@ function createTournamentRouter(io, gameManager) {
     const settingsDoc = await db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global');
     const settings = { ...DEFAULT_SETTINGS, ...(settingsDoc || {}) };
     const recentHistory = await getInstantHistoryList(10).catch(() => []);
+    const prelimMatches = instantTournament.matches.filter((m) => m.round !== 3);
+    const finalMatches = instantTournament.matches.filter((m) => m.round === 3);
+    const hasFinals = finalMatches.length > 0;
+    const finalPlayerIds = new Set();
+    finalMatches.forEach((m) => (m.players || []).forEach((p) => finalPlayerIds.add(p.id)));
+    const prelimStandings = computeInstantStandings(instantTournament.participants, prelimMatches);
+    const finalStandings = hasFinals
+      ? computeInstantStandings(
+          instantTournament.participants.filter((p) => finalPlayerIds.has(p.id)),
+          finalMatches
+        )
+      : [];
     return {
       active: instantTournament.active,
       id: instantTournament.id,
@@ -1344,6 +1396,9 @@ function createTournamentRouter(io, gameManager) {
       participants: instantTournament.participants,
       matches: instantTournament.matches,
       standings: computeInstantStandings(instantTournament.participants, instantTournament.matches),
+      prelimStandings,
+      finalStandings,
+      hasFinals,
       champion: instantTournament.champion,
       recentHistory,
       lobbyPreview: {

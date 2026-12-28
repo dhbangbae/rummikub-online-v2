@@ -463,28 +463,39 @@
 
           ${(instMatches.length > 0 || instStandings.length > 0) ? `
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
-              <div class="rounded-xl bg-slate-950/60 border border-cyan-400/35 overflow-hidden">
-                <div class="px-3 py-1.5 bg-cyan-950/60 border-b border-cyan-500/25 font-black text-[11px] text-cyan-200">📊 즉석 토너먼트 순위표 (별도 집계)</div>
-                <table class="w-full text-[11px]">
-                  <thead>
-                    <tr class="bg-slate-950/50 text-blue-200/80 border-b border-blue-900/60">
-                      <th class="py-1 px-2 text-center">순위</th>
-                      <th class="py-1 px-2 text-left">참가자</th>
-                      <th class="py-1 px-2 text-center">승수</th>
-                      <th class="py-1 px-2 text-right">총점</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${instStandings.map((u, idx) => `
-                      <tr class="border-b border-blue-900/35">
-                        <td class="py-1 px-2 text-center font-black ${idx === 0 ? 'text-amber-300' : 'text-blue-200'}">${idx + 1}위</td>
-                        <td class="py-1 px-2 font-bold text-white">${u.isAI ? '🤖 ' : '👤 '}${esc(u.name)}</td>
-                        <td class="py-1 px-2 text-center font-black text-amber-300">${u.wins}승</td>
-                        <td class="py-1 px-2 text-right font-black tabular-nums ${u.score > 0 ? 'text-emerald-300' : u.score < 0 ? 'text-rose-300' : 'text-slate-300'}">${u.score > 0 ? `+${u.score}` : u.score}</td>
-                      </tr>
-                    `).join('')}
-                  </tbody>
-                </table>
+              <div class="space-y-2.5">
+                ${(() => {
+                  const prelimRows = Array.isArray(inst.prelimStandings) ? inst.prelimStandings : instStandings;
+                  const finalRows = Array.isArray(inst.finalStandings) ? inst.finalStandings : [];
+                  const hasFinals = Boolean(inst.hasFinals && finalRows.length > 0);
+                  const makeAdminInstRank = (title, rows, borderCls, headBg, titleCls) => `
+                    <div class="rounded-xl bg-slate-950/60 border ${borderCls} overflow-hidden">
+                      <div class="px-3 py-1.5 ${headBg} border-b border-cyan-500/25 font-black text-[11px] ${titleCls}">${title}</div>
+                      <table class="w-full text-[11px]">
+                        <thead>
+                          <tr class="bg-slate-950/50 text-blue-200/80 border-b border-blue-900/60">
+                            <th class="py-1 px-2 text-center">순위</th>
+                            <th class="py-1 px-2 text-left">참가자</th>
+                            <th class="py-1 px-2 text-center">승수</th>
+                            <th class="py-1 px-2 text-right">총점</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          ${rows.map((u, idx) => `
+                            <tr class="border-b border-blue-900/35">
+                              <td class="py-1 px-2 text-center font-black ${idx === 0 ? 'text-amber-300' : 'text-blue-200'}">${idx + 1}위</td>
+                              <td class="py-1 px-2 font-bold text-white">${u.isAI ? '🤖 ' : '👤 '}${esc(u.name)}</td>
+                              <td class="py-1 px-2 text-center font-black text-amber-300">${u.wins}승</td>
+                              <td class="py-1 px-2 text-right font-black tabular-nums ${u.score > 0 ? 'text-emerald-300' : u.score < 0 ? 'text-rose-300' : 'text-slate-300'}">${u.score > 0 ? `+${u.score}` : u.score}</td>
+                            </tr>
+                          `).join('')}
+                        </tbody>
+                      </table>
+                    </div>
+                  `;
+                  return (hasFinals ? makeAdminInstRank('🏆 결선 라운드 순위표 (결승전)', finalRows, 'border-amber-400/50', 'bg-amber-950/50', 'text-amber-200') : '') +
+                    makeAdminInstRank('📊 예선 라운드 순위표 (1~2R)', prelimRows, 'border-cyan-400/35', 'bg-cyan-950/60', 'text-cyan-200');
+                })()}
               </div>
               <div class="rounded-xl bg-slate-950/60 border border-cyan-400/35 p-2.5 space-y-2 max-h-96 overflow-y-auto custom-scroll">
                 <div class="flex items-center justify-between">
