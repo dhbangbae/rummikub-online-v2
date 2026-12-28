@@ -2,10 +2,11 @@
 
 (() => {
   let adminPwd = sessionStorage.getItem('rummi_t_admin_pwd') || '';
-  let activeTab = 'members'; // members | tournament | challenge
+  let activeTab = 'tournament'; // tournament | members | challenge
 
   let membersData = [];
   let tournamentData = { settings: {}, applications: [], matches: [] };
+  let instantData = { active: false, matches: [], standings: [], recentHistory: [], lobbyPreview: {} };
   let historyData = [];
   let challengeWinners = [];
   let memberSearch = '';
@@ -103,11 +104,12 @@
 
   async function loadAllData() {
     try {
-      const [mRes, tRes, hRes, cRes] = await Promise.all([
+      const [mRes, tRes, hRes, cRes, iRes] = await Promise.all([
         api('/api/admin/members'),
         api('/api/tournament/state'),
         api('/api/tournament/admin/history').catch(() => ({ history: [] })),
         api('/api/admin/challenge/winners'),
+        api('/api/tournament/instant/state').catch(() => ({ active: false, matches: [], standings: [], recentHistory: [], lobbyPreview: {} })),
       ]);
       membersData = mRes.members || [];
       tournamentData = {
@@ -115,6 +117,7 @@
         applications: tRes.applications || [],
         matches: tRes.matches || [],
       };
+      instantData = iRes || { active: false, matches: [], standings: [], recentHistory: [], lobbyPreview: {} };
       historyData = hRes.history || [];
       challengeWinners = cRes.winners || [];
 
@@ -411,8 +414,108 @@
       return `<option value="${mm}" ${mm === schedMin ? 'selected' : ''}>${mm}분</option>`;
     }).join('');
 
+    const inst = instantData || {};
+    const instPrev = inst.lobbyPreview || {};
+    const instHumanCnt = Number(instPrev.humanCount || 0);
+    const instAutoCap = Number(instPrev.autoCapacity || 8);
+    const instAiNeed = Math.max(0, instAutoCap - instHumanCnt);
+    const instMatches = Array.isArray(inst.matches) ? inst.matches : [];
+    const instStandings = Array.isArray(inst.standings) ? inst.standings : [];
+    const instHistory = Array.isArray(inst.recentHistory) ? inst.recentHistory : [];
+
     area.innerHTML = `
       <div class="space-y-4 text-xs">
+        <!-- 즉석 토너먼트 (대화방 실시간) -->
+        <div class="p-4 rounded-2xl bg-gradient-to-br from-[#132f63] to-[#0a1c3f] border-2 border-cyan-400/60 shadow-lg space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <div class="font-black text-sm text-cyan-300 flex items-center gap-1.5">
+                <span>⚡ 즉석 토너먼트 (대화방 실시간)</span>
+                ${inst.active ? `<span class="px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-400/60 text-emerald-300 text-[10px] font-black">${inst.capacity}강 진행중 · ${inst.currentRound === 3 ? '결승전' : `${inst.currentRound}라운드`}</span>` : ''}
+              </div>
+              <div class="text-[11px] text-blue-100/85 mt-0.5">
+                현재 대화방 접속자 <b class="text-amber-300">${instHumanCnt}명</b> → 자동 <b class="text-cyan-300">${instAutoCap}강</b> (유저 ${instHumanCnt} + AI ${instAiNeed}) ·
+                세트 설정: 1R <b>${instPrev.round1Games || s.round1Games || 4}게임</b> / 2R <b>${instPrev.round2Games || s.round2Games || 4}게임</b> / 결승 <b>${instPrev.finalGames || s.finalGames || 1}게임</b>
+              </div>
+              ${(instPrev.names || []).length > 0 ? `
+                <div class="flex flex-wrap gap-1 mt-1.5">
+                  ${instPrev.names.map((n) => `<span class="px-2 py-0.5 rounded-full bg-slate-950/70 border border-cyan-400/40 text-cyan-100 text-[10px] font-bold">👤 ${esc(n)}</span>`).join('')}
+                </div>
+              ` : '<div class="text-[11px] text-rose-300/90 mt-1">현재 대화방(로비)에 접속 중인 플레이어가 없습니다.</div>'}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="btnAInstantStart" type="button" class="px-4 py-2 rounded-xl font-black bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow transition">⚡ 즉석 토너먼트 시작</button>
+              <button id="btnAInstantReset" type="button" class="px-3 py-2 rounded-xl font-bold bg-rose-900/75 hover:bg-rose-800 border border-rose-400/50 text-rose-100 transition">초기화</button>
+            </div>
+          </div>
+
+          ${inst.champion ? `
+            <div class="p-3 rounded-xl bg-amber-400/15 border border-amber-400/60 flex items-center justify-between gap-2 flex-wrap">
+              <div class="font-black text-amber-200 text-xs sm:text-sm">🏆 즉석 토너먼트 우승: <span class="text-white">${esc(inst.champion.name)}</span> (${inst.champion.wins}승 · ${inst.champion.score >= 0 ? `+${inst.champion.score}` : inst.champion.score}점)</div>
+              <div class="text-[11px] text-amber-100/80">${inst.champion.opponents?.length ? `결승 상대: ${inst.champion.opponents.map((o) => esc(o)).join(', ')}` : ''}</div>
+            </div>
+          ` : ''}
+
+          ${(instMatches.length > 0 || instStandings.length > 0) ? `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
+              <div class="rounded-xl bg-slate-950/60 border border-cyan-400/35 overflow-hidden">
+                <div class="px-3 py-1.5 bg-cyan-950/60 border-b border-cyan-500/25 font-black text-[11px] text-cyan-200">📊 즉석 토너먼트 순위표 (별도 집계)</div>
+                <table class="w-full text-[11px]">
+                  <thead>
+                    <tr class="bg-slate-950/50 text-blue-200/80 border-b border-blue-900/60">
+                      <th class="py-1 px-2 text-center">순위</th>
+                      <th class="py-1 px-2 text-left">참가자</th>
+                      <th class="py-1 px-2 text-center">승수</th>
+                      <th class="py-1 px-2 text-right">총점</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${instStandings.map((u, idx) => `
+                      <tr class="border-b border-blue-900/35">
+                        <td class="py-1 px-2 text-center font-black ${idx === 0 ? 'text-amber-300' : 'text-blue-200'}">${idx + 1}위</td>
+                        <td class="py-1 px-2 font-bold text-white">${u.isAI ? '🤖 ' : '👤 '}${esc(u.name)}</td>
+                        <td class="py-1 px-2 text-center font-black text-amber-300">${u.wins}승</td>
+                        <td class="py-1 px-2 text-right font-black tabular-nums ${u.score > 0 ? 'text-emerald-300' : u.score < 0 ? 'text-rose-300' : 'text-slate-300'}">${u.score > 0 ? `+${u.score}` : u.score}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+              <div class="rounded-xl bg-slate-950/60 border border-cyan-400/35 p-2.5 space-y-2 max-h-64 overflow-y-auto custom-scroll">
+                <div class="font-black text-[11px] text-cyan-200">🎲 즉석 토너먼트 테이블 현황</div>
+                ${instMatches.map((m) => `
+                  <div class="p-2 rounded-lg bg-blue-950/55 border border-blue-500/30 space-y-1">
+                    <div class="flex items-center justify-between text-[11px]">
+                      <span class="font-black text-amber-300">${m.round === 3 ? '결승전' : `${m.round}라운드`} ${m.tableNumber}번 방 ${m.roomCode ? `(${m.roomCode})` : ''}</span>
+                      <span class="font-bold ${m.status === 'completed' ? 'text-emerald-300' : 'text-sky-300'}">${m.status === 'completed' ? '완료' : `${m.setsPlayed || 0}/${m.targetGames || 4}`}</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                      ${(m.players || []).map((p) => {
+                        const r = m.results?.[p.id];
+                        return `<span class="px-1.5 py-0.5 rounded bg-slate-900/80 border border-blue-400/25 text-[10px] text-blue-100">${p.isAI ? '🤖' : '👤'}${esc(p.name)}${r ? ` (${r.wins}승 ${r.score >= 0 ? `+${r.score}` : r.score})` : ''}</span>`;
+                      }).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${instHistory.length > 0 ? `
+            <div class="pt-1 border-t border-cyan-400/20">
+              <div class="font-black text-[11px] text-cyan-200/90 mb-1.5">🏅 최근 즉석 토너먼트 결과</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+                ${instHistory.slice(0, 6).map((h) => `
+                  <div class="px-2.5 py-1.5 rounded-lg bg-slate-950/60 border border-cyan-400/25 flex items-center justify-between gap-2">
+                    <div class="truncate"><b class="text-amber-300">🏆 ${esc(h.championName)}</b> <span class="text-[10px] text-blue-200/75">(${h.capacity}강)</span></div>
+                    <span class="text-[10px] font-bold text-emerald-300 shrink-0">${h.championWins}승 ${h.championScore >= 0 ? `+${h.championScore}` : h.championScore}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
         <div class="p-4 rounded-2xl ${s.tournamentActive ? 'bg-emerald-950/60 border-emerald-400/60' : 'bg-rose-950/45 border-rose-400/50'} border flex items-center justify-between gap-3 flex-wrap">
           <div>
             <div class="font-black text-sm ${s.tournamentActive ? 'text-emerald-300' : 'text-rose-200'}">
@@ -737,6 +840,24 @@
       } catch (_e) {
         window.prompt('토너먼트 참가 링크를 복사하세요:', shareUrl);
       }
+    });
+
+    document.getElementById('btnAInstantStart')?.addEventListener('click', async () => {
+      if (!confirm('현재 대화방 접속자 기준으로 즉석 토너먼트를 바로 시작하시겠습니까?')) return;
+      try {
+        const res = await api('/api/tournament/admin/instant/start', { method: 'POST' });
+        showToast(res.message || '즉석 토너먼트가 시작되었습니다!');
+        loadAllData();
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    document.getElementById('btnAInstantReset')?.addEventListener('click', async () => {
+      if (!confirm('진행 중인 즉석 토너먼트와 게임방을 초기화하시겠습니까?')) return;
+      try {
+        await api('/api/tournament/admin/instant/reset', { method: 'POST' });
+        showToast('즉석 토너먼트가 초기화되었습니다.');
+        loadAllData();
+      } catch (err) { showToast(err.message, true); }
     });
 
     document.getElementById('btnAToggleTournament')?.addEventListener('click', async () => {

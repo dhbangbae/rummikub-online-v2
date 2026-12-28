@@ -161,7 +161,8 @@ function attachGameHandlers(io, options = {}) {
       ? desiredCode
       : rules.generateRoomCode(rooms);
 
-    const roundLabel = match.round === 3 ? '결승전' : `${match.round} 라운드`;
+    const baseRoundLabel = match.round === 3 ? '결승전' : `${match.round} 라운드`;
+    const roundLabel = match.isInstant ? `[즉석] ${baseRoundLabel}` : baseRoundLabel;
     const allowedPlayers = (match.players || []).map((p) => ({
       id: p.id,
       name: p.name,
@@ -258,6 +259,7 @@ function attachGameHandlers(io, options = {}) {
       isTournamentRoom: true,
       tournamentMeta: {
         matchId: match.id,
+        isInstant: Boolean(match.isInstant),
         round: match.round,
         tableNumber: match.tableNumber,
         roundLabel,
@@ -329,10 +331,12 @@ function attachGameHandlers(io, options = {}) {
     return room;
   }
 
-  function removeTournamentRoomsForRound(roundNum = null) {
+  function removeTournamentRoomsForRound(roundNum = null, isInstantFilter = false) {
     for (const [code, room] of rooms.entries()) {
-      if (room.isTournamentRoom && (roundNum === null || room.tournamentMeta?.round === roundNum)) {
-        closeRoomCompletely(room, '관리자가 대진표를 초기화하여 토너먼트방이 종료되었습니다.');
+      if (!room.isTournamentRoom) continue;
+      if (isInstantFilter !== null && Boolean(room.tournamentMeta?.isInstant) !== Boolean(isInstantFilter)) continue;
+      if (roundNum === null || room.tournamentMeta?.round === roundNum) {
+        closeRoomCompletely(room, isInstantFilter ? '즉석 토너먼트방이 초기화되었습니다.' : '관리자가 대진표를 초기화하여 토너먼트방이 종료되었습니다.');
       }
     }
   }
@@ -2212,6 +2216,7 @@ io.on('connection', (socket) => {
         sessionId: sid,
         name: cleanName,
         socketId: socket.id,
+        memberId: identity.memberId || null,
         isMember: identity.isMember,
         avatarId: identity.avatarId || null,
         level: identity.level,

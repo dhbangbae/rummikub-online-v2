@@ -187,6 +187,10 @@ function createTournamentRouter(io, gameManager) {
    */
   async function recordTournamentSetResult(room, gameOverData) {
     if (!room || !room.tournamentMeta || !gameOverData) return;
+    if (room.tournamentMeta.isInstant) {
+      await recordInstantTournamentSetResult(room, gameOverData);
+      return;
+    }
     const { matchId, targetGames } = room.tournamentMeta;
     const match = await db.getDocById(COLLECTIONS.TOURNAMENT_MATCHES, matchId);
     if (!match) return;
@@ -1124,6 +1128,493 @@ function createTournamentRouter(io, gameManager) {
       ]);
       await broadcastTournamentUpdate();
       res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // ==================== 즉석 토너먼트 (대화방 실시간) ====================
+  const instantTournament = {
+    active: false,
+    id: null,
+    title: '⚡ 즉석 토너먼트',
+    startedAt: null,
+    finishedAt: null,
+    capacity: 8,
+    humanCount: 0,
+    aiCount: 0,
+    round1Games: 4,
+    round2Games: 4,
+    finalGames: 1,
+    currentRound: 0,
+    participants: [],
+    matches: [],
+    standings: [],
+    champion: null,
+  };
+  let instantNextRoundTimer = null;
+
+  function getLobbyConnectedPeople() {
+    const seenKeys = new Set();
+    const list = [];
+    const map = gameManager && gameManager.lobbyUsers ? gameManager.lobbyUsers : null;
+    if (!map) return list;
+    for (const u of map.values()) {
+      const cleanName = String(u.name || '').trim();
+      if (!cleanName) continue;
+      const key = u.memberId ? `m:${u.memberId}` : `n:${cleanName.toLowerCase()}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      list.push({
+        id: u.memberId ? `inst-u-${u.memberId}` : `inst-g-${u.sessionId}`,
+        name: cleanName,
+        nickname: cleanName,
+        memberId: u.memberId || null,
+        isAI: false,
+      });
+    }
+    return list;
+  }
+
+  function calcInstantCapacity(humanCount) {
+    const h = Math.max(1, Number(humanCount) || 1);
+    return (Math.floor((h - 1) / 4) + 2) * 4; // 1~4명->8강, 5~8명->12강, 9~12명->16강
+  }
+
+  function computeInstantStandings(participants, matches) {
+    const map = {};
+    (participants || []).forEach((p) => {
+      map[p.id] = {
+        id: p.id,
+        name: p.name,
+        isAI: Boolean(p.isAI),
+        wins: 0,
+        score: 0,
+        played: 0,
+      };
+    });
+    (matches || []).forEach((m) => {
+      if (!m.results) return;
+      Object.entries(m.results).forEach(([pid, r]) => {
+        if (!map[pid]) {
+          map[pid] = {
+            id: pid,
+            name: r.name || '참가자',
+            isAI: Boolean(r.isAI),
+            wins: 0,
+            score: 0,
+            played: 0,
+          };
+        }
+        if (!r.noShow) {
+          map[pid].played += 1;
+          map[pid].wins += Number(r.wins || 0);
+          map[pid].score += Number(r.score || 0);
+        }
+      });
+    });
+    return Object.values(map).sort((a, b) => (b.wins - a.wins) || (b.score - a.score));
+  }
+
+  function buildInstantTables(participants, matches, roundNum) {
+    if (roundNum === 3) {
+      const standings = computeInstantStandings(participants, matches.filter((m) => m.round !== 3));
+      const top4 = standings.slice(0, 4).map((s) => participants.find((p) => p.id === s.id) || s).filter(Boolean);
+      return [top4];
+    }
+    let pool = [...participants].sort(() => Math.random() - 0.5);
+    const N = pool.length;
+    let numG4 = 0; let numG3 = 0; let numG2 = 0; let numG1 = 0;
+    if (N === 1) numG1 = 1;
+    else if (N === 2) numG2 = 1;
+    else if (N === 5) { numG3 = 1; numG2 = 1; }
+    else {
+      numG4 = Math.floor(N / 4);
+      const rem = N % 4;
+      if (rem === 1) { numG4 -= 2; numG3 = 3; }
+      else if (rem === 2) { numG4 -= 1; numG3 = 2; }
+      else if (rem === 3) { numG3 = 1; }
+    }
+    const tableSizes = [];
+    for (let i = 0; i < numG4; i++) tableSizes.push(4);
+    for (let i = 0; i < numG3; i++) tableSizes.push(3);
+    for (let i = 0; i < numG2; i++) tableSizes.push(2);
+    for (let i = 0; i < numG1; i++) tableSizes.push(1);
+
+    if (roundNum === 2) {
+      const history = {};
+      participants.forEach((u) => { history[u.id] = new Set(); });
+      matches.filter((m) => m.round === 1).forEach((m) => {
+        const pIds = (m.players || []).map((p) => p.id);
+        pIds.forEach((id1) => {
+          pIds.forEach((id2) => {
+            if (id1 !== id2 && history[id1]) history[id1].add(id2);
+          });
+        });
+      });
+      const tempTables = Array.from({ length: tableSizes.length }, () => []);
+      for (const p of pool) {
+        let bestTable = -1;
+        for (let i = 0; i < tempTables.length; i++) {
+          if (tempTables[i].length < tableSizes[i]) {
+            if (!tempTables[i].some((ext) => history[p.id] && history[p.id].has(ext.id))) {
+              bestTable = i;
+              break;
+            }
+          }
+        }
+        if (bestTable === -1) bestTable = tempTables.findIndex((t, i) => t.length < tableSizes[i]);
+        if (bestTable !== -1) tempTables[bestTable].push(p);
+      }
+      pool = tempTables.flat();
+    }
+
+    const tables = [];
+    let idx = 0;
+    for (const sz of tableSizes) {
+      tables.push(pool.slice(idx, idx + sz));
+      idx += sz;
+    }
+    return tables;
+  }
+
+  async function getInstantHistoryList(limit = 10) {
+    const historyDocs = await db.listDocs(COLLECTIONS.TOURNAMENT_HISTORY);
+    return historyDocs
+      .filter((h) => h.type === 'instant_result' && h.championName)
+      .sort((a, b) => String(b.finishedAt || b.createdAt || '').localeCompare(String(a.finishedAt || a.createdAt || '')))
+      .slice(0, limit)
+      .map((h) => ({
+        id: h.id,
+        title: h.title || '⚡ 즉석 토너먼트',
+        capacity: Number(h.capacity || 8),
+        humanCount: Number(h.humanCount || 0),
+        aiCount: Number(h.aiCount || 0),
+        championName: h.championName,
+        championWins: Number(h.championWins || 0),
+        championScore: Number(h.championScore || 0),
+        standings: Array.isArray(h.standings) ? h.standings : [],
+        finishedAt: h.finishedAt || h.createdAt || null,
+      }));
+  }
+
+  async function getInstantPublicPayload() {
+    const lobbyPeople = getLobbyConnectedPeople();
+    const settingsDoc = await db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global');
+    const settings = { ...DEFAULT_SETTINGS, ...(settingsDoc || {}) };
+    const recentHistory = await getInstantHistoryList(10).catch(() => []);
+    return {
+      active: instantTournament.active,
+      id: instantTournament.id,
+      title: instantTournament.title,
+      startedAt: instantTournament.startedAt,
+      finishedAt: instantTournament.finishedAt,
+      capacity: instantTournament.capacity,
+      humanCount: instantTournament.humanCount,
+      aiCount: instantTournament.aiCount,
+      round1Games: instantTournament.round1Games,
+      round2Games: instantTournament.round2Games,
+      finalGames: instantTournament.finalGames,
+      currentRound: instantTournament.currentRound,
+      participants: instantTournament.participants,
+      matches: instantTournament.matches,
+      standings: computeInstantStandings(instantTournament.participants, instantTournament.matches),
+      champion: instantTournament.champion,
+      recentHistory,
+      lobbyPreview: {
+        humanCount: lobbyPeople.length,
+        names: lobbyPeople.map((p) => p.name),
+        autoCapacity: lobbyPeople.length > 0 ? calcInstantCapacity(lobbyPeople.length) : 8,
+        round1Games: Number(settings.round1Games || 4),
+        round2Games: Number(settings.round2Games || 4),
+        finalGames: Number(settings.finalGames || 1),
+      },
+    };
+  }
+
+  async function broadcastInstantUpdate() {
+    if (!io) return;
+    try {
+      const payload = await getInstantPublicPayload();
+      io.emit('tournament:instantUpdate', payload);
+    } catch (err) {
+      console.error('[InstantBroadcastError]', err);
+    }
+  }
+
+  function startInstantRound(roundNum) {
+    const targetGames = roundNum === 1
+      ? instantTournament.round1Games
+      : roundNum === 2
+        ? instantTournament.round2Games
+        : instantTournament.finalGames;
+    const roundLabel = roundNum === 3 ? '결승전' : `${roundNum}라운드`;
+    const tables = buildInstantTables(instantTournament.participants, instantTournament.matches, roundNum);
+    instantTournament.currentRound = roundNum;
+
+    const created = [];
+    for (let i = 0; i < tables.length; i++) {
+      const m = {
+        id: `${instantTournament.id}-r${roundNum}-t${i + 1}`,
+        isInstant: true,
+        round: roundNum,
+        tableNumber: i + 1,
+        targetGames,
+        setsPlayed: 0,
+        status: 'waiting',
+        roomCode: null,
+        players: tables[i].map((u) => ({
+          id: u.id,
+          name: u.name,
+          nickname: u.nickname || u.name,
+          memberId: u.memberId || null,
+          isAI: Boolean(u.isAI),
+        })),
+        results: {},
+      };
+      const room = gameManager.createOrEnsureTournamentRoom(m, targetGames);
+      if (room) m.roomCode = room.code;
+      instantTournament.matches.push(m);
+      created.push(m);
+    }
+
+    if (io) {
+      io.emit('tournament:roundDrawn', {
+        isInstant: true,
+        round: roundNum,
+        roundLabel: `[즉석] ${roundLabel}`,
+        tables: created.map((m) => ({
+          matchId: m.id,
+          roomCode: m.roomCode,
+          tableNumber: m.tableNumber,
+          players: m.players,
+        })),
+      });
+    }
+    if (gameManager && typeof gameManager.pushLobbySystemMessage === 'function') {
+      const msg = roundNum === 1
+        ? `⚡🏆 [즉석 토너먼트 ${instantTournament.capacity}강]이 시작되었습니다! (${instantTournament.humanCount}명 + AI ${instantTournament.aiCount}명) 열린 게임방에서 입장해 주세요!`
+        : roundNum === 2
+          ? `⚡🎉 [즉석 토너먼트] 2라운드 대진이 자동으로 시작되었습니다!`
+          : `⚡🔥 [즉석 토너먼트] 결승전 TOP4 대진이 자동으로 시작되었습니다!`;
+      gameManager.pushLobbySystemMessage(msg);
+    }
+    return created;
+  }
+
+  async function recordInstantTournamentSetResult(room, gameOverData) {
+    const { matchId, targetGames } = room.tournamentMeta;
+    const match = instantTournament.matches.find((m) => m.id === matchId);
+    if (!match) return;
+    const wasAlreadyCompleted = match.status === 'completed';
+
+    const results = { ...(match.results || {}) };
+    const standings = Array.isArray(gameOverData.standings) ? gameOverData.standings : [];
+
+    for (const pObj of room.players) {
+      if (!pObj.isNoShowSubstitute || !pObj.replacedParticipantId) continue;
+      const subId = pObj.tournamentParticipantId || `sub_${pObj.replacedParticipantId}`;
+      const pIdx = match.players.findIndex((mp) => mp.id === pObj.replacedParticipantId || mp.id === subId);
+      if (pIdx !== -1 && match.players[pIdx].id !== subId) {
+        match.players[pIdx] = {
+          id: subId,
+          name: pObj.name,
+          nickname: pObj.name,
+          memberId: null,
+          isAI: true,
+        };
+        delete results[pObj.replacedParticipantId];
+        if (!instantTournament.participants.some((p) => p.id === subId)) {
+          instantTournament.participants.push({
+            id: subId,
+            name: pObj.name,
+            nickname: pObj.name,
+            memberId: null,
+            isAI: true,
+          });
+        }
+      }
+    }
+
+    for (const st of standings) {
+      const playerObj = room.players.find((p) => p.sessionId === st.sessionId);
+      if (!playerObj) continue;
+      let participantId = playerObj.tournamentParticipantId;
+      if (!participantId) {
+        const cleanLower = String(playerObj.name || '').trim().toLowerCase();
+        const found = match.players.find((mp) =>
+          (playerObj.memberId && mp.memberId && mp.memberId === playerObj.memberId) ||
+          String(mp.name || '').trim().toLowerCase() === cleanLower
+        );
+        if (found) participantId = found.id;
+      }
+      if (!participantId) continue;
+      const mp = match.players.find((x) => x.id === participantId);
+      results[participantId] = {
+        name: mp ? mp.name : playerObj.name,
+        isAI: Boolean(playerObj.isAI),
+        wins: Number(st.wins || 0),
+        score: Number(st.totalScore || 0),
+        noShow: false,
+        setScores: Array.isArray(st.setScores) ? st.setScores : [],
+        setsPlayed: Number(gameOverData.setCount || 1),
+      };
+    }
+
+    match.results = results;
+    match.setsPlayed = Number(gameOverData.setCount || 1);
+    const goal = Number(match.targetGames || targetGames || 4);
+    match.status = match.setsPlayed >= goal ? 'completed' : 'in_progress';
+    instantTournament.standings = computeInstantStandings(instantTournament.participants, instantTournament.matches);
+
+    if (match.status === 'completed' && !wasAlreadyCompleted) {
+      const roundMatches = instantTournament.matches.filter((m) => m.round === match.round);
+      const allRoundDone = roundMatches.length > 0 && roundMatches.every((m) => m.status === 'completed');
+      if (allRoundDone) {
+        if (match.round === 1 || match.round === 2) {
+          const nextRound = match.round + 1;
+          if (instantNextRoundTimer) clearTimeout(instantNextRoundTimer);
+          instantNextRoundTimer = setTimeout(async () => {
+            instantNextRoundTimer = null;
+            if (!instantTournament.active) return;
+            startInstantRound(nextRound);
+            await broadcastInstantUpdate();
+          }, 2500);
+        } else if (match.round === 3) {
+          const finalists = (match.players || []).map((p) => {
+            const r = results[p.id] || {};
+            return {
+              id: p.id,
+              name: p.name,
+              isAI: Boolean(p.isAI),
+              wins: Number(r.wins || 0),
+              score: Number(r.score || 0),
+            };
+          }).sort((a, b) => (b.wins - a.wins) || (b.score - a.score));
+          const champ = finalists[0];
+          const finishedAt = new Date().toISOString();
+          instantTournament.active = false;
+          instantTournament.finishedAt = finishedAt;
+          instantTournament.champion = champ ? {
+            name: champ.name,
+            wins: champ.wins,
+            score: champ.score,
+            opponents: finalists.slice(1).map((f) => f.name),
+            finishedAt,
+          } : null;
+
+          if (champ) {
+            await db.createDoc(COLLECTIONS.TOURNAMENT_HISTORY, {
+              type: 'instant_result',
+              title: instantTournament.title,
+              capacity: instantTournament.capacity,
+              humanCount: instantTournament.humanCount,
+              aiCount: instantTournament.aiCount,
+              championName: champ.name,
+              championWins: champ.wins,
+              championScore: champ.score,
+              standings: instantTournament.standings.slice(0, 12),
+              finishedAt,
+            }).catch(() => {});
+            if (gameManager && typeof gameManager.pushLobbySystemMessage === 'function') {
+              gameManager.pushLobbySystemMessage(`⚡🏆 [즉석 토너먼트 ${instantTournament.capacity}강] 최종 우승: [${champ.name}]님! 축하합니다! 🎊`);
+            }
+          }
+        }
+      }
+    }
+
+    await broadcastInstantUpdate();
+  }
+
+  router.get('/instant/state', async (_req, res) => {
+    try {
+      res.json(await getInstantPublicPayload());
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/admin/instant/start', requireAdmin, async (_req, res) => {
+    try {
+      const lobbyPeople = getLobbyConnectedPeople();
+      if (lobbyPeople.length === 0) {
+        return res.status(400).json({ error: '현재 대화방에 접속 중인 플레이어가 없습니다.' });
+      }
+      if (instantNextRoundTimer) {
+        clearTimeout(instantNextRoundTimer);
+        instantNextRoundTimer = null;
+      }
+      if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
+        gameManager.removeTournamentRoomsForRound(null, true);
+      }
+
+      const settingsDoc = await db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global');
+      const settings = { ...DEFAULT_SETTINGS, ...(settingsDoc || {}) };
+      const capacity = calcInstantCapacity(lobbyPeople.length);
+      const aiNeeded = Math.max(0, capacity - lobbyPeople.length);
+      const shuffledAI = [...AI_NAMES].sort(() => Math.random() - 0.5);
+      const aiParticipants = [];
+      for (let i = 0; i < aiNeeded; i++) {
+        const base = shuffledAI[i % shuffledAI.length];
+        const aiName = i < shuffledAI.length ? base : `${base} #${Math.floor(i / shuffledAI.length) + 1}`;
+        aiParticipants.push({
+          id: `inst-ai-${i + 1}`,
+          name: aiName,
+          nickname: aiName,
+          memberId: null,
+          isAI: true,
+        });
+      }
+
+      const participants = [...lobbyPeople, ...aiParticipants];
+      instantTournament.active = true;
+      instantTournament.id = `inst-${Date.now()}`;
+      instantTournament.title = `⚡ 즉석 토너먼트 (${capacity}강)`;
+      instantTournament.startedAt = new Date().toISOString();
+      instantTournament.finishedAt = null;
+      instantTournament.capacity = capacity;
+      instantTournament.humanCount = lobbyPeople.length;
+      instantTournament.aiCount = aiParticipants.length;
+      instantTournament.round1Games = Number(settings.round1Games || 4);
+      instantTournament.round2Games = Number(settings.round2Games || 4);
+      instantTournament.finalGames = Number(settings.finalGames || 1);
+      instantTournament.currentRound = 1;
+      instantTournament.participants = participants;
+      instantTournament.matches = [];
+      instantTournament.standings = computeInstantStandings(participants, []);
+      instantTournament.champion = null;
+
+      startInstantRound(1);
+      await broadcastInstantUpdate();
+      res.json({
+        ok: true,
+        message: `⚡ 즉석 토너먼트 ${capacity}강이 시작되었습니다! (대화방 ${lobbyPeople.length}명 + AI ${aiParticipants.length}명)`,
+        instant: await getInstantPublicPayload(),
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/admin/instant/reset', requireAdmin, async (_req, res) => {
+    try {
+      if (instantNextRoundTimer) {
+        clearTimeout(instantNextRoundTimer);
+        instantNextRoundTimer = null;
+      }
+      if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
+        gameManager.removeTournamentRoomsForRound(null, true);
+      }
+      instantTournament.active = false;
+      instantTournament.id = null;
+      instantTournament.currentRound = 0;
+      instantTournament.participants = [];
+      instantTournament.matches = [];
+      instantTournament.standings = [];
+      instantTournament.champion = null;
+      await broadcastInstantUpdate();
+      res.json({ ok: true, message: '즉석 토너먼트가 초기화되었습니다.' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
