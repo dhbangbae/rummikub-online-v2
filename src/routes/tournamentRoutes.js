@@ -1379,10 +1379,11 @@ function createTournamentRouter(io, gameManager) {
     }
 
     if (io) {
-      io.emit('tournament:roundDrawn', {
+      io.emit('tournament:drawReady', {
         isInstant: true,
         round: roundNum,
         roundLabel: `[즉석] ${roundLabel}`,
+        title: instantTournament.title,
         tables: created.map((m) => ({
           matchId: m.id,
           roomCode: m.roomCode,
