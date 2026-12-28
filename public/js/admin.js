@@ -7,6 +7,7 @@
   let membersData = [];
   let tournamentData = { settings: {}, applications: [], matches: [] };
   let instantData = { active: false, matches: [], standings: [], recentHistory: [], lobbyPreview: {} };
+  const expandedInstantMatchIds = new Set();
   let historyData = [];
   let challengeWinners = [];
   let memberSearch = '';
@@ -481,22 +482,85 @@
                   </tbody>
                 </table>
               </div>
-              <div class="rounded-xl bg-slate-950/60 border border-cyan-400/35 p-2.5 space-y-2 max-h-64 overflow-y-auto custom-scroll">
-                <div class="font-black text-[11px] text-cyan-200">🎲 즉석 토너먼트 테이블 현황</div>
-                ${instMatches.map((m) => `
-                  <div class="p-2 rounded-lg bg-blue-950/55 border border-blue-500/30 space-y-1">
-                    <div class="flex items-center justify-between text-[11px]">
+              <div class="rounded-xl bg-slate-950/60 border border-cyan-400/35 p-2.5 space-y-2 max-h-96 overflow-y-auto custom-scroll">
+                <div class="flex items-center justify-between">
+                  <div class="font-black text-[11px] text-cyan-200">🎲 즉석 토너먼트 테이블 현황</div>
+                  <span class="text-[10px] text-cyan-200/70">클릭 시 세트별 상세 점수표</span>
+                </div>
+                ${instMatches.map((m) => {
+                  const isOpen = expandedInstantMatchIds.has(m.id);
+                  const totalSets = Math.max(1, Number(m.targetGames || 4));
+                  const playedSets = Number(m.setsPlayed || 0);
+                  let detailHtml = '';
+                  if (isOpen) {
+                    const setHeaders = Array.from({ length: totalSets }, (_, idx) => `<th class="py-1 px-1 text-center">${idx + 1}세트</th>`).join('');
+                    const rowsHtml = (m.players || []).map((p) => {
+                      const r = m.results?.[p.id] || {};
+                      const rawSetArr = Array.isArray(r.setScores) ? r.setScores : [];
+                      const setVals = Array.from({ length: totalSets }, (_, idx) => {
+                        if (rawSetArr[idx] !== undefined && rawSetArr[idx] !== null && rawSetArr[idx] !== '') {
+                          return Number(rawSetArr[idx]);
+                        }
+                        if (rawSetArr.length === 0 && idx === 0 && typeof r.score === 'number' && playedSets >= 1) {
+                          return Number(r.score);
+                        }
+                        return null;
+                      });
+                      const hasNumeric = setVals.some((v) => typeof v === 'number' && !Number.isNaN(v));
+                      const rowSum = hasNumeric
+                        ? setVals.reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0)
+                        : (typeof r.score === 'number' ? r.score : 0);
+                      const winsVal = Number(r.wins || 0);
+                      const sumCls = rowSum > 0 ? 'text-emerald-300' : rowSum < 0 ? 'text-rose-300' : 'text-slate-300';
+                      const sumText = rowSum > 0 ? `+${rowSum}` : String(rowSum);
+                      return `
+                        <tr class="border-b border-blue-900/45">
+                          <td class="py-1 px-1.5 font-bold text-white whitespace-nowrap">${p.isAI ? '🤖 ' : '👤 '}${esc(p.name)}</td>
+                          ${setVals.map((v) => {
+                            if (v === null) return '<td class="py-1 px-1 text-center text-slate-500">-</td>';
+                            const vc = v > 0 ? 'text-emerald-300' : v < 0 ? 'text-rose-300' : 'text-slate-200';
+                            return `<td class="py-1 px-1 text-center font-bold tabular-nums ${vc}">${v > 0 ? `+${v}` : v}</td>`;
+                          }).join('')}
+                          <td class="py-1 px-1 text-center font-black text-amber-300 tabular-nums">${winsVal}승</td>
+                          <td class="py-1 px-1.5 text-right font-black tabular-nums ${sumCls}">${sumText}</td>
+                        </tr>
+                      `;
+                    }).join('');
+                    detailHtml = `
+                      <div class="mt-2 pt-2 border-t border-cyan-400/25 overflow-x-auto">
+                        <table class="w-full text-[10px]">
+                          <thead>
+                            <tr class="bg-slate-950/60 text-blue-200/80 border-b border-blue-900/60">
+                              <th class="py-1 px-1.5 text-left">플레이어</th>
+                              ${setHeaders}
+                              <th class="py-1 px-1 text-center">승</th>
+                              <th class="py-1 px-1.5 text-right">합계</th>
+                            </tr>
+                          </thead>
+                          <tbody>${rowsHtml}</tbody>
+                        </table>
+                      </div>
+                    `;
+                  }
+                  return `
+                  <div class="p-2 rounded-lg bg-blue-950/55 border ${isOpen ? 'border-cyan-400/70' : 'border-blue-500/30'} space-y-1">
+                    <button type="button" data-inst-toggle="${esc(m.id)}" class="w-full text-left flex items-center justify-between text-[11px] hover:brightness-110 transition">
                       <span class="font-black text-amber-300">${m.round === 3 ? '결승전' : `${m.round}라운드`} ${m.tableNumber}번 방 ${m.roomCode ? `(${m.roomCode})` : ''}</span>
-                      <span class="font-bold ${m.status === 'completed' ? 'text-emerald-300' : 'text-sky-300'}">${m.status === 'completed' ? '완료' : `${m.setsPlayed || 0}/${m.targetGames || 4}`}</span>
-                    </div>
+                      <span class="flex items-center gap-1.5">
+                        <span class="font-bold ${m.status === 'completed' ? 'text-emerald-300' : 'text-sky-300'}">${m.status === 'completed' ? '완료' : `${playedSets}/${totalSets}`}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-slate-900/80 border border-cyan-400/35 text-[10px] text-cyan-200 font-bold">${isOpen ? '▲ 접기' : '📊 상세'}</span>
+                      </span>
+                    </button>
                     <div class="flex flex-wrap gap-1">
                       ${(m.players || []).map((p) => {
                         const r = m.results?.[p.id];
                         return `<span class="px-1.5 py-0.5 rounded bg-slate-900/80 border border-blue-400/25 text-[10px] text-blue-100">${p.isAI ? '🤖' : '👤'}${esc(p.name)}${r ? ` (${r.wins}승 ${r.score >= 0 ? `+${r.score}` : r.score})` : ''}</span>`;
                       }).join('')}
                     </div>
+                    ${detailHtml}
                   </div>
-                `).join('')}
+                `;
+                }).join('')}
               </div>
             </div>
           ` : ''}
@@ -840,6 +904,16 @@
       } catch (_e) {
         window.prompt('토너먼트 참가 링크를 복사하세요:', shareUrl);
       }
+    });
+
+    area.querySelectorAll('[data-inst-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-inst-toggle');
+        if (!id) return;
+        if (expandedInstantMatchIds.has(id)) expandedInstantMatchIds.delete(id);
+        else expandedInstantMatchIds.add(id);
+        renderTab();
+      });
     });
 
     document.getElementById('btnAInstantStart')?.addEventListener('click', async () => {
