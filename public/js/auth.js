@@ -61,6 +61,11 @@ window.RummiAuth = (() => {
     currentMember = payload.member;
     updateProfileUI();
     if (window.RummiGame && typeof window.RummiGame.showToast === 'function') {
+      if (typeof payload.attendanceGold === 'number' && payload.attendanceGold > 0) {
+        window.RummiGame.showToast(`📅 오늘 출석 보상 +${formatCoins(payload.attendanceGold)} 골드가 지급되었습니다!`, 'success');
+      } else if (typeof payload.bonusGold === 'number' && payload.bonusGold > 0) {
+        window.RummiGame.showToast(`🏆 ${payload.bonusReason || '우승 보너스'} +${formatCoins(payload.bonusGold)} 골드가 지급되었습니다!`, 'success');
+      }
       const parts = [];
       if (typeof payload.ratingDelta === 'number') {
         const rSign = payload.ratingDelta > 0 ? '+' : '';
@@ -68,12 +73,16 @@ window.RummiAuth = (() => {
       }
       if (typeof payload.coinDelta === 'number' && payload.coinDelta !== 0) {
         const cSign = payload.coinDelta > 0 ? '+' : '';
-        parts.push(`🪙 ${cSign}${formatCoins(payload.coinDelta)}`);
+        parts.push(`🪙 ${cSign}${formatCoins(payload.coinDelta)} P`);
+      }
+      if (typeof payload.goldDelta === 'number' && payload.goldDelta !== 0) {
+        const gSign = payload.goldDelta > 0 ? '+' : '';
+        parts.push(`💰 ${gSign}${formatCoins(payload.goldDelta)} G`);
       }
       if (parts.length > 0) {
         window.RummiGame.showToast(
           parts.join(' · '),
-          (payload.ratingDelta || 0) >= 0 ? 'success' : 'info'
+          (payload.goldDelta || payload.ratingDelta || 0) >= 0 ? 'success' : 'info'
         );
       }
     }
@@ -82,6 +91,7 @@ window.RummiAuth = (() => {
   function updateProfileUI() {
     const lobbyRatingBadge = document.getElementById('lobbyMyLevelBadge');
     const lobbyCoinBadge = document.getElementById('lobbyMyCoinBadge');
+    const lobbyGoldBadge = document.getElementById('lobbyMyGoldBadge');
     const lobbyAvatarBtn = document.getElementById('btnOpenAvatarPicker');
     const lobbyAvatarImg = document.getElementById('lobbyMyAvatarImg');
     const btnChangeNick = document.getElementById('btnChangeNickname');
@@ -90,6 +100,7 @@ window.RummiAuth = (() => {
 
     if (currentMember) {
       const myRating = Math.round(Number(currentMember.rating ?? 1000));
+      const myGold = Math.max(0, Math.round(Number(currentMember.gold ?? 10000)));
       if (lobbyAvatarImg) {
         lobbyAvatarImg.src = `/images/avatars/${currentMember.avatarId || 'avatar_01'}.png`;
       }
@@ -99,19 +110,24 @@ window.RummiAuth = (() => {
         lobbyRatingBadge.classList.remove('hidden');
       }
       if (lobbyCoinBadge) {
-        lobbyCoinBadge.textContent = `🪙 ${formatCoins(currentMember.coins)}`;
+        lobbyCoinBadge.textContent = `🪙 ${formatCoins(currentMember.coins)} P`;
         lobbyCoinBadge.classList.remove('hidden');
+      }
+      if (lobbyGoldBadge) {
+        lobbyGoldBadge.textContent = `💰 ${formatCoins(myGold)} G`;
+        lobbyGoldBadge.classList.remove('hidden');
       }
       if (btnChangeNick) btnChangeNick.classList.remove('hidden');
       if (btnLogoutLobby) btnLogoutLobby.classList.remove('hidden');
       if (hudProfileBadge) {
-        hudProfileBadge.textContent = `⭐ ${formatCoins(myRating)} · 🪙 ${formatCoins(currentMember.coins)}`;
+        hudProfileBadge.textContent = `⭐ ${formatCoins(myRating)} · 🪙 ${formatCoins(currentMember.coins)} P · 💰 ${formatCoins(myGold)} G`;
         hudProfileBadge.classList.remove('hidden');
       }
     } else {
       if (lobbyAvatarBtn) lobbyAvatarBtn.classList.add('hidden');
       if (lobbyRatingBadge) lobbyRatingBadge.classList.add('hidden');
       if (lobbyCoinBadge) lobbyCoinBadge.classList.add('hidden');
+      if (lobbyGoldBadge) lobbyGoldBadge.classList.add('hidden');
       if (btnChangeNick) btnChangeNick.classList.remove('hidden');
       if (btnLogoutLobby) btnLogoutLobby.classList.add('hidden');
       if (hudProfileBadge) hudProfileBadge.classList.add('hidden');
@@ -921,7 +937,7 @@ window.RummiAuth = (() => {
           saveSession(data.token, data.member);
           if (window.RummiGame) {
             window.RummiGame.enterLobbyAsAuthenticated(data.member);
-            window.RummiGame.showToast(`🎉 가입 축하합니다! ⭐ 레이팅 1000 · 🪙 10,000 루미코인이 지급되었습니다!`, 'success');
+            window.RummiGame.showToast(`🎉 가입 축하합니다! ⭐ 레이팅 1000 · 🪙 10,000 포인트 · 💰 10,000 골드가 지급되었습니다!`, 'success');
           }
         } catch (err) {
           showAuthError(err.message);

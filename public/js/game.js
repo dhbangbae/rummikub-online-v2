@@ -740,9 +740,12 @@
           const actionLabel = isMyTournament
             ? (canRejoin ? '🎮 재입장' : '🎮 입장하기')
             : (canRejoin ? '이어하기' : canJoin ? '참여' : canSpectate ? '👀 관전' : '만원');
+          const stakeTag = r.goldStake > 0
+            ? `<span class="px-1.5 py-0.5 rounded bg-yellow-500/20 border border-yellow-400/45 text-yellow-200 text-[9px] font-bold shrink-0">💰${Number(r.goldStake).toLocaleString('ko-KR')}G</span>`
+            : '';
           row.innerHTML = `
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded ${isMyTournament ? 'bg-amber-300 text-slate-950 border-amber-200 font-black' : (isChallenge ? 'bg-emerald-400/20 border-emerald-400/55 text-emerald-200' : 'bg-amber-400/20 border-amber-400/50 text-amber-300')} border font-medium text-[10px] tracking-wider shrink-0">${escapeHtml(r.code)}</span>${myTournamentTag}<span class="font-medium text-xs ${isMyTournament ? 'text-amber-100' : 'text-white'} truncate">${roomTitleText}</span></div>
+              <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded ${isMyTournament ? 'bg-amber-300 text-slate-950 border-amber-200 font-black' : (isChallenge ? 'bg-emerald-400/20 border-emerald-400/55 text-emerald-200' : 'bg-amber-400/20 border-amber-400/50 text-amber-300')} border font-medium text-[10px] tracking-wider shrink-0">${escapeHtml(r.code)}</span>${myTournamentTag}${stakeTag}<span class="font-medium text-xs ${isMyTournament ? 'text-amber-100' : 'text-white'} truncate">${roomTitleText}</span></div>
               <div class="text-[10px] ${isMyTournament ? 'text-amber-200/90' : (isChallenge ? 'text-emerald-200/85' : 'text-blue-200/75')} mt-0.5 truncate">${modeTag}${phaseStatusText} · ${r.playerCount}/${r.maxPlayers}명${specNote}</div>
             </div>
             <span class="px-2 py-1 rounded-lg text-[11px] font-medium shrink-0 ${actionBadgeCls}">${actionLabel}</span>
@@ -2866,10 +2869,15 @@
         }
         let coinBadge = '';
         if (r.isMember && typeof r.coinDelta === 'number') {
-          const cSign = r.coinDelta > 0 ? '+' : '';
-          const cCls = r.coinDelta > 0 ? 'text-amber-300' : (r.coinDelta < 0 ? 'text-rose-300' : 'text-blue-200');
-          coinBadge = ` <span class="ml-1 ${cCls} font-black">🪙${cSign}${Number(r.coinDelta).toLocaleString('ko-KR')}</span>`;
-        }
+            const cSign = r.coinDelta > 0 ? '+' : '';
+            const cCls = r.coinDelta > 0 ? 'text-amber-300' : (r.coinDelta < 0 ? 'text-rose-300' : 'text-blue-200');
+            coinBadge = ` <span class="ml-1 ${cCls} font-black">🪙${cSign}${Number(r.coinDelta).toLocaleString('ko-KR')}P</span>`;
+          }
+          if (r.isMember && typeof r.goldDelta === 'number' && r.goldDelta !== 0) {
+            const gSign = r.goldDelta > 0 ? '+' : '';
+            const gCls = r.goldDelta > 0 ? 'text-yellow-300' : 'text-rose-300';
+            coinBadge += ` <span class="ml-1 ${gCls} font-black">💰${gSign}${Number(r.goldDelta).toLocaleString('ko-KR')}G</span>`;
+          }
         const line = document.createElement('div');
         line.className = 'flex items-center justify-between gap-2 text-blue-100/85';
         line.innerHTML = `
@@ -3396,11 +3404,24 @@
       socket.emit('lobby:chat', { text }, (res) => { if (res && res.error) showToast(res.error, 'error'); });
     });
 
+    let selectedGoldStake = 100;
+    document.querySelectorAll('.stake-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedGoldStake = parseInt(btn.dataset.stake, 10) || 100;
+        document.querySelectorAll('.stake-opt').forEach((b) => {
+          const active = parseInt(b.dataset.stake, 10) === selectedGoldStake;
+          b.className = active
+            ? 'stake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-yellow-400 border-yellow-200 text-slate-950 shadow'
+            : 'stake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-blue-950/80 border-blue-700 text-blue-200 hover:bg-blue-900';
+        });
+      });
+    });
+
     document.getElementById('btnCreateRoom').addEventListener('click', () => {
       if (!socket) { showLobbyError('서버 연결이 필요합니다.'); return; }
       ensureAudio(); showLobbyError('');
       const authToken = window.RummiAuth ? window.RummiAuth.getToken() : '';
-      socket.emit('room:create', { name: getCleanPlayerName(), maxPlayers: selectedMaxPlayers, sessionId, authToken }, (res) => { if (res && res.error) showLobbyError(res.error); });
+      socket.emit('room:create', { name: getCleanPlayerName(), maxPlayers: selectedMaxPlayers, goldStake: selectedGoldStake, sessionId, authToken }, (res) => { if (res && res.error) showLobbyError(res.error); });
     });
     const btnJoinRoomEl = document.getElementById('btnJoinRoom');
     if (btnJoinRoomEl && inputRoomCode) {
@@ -3437,12 +3458,12 @@
       socket.emit('room:start', { fillWithAI: true, gameMode: state.gameMode }, (res) => { if (res && res.error) showToast(res.error, 'error'); });
     });
 
-    function startChallengeMode() {
+    function startChallengeMode(goldStake = 100) {
       if (!socket) { showToast('서버 연결이 필요합니다.', 'error'); return; }
       ensureAudio();
       const authToken = window.RummiAuth ? window.RummiAuth.getToken() : '';
       const playerName = getCleanPlayerName();
-      socket.emit('challenge:start', { name: playerName, sessionId, authToken }, (res) => {
+      socket.emit('challenge:start', { name: playerName, goldStake, sessionId, authToken }, (res) => {
         if (res && res.error) { showToast(res.error, 'error'); return; }
         nicknameModal.classList.add('hidden');
         chatLobbyModal.classList.add('hidden');

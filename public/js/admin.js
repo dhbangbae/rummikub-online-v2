@@ -176,7 +176,8 @@
             <input id="newMemPhone" type="tel" maxlength="11" placeholder="전화번호 (선택)" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-amber-400" />
             <input id="newMemPwd" type="text" maxlength="32" placeholder="비밀번호 (기본 1234)" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-amber-400" />
             <input id="newMemLevel" type="number" min="1" value="1" placeholder="레벨" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-sky-300 text-xs font-black text-center outline-none focus:border-amber-400" />
-            <input id="newMemCoins" type="number" min="0" value="10000" placeholder="루미코인" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-amber-300 text-xs font-black text-right outline-none focus:border-amber-400" />
+            <input id="newMemCoins" type="number" min="0" value="10000" placeholder="포인트" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-amber-300 text-xs font-black text-right outline-none focus:border-amber-400" />
+            <input id="newMemGold" type="number" min="0" value="10000" placeholder="골드" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-yellow-300 text-xs font-black text-right outline-none focus:border-yellow-400" />
             <button id="btnAddManualMember" type="button" class="px-3 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-black shadow transition">회원 추가</button>
           </div>
         </div>
@@ -209,7 +210,8 @@
                 <th class="p-3">가입일시</th>
                 <th class="p-3">마지막 접속</th>
                 <th class="p-3">레벨</th>
-                <th class="p-3">루미코인</th>
+                <th class="p-3">포인트</th>
+                <th class="p-3">골드</th>
                 <th class="p-3">승 / 전</th>
                 <th class="p-3 text-right">관리</th>
               </tr>
@@ -227,6 +229,7 @@
                     <td class="p-3 whitespace-nowrap text-[11px]">${fmtLastLoginBadge(m.lastLoginAt)}</td>
                     <td class="p-2.5"><input type="number" min="1" data-mid="${m.id}" data-f="level" value="${m.level}" class="w-16 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-sky-300 font-black text-center" /></td>
                     <td class="p-2.5"><input type="number" min="0" data-mid="${m.id}" data-f="coins" value="${m.coins}" class="w-24 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-amber-300 font-black text-right" /></td>
+                    <td class="p-2.5"><input type="number" min="0" data-mid="${m.id}" data-f="gold" value="${m.gold ?? 10000}" class="w-24 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-yellow-300 font-black text-right" /></td>
                     <td class="p-2.5 whitespace-nowrap">
                       <input type="number" min="0" data-mid="${m.id}" data-f="wins" value="${m.wins}" class="w-12 px-1.5 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-emerald-300 font-bold text-center" />
                       <span class="text-blue-300/60">/</span>
@@ -250,11 +253,12 @@
       const password = (document.getElementById('newMemPwd')?.value || '').trim();
       const level = document.getElementById('newMemLevel')?.value;
       const coins = document.getElementById('newMemCoins')?.value;
+      const gold = document.getElementById('newMemGold')?.value;
       if (!nickname) return showToast('닉네임을 입력해 주세요.', true);
       try {
         const res = await api('/api/admin/members', {
           method: 'POST',
-          body: JSON.stringify({ nickname, phone, password, level, coins }),
+          body: JSON.stringify({ nickname, phone, password, level, coins, gold }),
         });
         showToast(res.message || '회원이 추가되었습니다!');
         loadAllData();
@@ -272,15 +276,15 @@
     });
 
     document.getElementById('btnExportMembersCsv')?.addEventListener('click', () => {
-      let csv = '\uFEFF순위,닉네임,이름,전화번호,가입일시,마지막접속일시,레벨,루미코인,승,전\n';
+      let csv = '\uFEFF순위,닉네임,이름,전화번호,가입일시,마지막접속일시,레벨,포인트,골드,승,전\n';
       filtered.forEach((m, i) => {
-        csv += `"${i + 1}","${m.nickname}","${m.realName || ''}","${m.phone ? fmtPhone(m.phone) : ''}","${fmtDateTimeShort(m.createdAt)}","${fmtDateTimeShort(m.lastLoginAt)}","${m.level}","${m.coins}","${m.wins}","${m.gamesPlayed}"\n`;
+        csv += `"${i + 1}","${m.nickname}","${m.realName || ''}","${m.phone ? fmtPhone(m.phone) : ''}","${fmtDateTimeShort(m.createdAt)}","${fmtDateTimeShort(m.lastLoginAt)}","${m.level}","${m.coins}","${m.gold ?? 10000}","${m.wins}","${m.gamesPlayed}"\n`;
       });
       downloadBlob('루미큐브_회원명단.csv', csv, 'text/csv;charset=utf-8;');
     });
 
     document.getElementById('btnResetAllRanking')?.addEventListener('click', async () => {
-      if (!confirm('경고: 모든 회원의 루미코인(10,000), 레벨(1), 승/전 기록을 일괄 초기화하시겠습니까?')) return;
+      if (!confirm('경고: 모든 회원의 포인트(10,000), 골드(10,000), 레벨(1), 승/전 기록을 일괄 초기화하시겠습니까?')) return;
       try {
         const res = await api('/api/admin/ranking/reset', { method: 'POST' });
         showToast(res.message);

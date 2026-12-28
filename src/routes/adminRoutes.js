@@ -7,6 +7,7 @@ const solapi = require('../services/solapi');
 const {
   TOURNAMENT_ADMIN_PASSWORD,
   INITIAL_COINS,
+  INITIAL_GOLD,
   INITIAL_LEVEL,
 } = require('../config/constants');
 
@@ -51,6 +52,7 @@ function createAdminRouter() {
           isAI: false,
           level: Number(m.level || INITIAL_LEVEL),
           coins: Math.max(0, Number(m.coins ?? INITIAL_COINS)),
+          gold: Math.max(0, Math.round(Number(m.gold ?? INITIAL_GOLD))),
           wins: Number(m.wins || 0),
           gamesPlayed: Number(m.gamesPlayed || 0),
           createdAt: m.createdAt || null,
@@ -71,6 +73,7 @@ function createAdminRouter() {
       const rawPwd = String(req.body?.password || '').trim() || '1234';
       const level = Math.max(1, parseInt(req.body?.level, 10) || INITIAL_LEVEL);
       const coins = Math.max(0, req.body?.coins !== undefined && req.body?.coins !== '' ? (parseInt(req.body.coins, 10) || 0) : INITIAL_COINS);
+      const gold = Math.max(0, req.body?.gold !== undefined && req.body?.gold !== '' ? (parseInt(req.body.gold, 10) || 0) : INITIAL_GOLD);
       const wins = Math.max(0, parseInt(req.body?.wins, 10) || 0);
       const gamesPlayed = Math.max(0, parseInt(req.body?.gamesPlayed, 10) || 0);
 
@@ -99,6 +102,7 @@ function createAdminRouter() {
         passwordHash: hashPassword(rawPwd),
         level,
         coins,
+        gold,
         wins,
         gamesPlayed,
       });
@@ -137,6 +141,9 @@ function createAdminRouter() {
       if (req.body.coins !== undefined) {
         patch.coins = Math.max(0, parseInt(req.body.coins, 10) || 0);
       }
+      if (req.body.gold !== undefined) {
+        patch.gold = Math.max(0, parseInt(req.body.gold, 10) || 0);
+      }
       if (req.body.level !== undefined) {
         patch.level = Math.max(1, parseInt(req.body.level, 10) || 1);
       }
@@ -171,6 +178,7 @@ function createAdminRouter() {
       for (const m of members) {
         await db.updateDocById(COLLECTIONS.MEMBERS, m.id, {
           coins: INITIAL_COINS,
+          gold: INITIAL_GOLD,
           level: INITIAL_LEVEL,
           wins: 0,
           gamesPlayed: 0,

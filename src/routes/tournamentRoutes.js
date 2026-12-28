@@ -4,7 +4,7 @@ const express = require('express');
 const db = require('../services/firebase');
 const solapi = require('../services/solapi');
 const authService = require('../services/authService');
-const { TOURNAMENT_ADMIN_PASSWORD, AI_NAMES } = require('../config/constants');
+const { TOURNAMENT_ADMIN_PASSWORD, AI_NAMES, TOURNAMENT_WIN_GOLD_BONUS } = require('../config/constants');
 
 const { COLLECTIONS } = db;
 
@@ -171,6 +171,10 @@ function createTournamentRouter(io, gameManager) {
           score: f.score,
         })),
       });
+      const champPlayer = (match.players || []).find((p) => p.id === champion.id);
+      if (champPlayer && !champPlayer.isAI && champPlayer.memberId) {
+        await awardTournamentChampionGold(champPlayer.memberId, `${title} 우승 보너스`);
+      }
     }
 
     // 로비 채팅창에 우승 축하 메시지 공지
@@ -179,6 +183,27 @@ function createTournamentRouter(io, gameManager) {
       gameManager.pushLobbySystemMessage(
         `🎉🏆 [${title}] 최종 우승! [${champion.name}]님의 우승을 진심으로 축하합니다! 🎊${oppText}`
       );
+    }
+  }
+
+  async function awardTournamentChampionGold(memberId, reasonLabel = '토너먼트 우승 보너스') {
+    if (!memberId) return;
+    try {
+      const updatedMember = await authService.awardBonusGold(memberId, TOURNAMENT_WIN_GOLD_BONUS);
+      if (updatedMember && io) {
+        for (const sock of io.sockets.sockets.values()) {
+          if (sock.data && sock.data.memberId === memberId) {
+            sock.data.gold = updatedMember.gold;
+            sock.emit('auth:profileUpdate', {
+              member: updatedMember,
+              bonusGold: TOURNAMENT_WIN_GOLD_BONUS,
+              bonusReason: reasonLabel,
+            });
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[TournamentBonusGoldError]', err);
     }
   }
 
@@ -1487,6 +1512,7 @@ function createTournamentRouter(io, gameManager) {
             return {
               id: p.id,
               name: p.name,
+              memberId: p.memberId || null,
               isAI: Boolean(p.isAI),
               wins: Number(r.wins || 0),
               score: Number(r.score || 0),
@@ -1505,6 +1531,9 @@ function createTournamentRouter(io, gameManager) {
           } : null;
 
           if (champ) {
+            if (!champ.isAI && champ.memberId) {
+              await awardTournamentChampionGold(champ.memberId, '즉석 토너먼트 우승 보너스');
+            }
             await db.createDoc(COLLECTIONS.TOURNAMENT_HISTORY, {
               type: 'instant_result',
               title: instantTournament.title,

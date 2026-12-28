@@ -11,6 +11,9 @@ const {
   AI_NAMES,
   AI_AVATAR_BY_NAME,
   ROTATION_PATTERNS,
+  INITIAL_GOLD,
+  GOLD_STAKES,
+  CHALLENGE_WIN_GOLD_BONUS,
 } = require('../config/constants');
 const rules = require('./rules');
 const {
@@ -390,6 +393,7 @@ function getPublicRoomsList() {
       isTournamentCompleted,
       isChallengeRoom: Boolean(room.isChallengeRoom),
       challengeStreak: room.isChallengeRoom ? Number(room.challengeStreak || 0) : 0,
+      goldStake: Number(room.goldStake || 0),
       isTournamentRoom: Boolean(room.isTournamentRoom),
       tournamentLabel: room.tournamentMeta ? `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블` : null,
       tournamentAssignedPlayers: room.isTournamentRoom && room.tournamentMeta && Array.isArray(room.tournamentMeta.allowedPlayers)
@@ -482,6 +486,7 @@ function buildRoomPayloadFor(room, targetSessionId) {
     isChallengeRoom: Boolean(room.isChallengeRoom),
     challengeStreak: Number(room.challengeStreak || 0),
     challengeTarget: 4,
+    goldStake: Number(room.goldStake || 0),
     currentSetNumber: room.phase === 'playing' ? finishedSets + 1 : Math.max(1, finishedSets),
     rotationInfo: getRotationInfo(room),
     noShowGraceDeadline: room.noShowGraceDeadline || null,
@@ -1834,7 +1839,9 @@ async function settleMemberCoinsAndLevels(room, result) {
     };
   });
 
-  const settlementBySid = await authService.settleMatchRatingsAndCoins(matchEntries);
+  const settlementBySid = await authService.settleMatchRatingsAndCoins(matchEntries, {
+    goldStake: Number(room.goldStake || 0),
+  });
   const anySettled = settlementBySid.size > 0;
 
   for (const [sid, settled] of settlementBySid.entries()) {
@@ -1842,26 +1849,55 @@ async function settleMemberCoinsAndLevels(room, result) {
     if (!player || player.isAI) continue;
 
     player.coins = settled.nextCoins;
+    player.gold = settled.nextGold;
     player.rating = settled.nextRating;
 
     if (player.socketId) {
       const sock = io.sockets.sockets.get(player.socketId);
       if (sock) {
         sock.data.coins = settled.nextCoins;
+        sock.data.gold = settled.nextGold;
         sock.data.rating = settled.nextRating;
         const lu = lobbyUsers.get(sock.id);
         if (lu) {
           lu.coins = settled.nextCoins;
+          lu.gold = settled.nextGold;
           lu.rating = settled.nextRating;
         }
         sock.emit('auth:profileUpdate', {
           member: settled.member,
           coinDelta: settled.actualDelta,
+          goldDelta: settled.goldDelta,
           requestedDelta: settled.requestedDelta,
           prevRating: settled.prevRating,
           nextRating: settled.nextRating,
           ratingDelta: settled.ratingDelta,
         });
+      }
+    }
+  }
+
+  // 챌린지 4연승 최종 우승 시 +10,000 골드 보너스 지급
+  if (room.isChallengeRoom && !winnerIsAI && Number(room.challengeStreak || 0) >= 4 && result.winner) {
+    const winPlayer = room.players.find((p) => p.sessionId === result.winner.sessionId);
+    if (winPlayer && !winPlayer.isAI && winPlayer.memberId) {
+      try {
+        const updatedMember = await authService.awardBonusGold(winPlayer.memberId, CHALLENGE_WIN_GOLD_BONUS);
+        if (updatedMember && winPlayer.socketId) {
+          const sock = io.sockets.sockets.get(winPlayer.socketId);
+          if (sock) {
+            sock.data.gold = updatedMember.gold;
+            const lu = lobbyUsers.get(sock.id);
+            if (lu) lu.gold = updatedMember.gold;
+            sock.emit('auth:profileUpdate', {
+              member: updatedMember,
+              bonusGold: CHALLENGE_WIN_GOLD_BONUS,
+              bonusReason: '4연승 챌린지 우승 보너스',
+            });
+          }
+        }
+      } catch (bonusErr) {
+        console.error('[ChallengeBonusGoldError]', bonusErr);
       }
     }
   }
@@ -1887,6 +1923,7 @@ async function settleMemberCoinsAndLevels(room, result) {
         rawSum: Number(r.rawSum || 0),
         leftCount: Number(r.leftCount || 0),
         coinDelta: s && !s.isAI ? Number(s.actualDelta || 0) : null,
+        goldDelta: s && !s.isAI ? Number(s.goldDelta || 0) : null,
         ratingDelta: s ? Number(s.ratingDelta || 0) : null,
         newRating: s ? Number(s.nextRating || 1000) : null,
       };
@@ -2129,6 +2166,7 @@ io.on('connection', (socket) => {
         socket.data.avatarId = member.avatarId || null;
         socket.data.level = member.level;
         socket.data.coins = member.coins;
+        socket.data.gold = Math.max(0, Math.round(Number(member.gold ?? INITIAL_GOLD)));
         return {
           name: member.nickname,
           memberId: member.id,
@@ -2136,6 +2174,7 @@ io.on('connection', (socket) => {
           avatarId: member.avatarId || null,
           level: member.level,
           coins: member.coins,
+          gold: Math.max(0, Math.round(Number(member.gold ?? INITIAL_GOLD))),
         };
       }
     }
@@ -2146,6 +2185,7 @@ io.on('connection', (socket) => {
         socket.data.avatarId = member.avatarId || null;
         socket.data.level = member.level;
         socket.data.coins = member.coins;
+        socket.data.gold = Math.max(0, Math.round(Number(member.gold ?? INITIAL_GOLD)));
         return {
           name: member.nickname,
           memberId: member.id,
@@ -2153,6 +2193,7 @@ io.on('connection', (socket) => {
           avatarId: member.avatarId || null,
           level: member.level,
           coins: member.coins,
+          gold: Math.max(0, Math.round(Number(member.gold ?? INITIAL_GOLD))),
         };
       }
     }
@@ -2201,6 +2242,25 @@ io.on('connection', (socket) => {
       }
 
       const cleanName = identity.name;
+      let attendanceAwarded = 0;
+      if (identity.isMember && identity.memberId) {
+        try {
+          const att = await authService.claimDailyAttendance(identity.memberId);
+          if (att && att.member) {
+            identity.gold = att.member.gold;
+            socket.data.gold = att.member.gold;
+            if (att.awarded) {
+              attendanceAwarded = att.amount;
+              socket.emit('auth:profileUpdate', {
+                member: att.member,
+                attendanceGold: att.amount,
+              });
+            }
+          }
+        } catch (attErr) {
+          console.error('[DailyAttendanceError]', attErr);
+        }
+      }
       const prev = lobbyUsers.get(socket.id);
       const cleanLower = cleanName.toLowerCase();
       const alreadyPresentSameName = Array.from(lobbyUsers.values()).some(
@@ -2292,10 +2352,18 @@ io.on('connection', (socket) => {
     cb({ ok: true, users: getLobbyUsersList(), rooms: getPublicRoomsList() });
   });
 
-  socket.on('room:create', async ({ name, maxPlayers, sessionId, authToken }, cb = () => {}) => {
+  function normalizeGoldStake(rawStake, memberGold = INITIAL_GOLD) {
+    const parsed = parseInt(rawStake, 10);
+    const base = GOLD_STAKES.includes(parsed) ? parsed : 100;
+    if (Number(memberGold) <= 0) return 100;
+    return base;
+  }
+
+  socket.on('room:create', async ({ name, maxPlayers, goldStake, sessionId, authToken }, cb = () => {}) => {
     const identity = await resolveIdentity(name, authToken);
     const cleanName = identity.name;
     const maxP = Math.max(2, Math.min(4, parseInt(maxPlayers, 10) || 4));
+    const effectiveStake = normalizeGoldStake(goldStake, identity.gold ?? INITIAL_GOLD);
     const sid = String(sessionId || socket.id);
 
     socket.data.sessionId = sid;
@@ -2308,6 +2376,7 @@ io.on('connection', (socket) => {
       createdAt: Date.now(),
       phase: 'waiting',
       maxPlayers: maxP,
+      goldStake: effectiveStake,
       aiDifficulty: 'pro',
       gameMode: 'practice',
       hostSessionId: sid,
@@ -2859,13 +2928,32 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('challenge:start', async ({ name, sessionId, authToken } = {}, cb = () => {}) => {
+  socket.on('challenge:start', async ({ name, goldStake, sessionId, authToken } = {}, cb = () => {}) => {
     try {
       const identity = await resolveIdentity(name, authToken);
       if (!identity.isMember || !identity.memberId) {
         return cb({ error: '4연승 챌린지는 카카오 로그인 또는 회원 로그인 후에만 참여할 수 있습니다.' });
       }
       const cleanName = identity.name;
+      let attendanceAwarded = 0;
+      if (identity.isMember && identity.memberId) {
+        try {
+          const att = await authService.claimDailyAttendance(identity.memberId);
+          if (att && att.member) {
+            identity.gold = att.member.gold;
+            socket.data.gold = att.member.gold;
+            if (att.awarded) {
+              attendanceAwarded = att.amount;
+              socket.emit('auth:profileUpdate', {
+                member: att.member,
+                attendanceGold: att.amount,
+              });
+            }
+          }
+        } catch (attErr) {
+          console.error('[DailyAttendanceError]', attErr);
+        }
+      }
       const sid = String(sessionId || socket.id);
 
       socket.data.sessionId = sid;
@@ -2884,11 +2972,13 @@ io.on('connection', (socket) => {
       }
 
       const code = rules.generateRoomCode(rooms);
+      const effectiveStake = normalizeGoldStake(goldStake, identity.gold ?? INITIAL_GOLD);
       const room = {
         code,
         createdAt: Date.now(),
         phase: 'waiting',
         maxPlayers: 4,
+        goldStake: effectiveStake,
         aiDifficulty: 'pro',
         gameMode: 'practice',
         isChallengeRoom: true,

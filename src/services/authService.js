@@ -4,6 +4,8 @@ const crypto = require('crypto');
 const {
   AI_NAMES,
   INITIAL_COINS,
+  INITIAL_GOLD,
+  DAILY_ATTENDANCE_GOLD,
   INITIAL_LEVEL,
   LEVEL_COIN_STEP,
   INITIAL_RATING,
@@ -137,6 +139,8 @@ function toPublicMember(member) {
     phone: member.phone || '',
     rating: Math.round(Number(member.rating ?? INITIAL_RATING)),
     coins: Math.max(0, Number(member.coins ?? INITIAL_COINS)),
+    gold: Math.max(0, Math.round(Number(member.gold ?? INITIAL_GOLD))),
+    lastAttendanceDate: member.lastAttendanceDate || '',
     wins: Number(member.wins || 0),
     gamesPlayed: Number(member.gamesPlayed || 0),
     createdAt: member.createdAt || null,
@@ -214,6 +218,7 @@ async function registerMember({ nickname, phone, password }) {
     isAI: false,
     rating: INITIAL_RATING,
     coins: INITIAL_COINS,
+    gold: INITIAL_GOLD,
     wins: 0,
     gamesPlayed: 0,
     eloGamesPlayed: 0,
@@ -327,6 +332,7 @@ async function completeKakaoSignup({ setupToken, nickname }) {
     isAI: false,
     rating: INITIAL_RATING,
     coins: INITIAL_COINS,
+    gold: INITIAL_GOLD,
     wins: 0,
     gamesPlayed: 0,
     eloGamesPlayed: 0,
@@ -536,6 +542,7 @@ async function loginOrRegisterWithKakao({ kakaoId, nickname }) {
     isAI: false,
     rating: INITIAL_RATING,
     coins: INITIAL_COINS,
+    gold: INITIAL_GOLD,
     wins: 0,
     gamesPlayed: 0,
     eloGamesPlayed: 0,
@@ -640,9 +647,10 @@ function computeMultiplayerEloDeltas(participants) {
 /**
  * 게임 종료 시 모든 참가자(회원 + 3명 AI)의 엘로 레이팅, 승/전적, 루미코인 일괄 정산
  */
-async function settleMatchRatingsAndCoins(entries) {
+async function settleMatchRatingsAndCoins(entries, options = {}) {
   if (!Array.isArray(entries) || entries.length === 0) return new Map();
   await ensureAIProfiles();
+  const goldStake = Math.max(0, Math.round(Number(options.goldStake || 0)));
 
   const resolved = [];
   for (const e of entries) {
@@ -677,6 +685,21 @@ async function settleMatchRatingsAndCoins(entries) {
     const nextCoins = item.isAI ? 0 : Math.max(0, prevCoins + coinReq);
     const actualCoinDelta = item.isAI ? 0 : (nextCoins - prevCoins);
 
+    const prevGold = item.isAI ? 0 : Math.max(0, Math.round(Number(item.doc.gold ?? INITIAL_GOLD)));
+    let nextGold = prevGold;
+    let actualGoldDelta = 0;
+    if (!item.isAI && goldStake > 0 && resolved.length >= 2) {
+      if (item.isWinner) {
+        const winGold = goldStake * (resolved.length - 1);
+        nextGold = prevGold + winGold;
+        actualGoldDelta = winGold;
+      } else {
+        const loseGold = Math.min(prevGold, goldStake);
+        nextGold = Math.max(0, prevGold - loseGold);
+        actualGoldDelta = nextGold - prevGold;
+      }
+    }
+
     const nextWins = Number(item.doc.wins || 0) + (item.isWinner ? 1 : 0);
     const nextGames = Number(item.doc.gamesPlayed || 0) + 1;
     const prevEloGames = typeof item.doc.eloGamesPlayed === 'number'
@@ -684,23 +707,29 @@ async function settleMatchRatingsAndCoins(entries) {
       : ((item.isAI || (item.doc.rating !== undefined && item.doc.rating !== null)) && Number(item.doc.gamesPlayed || 0) > 0 ? Number(item.doc.gamesPlayed || 0) : 0);
     const nextEloGames = prevEloGames + 1;
 
-    const updated = await db.updateDocById(COLLECTIONS.MEMBERS, item.docId, {
+    const patch = {
       rating: nextRating,
       coins: nextCoins,
       wins: nextWins,
       gamesPlayed: nextGames,
       eloGamesPlayed: nextEloGames,
-    });
+    };
+    if (!item.isAI) patch.gold = nextGold;
+
+    const updated = await db.updateDocById(COLLECTIONS.MEMBERS, item.docId, patch);
 
     settlementBySid.set(item.sessionId, {
       docId: item.docId,
       isAI: Boolean(item.isAI),
-      member: toPublicMember(updated || { ...item.doc, rating: nextRating, coins: nextCoins, wins: nextWins, gamesPlayed: nextGames }),
+      member: toPublicMember(updated || { ...item.doc, rating: nextRating, coins: nextCoins, gold: nextGold, wins: nextWins, gamesPlayed: nextGames }),
       prevRating,
       nextRating,
       ratingDelta: actualRatingDelta,
       prevCoins,
       nextCoins,
+      prevGold,
+      nextGold,
+      goldDelta: actualGoldDelta,
       requestedDelta: coinReq,
       actualDelta: actualCoinDelta,
     });
@@ -728,6 +757,7 @@ async function getLeaderboard(limit = 50) {
         isAI: Boolean(m.isAI),
         rating: Math.round(Number(m.rating ?? INITIAL_RATING)),
         coins: m.isAI ? 0 : Math.max(0, Number(m.coins ?? INITIAL_COINS)),
+        gold: m.isAI ? 0 : Math.max(0, Math.round(Number(m.gold ?? INITIAL_GOLD))),
         wins: Math.max(0, Number(m.wins || 0)),
         gamesPlayed,
         hasEloPlayed,
@@ -865,11 +895,44 @@ async function getGameHistory({ mode = 'all', memberId = null, limit = 100 } = {
   };
 }
 
+async function claimDailyAttendance(memberId) {
+  if (!memberId) return { awarded: false, member: null };
+  const doc = await db.getDocById(COLLECTIONS.MEMBERS, memberId);
+  if (!doc || doc.isAI) return { awarded: false, member: null };
+  const todayKst = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  if (doc.lastAttendanceDate === todayKst) {
+    return { awarded: false, amount: 0, member: toPublicMember(doc) };
+  }
+  const prevGold = Math.max(0, Math.round(Number(doc.gold ?? INITIAL_GOLD)));
+  const nextGold = prevGold + DAILY_ATTENDANCE_GOLD;
+  const updated = await db.updateDocById(COLLECTIONS.MEMBERS, memberId, {
+    gold: nextGold,
+    lastAttendanceDate: todayKst,
+  });
+  return {
+    awarded: true,
+    amount: DAILY_ATTENDANCE_GOLD,
+    member: toPublicMember(updated || { ...doc, gold: nextGold, lastAttendanceDate: todayKst }),
+  };
+}
+
+async function awardBonusGold(memberId, amount) {
+  if (!memberId || !amount || amount <= 0) return null;
+  const doc = await db.getDocById(COLLECTIONS.MEMBERS, memberId);
+  if (!doc || doc.isAI) return null;
+  const prevGold = Math.max(0, Math.round(Number(doc.gold ?? INITIAL_GOLD)));
+  const nextGold = prevGold + Math.round(Number(amount));
+  const updated = await db.updateDocById(COLLECTIONS.MEMBERS, memberId, { gold: nextGold });
+  return toPublicMember(updated || { ...doc, gold: nextGold });
+}
+
 module.exports = {
   normalizeNickname,
   nicknameKey,
   getAIMemberId,
   ensureAIProfiles,
+  claimDailyAttendance,
+  awardBonusGold,
   calculateNextLevel,
   computeMultiplayerEloDeltas,
   settleMatchRatingsAndCoins,

@@ -40,7 +40,7 @@
   <!-- TOP UTILITY BAR -->
   <div id="topUtilityBar" class="relative z-30 flex items-center justify-between px-2 sm:px-3 pt-1 pb-0.5 pointer-events-none gap-1 shrink-0">
     <div id="topLeftHudBadges" class="flex items-center gap-1 sm:gap-1.5 pointer-events-auto flex-wrap transition-all">
-      <div id="hudProfileBadge" class="hidden px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full coin-pill text-amber-200 text-[10px] sm:text-[11px] font-black backdrop-blur-sm">⭐ 1000 · 🪙 10,000</div>
+      <div id="hudProfileBadge" class="hidden px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full coin-pill text-amber-200 text-[10px] sm:text-[11px] font-black backdrop-blur-sm">⭐ 1000 · 🪙 10,000 P · 💰 10,000 G</div>
       <div id="challengeHudBadge" class="hidden px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-emerald-950/90 border border-emerald-400/80 text-emerald-200 text-[10px] sm:text-[11px] font-black backdrop-blur-sm">☕ 챌린지 0/4연승</div>
       <div id="roomCodeBadgeWrap" class="hidden items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-slate-950/65 border border-amber-400/60 text-amber-300 text-[10px] sm:text-[11px] font-black backdrop-blur-sm">
         <span class="opacity-75">방</span><span id="hudRoomCode" class="tracking-widest">----</span>
@@ -330,7 +330,7 @@
           </div>
           <div class="p-2.5 rounded-xl bg-slate-950/55 border border-blue-500/30 text-[11px] text-blue-200/80 leading-relaxed">
             💡 게스트로도 일반 게임방 참여 및 관전이 가능합니다.<br/>
-            <span class="text-amber-200/85">(※ 랭킹·루미코인·챌린지·토너먼트 참가신청은 회원 전용입니다)</span>
+            <span class="text-amber-200/85">(※ 랭킹·포인트·골드·챌린지·토너먼트 참가신청은 회원 전용입니다)</span>
           </div>
           <button id="btnEnterLobby" type="button" class="w-full py-3 rounded-xl bg-gradient-to-b from-sky-300 to-sky-500 hover:from-sky-200 hover:to-sky-400 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">🚀 게스트로 입장하기</button>
         </div>
@@ -375,7 +375,8 @@
             </button>
             <span id="lobbyMyLevelBadge" class="hidden px-2 py-0.5 rounded-full level-pill text-sky-200 font-medium text-[10px] lg:text-xs tabular-nums">⭐ 1000</span>
             <span><span id="lobbyMyName" class="text-amber-300 font-medium">플레이어</span></span>
-            <span id="lobbyMyCoinBadge" class="hidden px-2.5 py-0.5 rounded-full coin-pill text-amber-200 font-medium text-[10px] lg:text-xs tabular-nums">🪙 10,000</span>
+            <span id="lobbyMyCoinBadge" class="hidden px-2.5 py-0.5 rounded-full coin-pill text-amber-200 font-medium text-[10px] lg:text-xs tabular-nums">🪙 10,000 P</span>
+            <span id="lobbyMyGoldBadge" class="hidden px-2.5 py-0.5 rounded-full bg-yellow-500/20 border border-yellow-400/55 text-yellow-200 font-medium text-[10px] lg:text-xs tabular-nums">💰 10,000 G</span>
             <button id="btnLogoutLobby" type="button" class="hidden underline text-rose-300 hover:text-rose-200 font-normal">로그아웃</button>
           </div>
         </div>
@@ -473,6 +474,16 @@
                   <button type="button" data-count="3" class="count-opt py-2.5 rounded-lg font-medium text-xs border transition bg-blue-950/80 border-blue-700 text-blue-200 hover:bg-blue-900">3인</button>
                   <button type="button" data-count="4" class="count-opt py-2.5 rounded-lg font-medium text-xs border transition bg-amber-400 border-amber-200 text-slate-950 shadow-lg">4인</button>
                 </div>
+                <div class="space-y-1.5">
+                  <div class="text-[11px] font-medium text-yellow-200">💰 골드 판돈 선택 <span class="text-blue-200/70">(0G 시 100G 고정)</span></div>
+                  <div class="grid grid-cols-5 gap-1.5" id="goldStakeSelector">
+                    <button type="button" data-stake="100" class="stake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-yellow-400 border-yellow-200 text-slate-950 shadow">100</button>
+                    <button type="button" data-stake="500" class="stake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-blue-950/80 border-blue-700 text-blue-200 hover:bg-blue-900">500</button>
+                    <button type="button" data-stake="1000" class="stake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-blue-950/80 border-blue-700 text-blue-200 hover:bg-blue-900">1,000</button>
+                    <button type="button" data-stake="2500" class="stake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-blue-950/80 border-blue-700 text-blue-200 hover:bg-blue-900">2,500</button>
+                    <button type="button" data-stake="5000" class="stake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-blue-950/80 border-blue-700 text-blue-200 hover:bg-blue-900">5,000</button>
+                  </div>
+                </div>
                 <button id="btnCreateRoom" type="button" class="w-full py-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-medium text-sm shadow-lg transition active:scale-[0.99]">방 만들기</button>
               </div>
               <div class="p-3 rounded-xl bg-slate-950/40 border border-blue-400/20 text-[11px] text-blue-200/80 leading-relaxed">
@@ -566,6 +577,19 @@
               </div>
               <div id="challengeGuestWarning" class="hidden p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-200 text-xs font-medium text-center">
                 ⚠️ 현재 비로그인 상태입니다. 카카오 로그인 또는 기존 회원 로그인 후 참여해 주세요!
+              </div>
+              <div class="p-2.5 rounded-xl bg-emerald-950/75 border border-yellow-400/40 space-y-1.5">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-yellow-200">💰 챌린지 골드 판돈</span>
+                  <span class="text-[10px] text-emerald-200/80">우승 시 +10,000G 보너스</span>
+                </div>
+                <div class="grid grid-cols-5 gap-1" id="challengeGoldStakeSelector">
+                  <button type="button" data-cstake="100" class="cstake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-yellow-400 border-yellow-200 text-slate-950 shadow">100</button>
+                  <button type="button" data-cstake="500" class="cstake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-emerald-950/90 border-emerald-700 text-emerald-200 hover:bg-emerald-900">500</button>
+                  <button type="button" data-cstake="1000" class="cstake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-emerald-950/90 border-emerald-700 text-emerald-200 hover:bg-emerald-900">1,000</button>
+                  <button type="button" data-cstake="2500" class="cstake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-emerald-950/90 border-emerald-700 text-emerald-200 hover:bg-emerald-900">2,500</button>
+                  <button type="button" data-cstake="5000" class="cstake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-emerald-950/90 border-emerald-700 text-emerald-200 hover:bg-emerald-900">5,000</button>
+                </div>
               </div>
               <button id="btnStartChallengeNow" type="button" class="w-full py-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-medium text-sm shadow-xl transition active:scale-[0.98]">
                 🔥 지금 바로 4연승 챌린지 도전!
@@ -721,7 +745,7 @@
         <button id="btnCloseChangeNickname" type="button" class="px-2.5 py-1 rounded-lg bg-blue-900 hover:bg-blue-800 border border-blue-400/35 text-[11px] font-medium text-blue-100">닫기 ✕</button>
       </div>
       <form id="changeNicknameForm" class="p-5 space-y-3">
-        <p class="text-[11px] text-sky-200/90 leading-relaxed">닉네임을 변경해도 <b>엘로 레이팅 · 승/패 전적 · 루미코인 · 경기 기록</b>은 그대로 유지됩니다.</p>
+        <p class="text-[11px] text-sky-200/90 leading-relaxed">닉네임을 변경해도 <b>엘로 레이팅 · 승/패 전적 · 포인트 · 골드 · 경기 기록</b>은 그대로 유지됩니다.</p>
         <div>
           <label for="inputNewMemberNickname" class="block text-[11px] font-medium text-blue-200 mb-1">새 닉네임 (2~14자 · 중복 불가)</label>
           <input id="inputNewMemberNickname" type="text" maxlength="14" autocomplete="off" placeholder="새 닉네임 입력" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/75 border border-blue-500/50 text-white font-medium text-sm focus:outline-none focus:border-amber-400" />

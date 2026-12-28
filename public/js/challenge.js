@@ -217,12 +217,26 @@ window.RummiChallenge = (() => {
     container.prepend(box);
   }
 
+  let selectedChallengeStake = 100;
+
   function wireEvents() {
     document.getElementById('btnOpenChallengeFromAuth')?.addEventListener('click', openModal);
     document.getElementById('btnOpenChallengeFromLobby')?.addEventListener('click', openModal);
     document.getElementById('btnStarbucksBannerAuth')?.addEventListener('click', openModal);
     document.getElementById('btnStarbucksBannerLobby')?.addEventListener('click', openModal);
     document.getElementById('btnCloseChallengeModal')?.addEventListener('click', closeModal);
+
+    document.querySelectorAll('.cstake-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedChallengeStake = parseInt(btn.dataset.cstake, 10) || 100;
+        document.querySelectorAll('.cstake-opt').forEach((b) => {
+          const active = parseInt(b.dataset.cstake, 10) === selectedChallengeStake;
+          b.className = active
+            ? 'cstake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-yellow-400 border-yellow-200 text-slate-950 shadow'
+            : 'cstake-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-emerald-950/90 border-emerald-700 text-emerald-200 hover:bg-emerald-900';
+        });
+      });
+    });
 
     document.getElementById('btnStartChallengeNow')?.addEventListener('click', () => {
       const isMember = Boolean(window.RummiAuth && window.RummiAuth.isMember());
@@ -239,7 +253,7 @@ window.RummiChallenge = (() => {
       }
       if (window.RummiGame && typeof window.RummiGame.startChallengeMode === 'function') {
         closeModal();
-        window.RummiGame.startChallengeMode();
+        window.RummiGame.startChallengeMode(selectedChallengeStake);
       }
     });
   }
