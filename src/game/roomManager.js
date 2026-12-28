@@ -1768,16 +1768,18 @@ function triggerGameOver(room, winner, subtitle, precomputed = null) {
     console.error('[CoinSettlementError]', err);
   });
 
-  // 챌린지 방에서 AI가 승리한 경우 30초 후 방 자동 종료 (다시 도전 시 clearRoomTimers로 취소됨)
-  if (room.isChallengeRoom && result.winner && result.winner.isAI) {
-    room.roomAutoCloseDeadline = Date.now() + 30 * 1000;
+  // 챌린지 방: AI 승리 시 30초 후 자동 종료 / 4연승 챌린지 성공 시 사은품 신청 후 3분 뒤 자동 종료
+  const isChallengeFourWin = Boolean(room.isChallengeRoom && result.winner && !result.winner.isAI && Number(room.challengeStreak || 0) >= 4);
+  if (room.isChallengeRoom && ((result.winner && result.winner.isAI) || isChallengeFourWin)) {
+    const closeDelayMs = isChallengeFourWin ? 3 * 60 * 1000 : 30 * 1000;
+    room.roomAutoCloseDeadline = Date.now() + closeDelayMs;
     broadcastRoom(room);
     room.challengeAutoCloseTimeout = setTimeout(() => {
       room.challengeAutoCloseTimeout = null;
       room.roomAutoCloseDeadline = null;
       if (rooms.get(room.code) !== room || room.phase !== 'gameover') return;
       closeRoomCompletely(room, `☕ 챌린지 방 [${room.code}]이 종료되어 대기실로 이동했습니다.`);
-    }, 30 * 1000);
+    }, closeDelayMs);
   }
 
   // 온라인 토너먼트 방인 경우 경기 결과 및 순위 자동 기록
@@ -2283,14 +2285,20 @@ io.on('connection', (socket) => {
         coins: identity.coins,
       });
 
+      const attText = attendanceAwarded > 0
+        ? `(출석보너스 ${attendanceAwarded.toLocaleString('ko-KR')}G를 받았습니다.)`
+        : '';
       if (!prev) {
-        if (!alreadyPresentSameName && !recentlyAnnounced) {
+        if ((!alreadyPresentSameName && !recentlyAnnounced) || attendanceAwarded > 0) {
           recentEnterLog.set(cleanLower, Date.now());
-          pushLobbySystemMessage(`${withNimi(cleanName)} 루미큐브 클럽에 입장했습니다.`);
+          pushLobbySystemMessage(`${withNimi(cleanName)} 루미큐브 클럽에 입장했습니다.${attText}`);
         }
       } else if (prev.name !== cleanName) {
         recentEnterLog.set(cleanLower, Date.now());
-        pushLobbySystemMessage(`${withNimi(prev.name)} 닉네임을 ${cleanName}(으)로 변경했습니다.`);
+        pushLobbySystemMessage(`${withNimi(prev.name)} 닉네임을 ${cleanName}(으)로 변경했습니다.${attText}`);
+      } else if (attendanceAwarded > 0) {
+        recentEnterLog.set(cleanLower, Date.now());
+        pushLobbySystemMessage(`${withNimi(cleanName)} 루미큐브 클럽에 입장했습니다.${attText}`);
       }
 
       cb({
