@@ -526,17 +526,10 @@
               <button id="btnCloseLeaderboard" type="button" class="px-2.5 py-1 rounded-lg bg-blue-900 hover:bg-blue-800 border border-blue-400/35 text-[11px] font-medium text-blue-100">닫기 ✕</button>
             </div>
             <div class="px-3 pt-2.5 pb-2 bg-[#081d44]/80 border-b border-blue-400/25 flex items-center gap-1.5 shrink-0">
-              <button id="btnRankTabLeaderboard" type="button" class="flex-1 py-2 rounded-lg text-[11px] font-medium transition auth-tab-active">🏅 레이팅 · 골드 랭킹</button>
+              <button id="btnRankTabLeaderboard" type="button" class="flex-1 py-2 rounded-lg text-[11px] font-medium transition auth-tab-active" title="클릭할 때마다 레이팅순 / 골드순 전환">⭐ 레이팅순</button>
               <button id="btnRankTabHistory" type="button" class="flex-1 py-2 rounded-lg text-[11px] font-medium transition auth-tab-idle">📜 경기 기록</button>
             </div>
             <div id="leaderboardTabPanel" class="flex-1 min-h-0 flex flex-col overflow-hidden">
-              <div class="px-3 py-1.5 bg-slate-950/35 border-b border-blue-500/20 flex items-center justify-between gap-1.5 shrink-0">
-                <div class="flex items-center gap-1">
-                  <button type="button" data-rank-sort="rating" class="rank-sort-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-amber-400 text-slate-950 shadow">⭐ 레이팅순</button>
-                  <button type="button" data-rank-sort="gold" class="rank-sort-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-blue-950/80 text-blue-200 border border-blue-500/35 hover:bg-blue-900">💰 골드순</button>
-                </div>
-                <span class="text-[10px] text-blue-200/70">클릭 시 경기기록</span>
-              </div>
               <div id="leaderboardList" class="flex-1 min-h-0 p-2.5 overflow-y-auto custom-scroll space-y-1"></div>
             </div>
             <div id="historyTabPanel" class="hidden flex-1 min-h-0 flex-col overflow-hidden">

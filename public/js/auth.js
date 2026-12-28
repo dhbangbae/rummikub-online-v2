@@ -434,12 +434,10 @@ window.RummiAuth = (() => {
   let cachedLeaderboardRows = [];
 
   function updateLeaderboardSortButtons() {
-    document.querySelectorAll('.rank-sort-btn').forEach((btn) => {
-      const active = (btn.dataset.rankSort || 'rating') === leaderboardSortMode;
-      btn.className = active
-        ? 'rank-sort-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-amber-400 text-slate-950 shadow'
-        : 'rank-sort-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-blue-950/80 text-blue-200 border border-blue-500/35 hover:bg-blue-900';
-    });
+    const lbTab = document.getElementById('btnRankTabLeaderboard');
+    if (lbTab) {
+      lbTab.textContent = leaderboardSortMode === 'gold' ? '💰 골드순' : '⭐ 레이팅순';
+    }
   }
 
   function renderLeaderboardRows() {
@@ -451,7 +449,12 @@ window.RummiAuth = (() => {
     }
     const rows = [...cachedLeaderboardRows];
     if (leaderboardSortMode === 'gold') {
-      rows.sort((a, b) => (Number(b.gold ?? 10000) - Number(a.gold ?? 10000)) || (Number(b.rating ?? 1000) - Number(a.rating ?? 1000)));
+      rows.sort((a, b) => {
+        const aPlayed = a.hasEloPlayed ? 1 : 0;
+        const bPlayed = b.hasEloPlayed ? 1 : 0;
+        if (bPlayed !== aPlayed) return bPlayed - aPlayed;
+        return (Number(b.gold ?? 10000) - Number(a.gold ?? 10000)) || (Number(b.rating ?? 1000) - Number(a.rating ?? 1000));
+      });
     }
     listEl.innerHTML = rows.map((u, idx) => {
       const isMe = currentMember && currentMember.id === u.id;
@@ -1163,15 +1166,16 @@ window.RummiAuth = (() => {
       if (window.RummiLobbyPanels) window.RummiLobbyPanels.close('leaderboardModal');
       else document.getElementById('leaderboardModal')?.classList.add('hidden');
     });
-    document.getElementById('btnRankTabLeaderboard')?.addEventListener('click', () => setRankModalTab('leaderboard'));
-    document.getElementById('btnRankTabHistory')?.addEventListener('click', () => setRankModalTab('history'));
-    document.querySelectorAll('.rank-sort-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        leaderboardSortMode = btn.dataset.rankSort || 'rating';
+    document.getElementById('btnRankTabLeaderboard')?.addEventListener('click', () => {
+      if (rankModalActiveTab === 'leaderboard') {
+        leaderboardSortMode = leaderboardSortMode === 'rating' ? 'gold' : 'rating';
         updateLeaderboardSortButtons();
         renderLeaderboardRows();
-      });
+      } else {
+        setRankModalTab('leaderboard');
+      }
     });
+    document.getElementById('btnRankTabHistory')?.addEventListener('click', () => setRankModalTab('history'));
     document.querySelectorAll('.history-mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         historyFilterMode = btn.dataset.historyMode || 'all';
