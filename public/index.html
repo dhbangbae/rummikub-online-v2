@@ -125,6 +125,12 @@
         <button id="btnCancelLifted" type="button" class="px-2 py-0.5 rounded-full bg-slate-950/20 hover:bg-slate-950/35 text-[10px]">취소</button>
       </div>
 
+      <div id="portraitRotateHint" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/88 border border-sky-400/55 text-sky-100 text-[10px] font-bold shadow-xl backdrop-blur-md whitespace-nowrap">
+        <span>📱 가로 회전 시 4×12~7×21 고정 보드 지원</span>
+        <button id="btnPortraitGoLandscape" type="button" class="px-2 py-0.5 rounded-full bg-sky-500/30 hover:bg-sky-500/50 border border-sky-300/60 text-sky-100 font-black">⛶ 가로전환</button>
+        <button id="btnDismissPortraitHint" type="button" class="px-1.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-blue-200">✕</button>
+      </div>
+
       <!-- INITIAL HAND 3-DUPLICATE-PAIRS REDEAL OVERLAY -->
       <div id="redealOverlay" class="hidden absolute inset-0 z-40 flex items-center justify-center p-2 sm:p-3 pointer-events-none">
         <div id="redealPromptCard" class="hidden pointer-events-auto w-full max-w-sm rounded-2xl bg-[#09204d]/95 border-2 border-amber-400/85 shadow-[0_14px_40px_rgba(2,8,28,0.9)] backdrop-blur-md p-3.5 sm:p-4 text-center space-y-2">
