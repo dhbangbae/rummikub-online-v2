@@ -1698,8 +1698,9 @@ function createTournamentRouter(io, gameManager) {
       instantTournament.matches = [];
       instantTournament.standings = [];
       instantTournament.champion = null;
+      await db.deleteDocsByField(COLLECTIONS.TOURNAMENT_HISTORY, 'type', 'instant_result');
       await broadcastInstantUpdate();
-      res.json({ ok: true, message: '즉석 토너먼트가 초기화되었습니다.' });
+      res.json({ ok: true, message: '즉석 토너먼트 및 최근 결과가 모두 초기화되었습니다.' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
