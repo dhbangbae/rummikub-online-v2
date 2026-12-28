@@ -3142,6 +3142,11 @@
       socket.on('tournament:update', (payload) => {
         if (window.RummiTournament) window.RummiTournament.onSocketUpdate(payload);
       });
+      socket.on('tournament:instantUpdate', (payload) => {
+        if (window.RummiTournament && typeof window.RummiTournament.onInstantUpdate === 'function') {
+          window.RummiTournament.onInstantUpdate(payload);
+        }
+      });
       socket.on('tournament:drawReady', (payload) => {
         if (!payload || !Array.isArray(payload.tables)) return;
         const member = window.RummiAuth ? window.RummiAuth.getMember() : null;
