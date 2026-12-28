@@ -1345,7 +1345,7 @@
     }
 
     function optimizeBoardForMobile() {
-      if (layoutMode === 'desktop' || layoutMode === 'compact-landscape' || interact.active) return false;
+      if (layoutMode === 'desktop' || interact.active) return false;
       const groups = getBoardGroups(state.board);
       if (groups.length === 0) return false;
       if (isMyTurn() && groups.some((g) => !g.valid)) return false;
@@ -1399,8 +1399,11 @@
 
       if (!bestPlan) return false;
 
-      const meaningfulSizeGain = bestTileW >= curTileW + 6;
-      const collapsesVerticalSprawl = false;
+      const meaningfulSizeGain = bestTileW >= curTileW + 2;
+      const collapsesVerticalSprawl = isLand && bestTileW >= curTileW && (
+        (curSpanRows >= 5 && bestPlan.usedRows < curSpanRows) ||
+        (curSpanRows > occupiedRows.size + 1)
+      );
 
       if (!meaningfulSizeGain && !collapsesVerticalSprawl) return false;
 
@@ -1880,51 +1883,7 @@
         const prevColStart = state.viewColStart;
         const prevRowStart = state.viewRowStart;
 
-        if (isLand) {
-          const KINKAJOO_TIERS = [
-            { rows: 4, cols: 12 },
-            { rows: 5, cols: 15 },
-            { rows: 6, cols: 18 },
-            { rows: 7, cols: 21 },
-            { rows: GRID_ROWS, cols: GRID_COLS },
-          ];
-          const pickTier = (reqRows, reqCols) => {
-            for (const tier of KINKAJOO_TIERS) {
-              if (tier.rows >= reqRows && tier.cols >= reqCols) return tier;
-            }
-            return KINKAJOO_TIERS[KINKAJOO_TIERS.length - 1];
-          };
-
-          if (tileCount === 0) {
-            const tier = pickTier(state.peakViewRows || 4, state.peakViewCols || 12);
-            state.viewCols = tier.cols;
-            state.viewRows = tier.rows;
-            state.viewColStart = Math.floor((GRID_COLS - state.viewCols) / 2);
-            state.viewRowStart = Math.max(0, Math.floor((GRID_ROWS - state.viewRows) / 2));
-          } else {
-            const rawSpanCols = maxC - minC + 1;
-            const rawSpanRows = maxR - minR + 1;
-            const tier = pickTier(
-              Math.max(4, rawSpanRows, state.peakViewRows || 0),
-              Math.max(12, rawSpanCols, state.peakViewCols || 0)
-            );
-            state.viewCols = tier.cols;
-            state.viewRows = tier.rows;
-
-            const prevFitsCols = state.peakViewCols > 0 && prevColStart >= 0 && prevColStart + state.viewCols <= GRID_COLS && minC >= prevColStart && maxC < prevColStart + state.viewCols;
-            const prevFitsRows = state.peakViewRows > 0 && prevRowStart >= 0 && prevRowStart + state.viewRows <= GRID_ROWS && minR >= prevRowStart && maxR < prevRowStart + state.viewRows;
-
-            let colStart = prevFitsCols ? prevColStart : Math.max(0, Math.min(GRID_COLS - state.viewCols, Math.round((minC + maxC) / 2 - state.viewCols / 2)));
-            let rowStart = prevFitsRows ? prevRowStart : Math.max(0, Math.min(GRID_ROWS - state.viewRows, Math.round((minR + maxR) / 2 - state.viewRows / 2)));
-            if (minR < rowStart) rowStart = minR;
-            if (maxR >= rowStart + state.viewRows) rowStart = Math.max(0, maxR - state.viewRows + 1);
-            if (minC < colStart) colStart = minC;
-            if (maxC >= colStart + state.viewCols) colStart = Math.max(0, maxC - state.viewCols + 1);
-
-            state.viewColStart = colStart;
-            state.viewRowStart = rowStart;
-          }
-        } else if (tileCount === 0) {
+        if (tileCount === 0) {
           state.viewCols = Math.min(GRID_COLS, Math.max(fitCols, state.peakViewCols || 0));
           state.viewRows = Math.min(GRID_ROWS, Math.max(fitRows, state.peakViewRows || 0));
           state.viewColStart = Math.floor((GRID_COLS - state.viewCols) / 2);
@@ -1992,15 +1951,6 @@
       renderBoard();
       updateControls();
       renderRedealOverlay();
-      updatePortraitRotateHint();
-    }
-
-    let portraitRotateHintDismissed = false;
-    function updatePortraitRotateHint() {
-      const el = document.getElementById('portraitRotateHint');
-      if (!el) return;
-      const show = layoutMode === 'compact-portrait' && state.phase === 'playing' && !portraitRotateHintDismissed && !isReplayMode;
-      el.classList.toggle('hidden', !show);
     }
 
     function applySpectatorLayoutVisibility() {
@@ -3870,13 +3820,6 @@
     btnSortRun.addEventListener('click', sortRackByRun);
     btnSortGroup.addEventListener('click', sortRackByGroup);
     btnCancelLifted.addEventListener('click', clearLifted);
-    document.getElementById('btnPortraitGoLandscape')?.addEventListener('click', () => {
-      enterFullscreenMode(false);
-    });
-    document.getElementById('btnDismissPortraitHint')?.addEventListener('click', () => {
-      portraitRotateHintDismissed = true;
-      updatePortraitRotateHint();
-    });
 
     btnEndTurn.addEventListener('click', () => {
       if (!socket || !isMyTurn() || endTurnInFlight) return;
