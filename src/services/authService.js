@@ -794,6 +794,7 @@ async function getLeaderboard(limit = 50) {
         rating: Math.round(Number(m.rating ?? INITIAL_RATING)),
         coins: m.isAI ? 0 : Math.max(0, Number(m.coins ?? INITIAL_COINS)),
         gold: m.isAI ? 0 : Math.max(0, Math.round(Number(m.gold ?? INITIAL_GOLD))),
+        level: Math.max(INITIAL_LEVEL, Math.round(Number(m.level || INITIAL_LEVEL))),
         wins: Math.max(0, Number(m.wins || 0)),
         gamesPlayed,
         hasEloPlayed,

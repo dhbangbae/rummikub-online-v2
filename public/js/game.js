@@ -651,7 +651,7 @@
         lobbyUsersData.forEach((u) => {
           const isMe = u.sessionId === sessionId, row = document.createElement('div');
           row.className = `w-full px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 border flex items-center gap-2 ${isMe ? 'bg-amber-400/15 border-amber-300/60 text-amber-200' : 'bg-blue-900/55 border-blue-500/30 text-blue-100'}`;
-          row.innerHTML = `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${isMe ? 'bg-amber-300' : 'bg-emerald-400'}"></span><span class="truncate">${escapeHtml(u.name)}</span>`;
+          row.innerHTML = `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${isMe ? 'bg-amber-300' : 'bg-emerald-400'}"></span><span class="truncate">${escapeHtml(u.name)}</span>${u.isMember && u.level ? `<span class="text-[10px] font-bold text-emerald-300 shrink-0">Lv.${u.level}</span>` : ''}`;
           container.appendChild(row);
         });
       });

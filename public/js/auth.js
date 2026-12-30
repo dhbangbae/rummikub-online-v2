@@ -507,6 +507,7 @@ window.RummiAuth = (() => {
           <div class="flex items-center gap-1.5 min-w-0 whitespace-nowrap overflow-hidden">
             <span class="w-5 text-center font-medium text-xs shrink-0 ${idx < 3 ? 'text-amber-300' : 'text-blue-200/70'}">${badge}</span>
             <span class="text-xs text-white truncate">${escapeHtml(u.nickname)}</span>
+            <span class="text-[10px] font-bold text-emerald-300 shrink-0">Lv.${Math.max(1, Number(u.level || 1))}</span>
             <span class="text-[11px] text-blue-200/85 tabular-nums shrink-0">${statText}</span>
           </div>
           <div class="flex items-center gap-1 shrink-0">${rightHtml}</div>
