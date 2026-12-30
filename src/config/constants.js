@@ -40,6 +40,17 @@ const AI_AVATAR_BY_NAME = {
   Marco: 'avatar_03',
   Sora: 'avatar_18',
 };
+const AI_LEVEL_BY_NAME = {
+  Congo: 24,
+  Daphne: 19,
+  Vera: 31,
+  Bruno: 27,
+  Chloe: 16,
+  Felix: 22,
+  Luna: 29,
+  Marco: 34,
+  Sora: 25,
+};
 const AI_STYLES = ['tempo', 'balanced', 'sniper'];
 const JOKER_TYPE = 52;
 const ROTATION_PATTERNS = [
@@ -86,6 +97,7 @@ module.exports = {
   AI_NAMES,
   AI_PERSONA_BY_NAME,
   AI_AVATAR_BY_NAME,
+  AI_LEVEL_BY_NAME,
   AI_STYLES,
   JOKER_TYPE,
   ROTATION_PATTERNS,
