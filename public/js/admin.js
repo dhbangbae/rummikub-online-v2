@@ -203,39 +203,39 @@
           <table class="w-full text-xs text-left border-collapse">
             <thead>
               <tr class="bg-slate-950/70 text-blue-200 border-b border-blue-500/30">
-                <th class="p-3">#</th>
-                <th class="p-3">닉네임</th>
-                <th class="p-3">이름</th>
-                <th class="p-3">전화번호</th>
-                <th class="p-3">가입일시</th>
-                <th class="p-3">마지막 접속</th>
-                <th class="p-3">레벨</th>
-                <th class="p-3">포인트</th>
-                <th class="p-3">골드</th>
-                <th class="p-3">승 / 전</th>
-                <th class="p-3 text-right">관리</th>
+                <th class="py-2.5 px-2.5">#</th>
+                <th class="py-2.5 px-2">닉네임</th>
+                <th class="py-2.5 px-2">이름</th>
+                <th class="py-2.5 px-2">전화번호</th>
+                <th class="py-2.5 px-2">가입일시</th>
+                <th class="py-2.5 px-2">마지막 접속</th>
+                <th class="py-2.5 px-2">레벨</th>
+                <th class="py-2.5 px-2">포인트</th>
+                <th class="py-2.5 px-2">골드</th>
+                <th class="py-2.5 px-2">승 / 전</th>
+                <th class="py-2.5 px-2.5 text-right">관리</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-blue-900/50">
               ${filtered.length === 0
-                ? '<tr><td colspan="10" class="p-8 text-center text-blue-200/60">회원이 없습니다.</td></tr>'
+                ? '<tr><td colspan="11" class="p-8 text-center text-blue-200/60">회원이 없습니다.</td></tr>'
                 : filtered.map((m, idx) => `
                   <tr class="hover:bg-blue-950/40">
-                    <td class="p-3 font-black text-amber-300">${idx + 1}</td>
-                    <td class="p-2.5"><input type="text" data-mid="${m.id}" data-f="nickname" value="${esc(m.nickname)}" class="w-28 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-white font-bold" /></td>
-                    <td class="p-3 text-sky-100 font-bold whitespace-nowrap">${m.realName ? esc(m.realName) : '<span class="text-blue-300/40">-</span>'}</td>
-                    <td class="p-3 text-blue-200 font-mono whitespace-nowrap">${m.phone ? esc(fmtPhone(m.phone)) : '<span class="text-blue-300/40">-</span>'}</td>
-                    <td class="p-3 text-blue-200/85 tabular-nums whitespace-nowrap text-[11px]">${fmtDateTimeShort(m.createdAt)}</td>
-                    <td class="p-3 whitespace-nowrap text-[11px]">${fmtLastLoginBadge(m.lastLoginAt)}</td>
-                    <td class="p-2.5"><input type="number" min="1" data-mid="${m.id}" data-f="level" value="${m.level}" class="w-16 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-sky-300 font-black text-center" /></td>
-                    <td class="p-2.5"><input type="number" min="0" data-mid="${m.id}" data-f="coins" value="${m.coins}" class="w-24 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-amber-300 font-black text-right" /></td>
-                    <td class="p-2.5"><input type="number" min="0" data-mid="${m.id}" data-f="gold" value="${m.gold ?? 10000}" class="w-24 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-yellow-300 font-black text-right" /></td>
-                    <td class="p-2.5 whitespace-nowrap">
-                      <input type="number" min="0" data-mid="${m.id}" data-f="wins" value="${m.wins}" class="w-12 px-1.5 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-emerald-300 font-bold text-center" />
+                    <td class="py-2.5 px-2.5 font-black text-amber-300">${idx + 1}</td>
+                    <td class="py-2 px-2"><input type="text" data-mid="${m.id}" data-f="nickname" value="${esc(m.nickname)}" class="w-24 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-white font-bold" /></td>
+                    <td class="py-2.5 px-2 text-sky-100 font-bold whitespace-nowrap">${m.realName ? esc(m.realName) : '<span class="text-blue-300/40">-</span>'}</td>
+                    <td class="py-2.5 px-2 text-blue-200 font-mono whitespace-nowrap">${m.phone ? esc(fmtPhone(m.phone)) : '<span class="text-blue-300/40">-</span>'}</td>
+                    <td class="py-2.5 px-2 text-blue-200/85 tabular-nums whitespace-nowrap text-[11px]">${fmtDateTimeShort(m.createdAt)}</td>
+                    <td class="py-2.5 px-2 whitespace-nowrap text-[11px]">${fmtLastLoginBadge(m.lastLoginAt)}</td>
+                    <td class="py-2 px-2"><input type="number" min="1" data-mid="${m.id}" data-f="level" value="${m.level}" class="w-14 px-1.5 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-sky-300 font-black text-center" /></td>
+                    <td class="py-2 px-2"><input type="number" min="0" data-mid="${m.id}" data-f="coins" value="${m.coins}" class="w-20 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-amber-300 font-black text-right" /></td>
+                    <td class="py-2 px-2"><input type="number" min="0" data-mid="${m.id}" data-f="gold" value="${m.gold ?? 10000}" class="w-20 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-yellow-300 font-black text-right" /></td>
+                    <td class="py-2 px-2 whitespace-nowrap">
+                      <input type="number" min="0" data-mid="${m.id}" data-f="wins" value="${m.wins}" class="w-12 px-1 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-emerald-300 font-bold text-center" />
                       <span class="text-blue-300/60">/</span>
-                      <input type="number" min="0" data-mid="${m.id}" data-f="gamesPlayed" value="${m.gamesPlayed}" class="w-12 px-1.5 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-blue-200 font-bold text-center" />
+                      <input type="number" min="0" data-mid="${m.id}" data-f="gamesPlayed" value="${m.gamesPlayed}" class="w-12 px-1 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-blue-200 font-bold text-center" />
                     </td>
-                    <td class="p-2.5 text-right whitespace-nowrap space-x-1">
+                    <td class="py-2 px-2.5 text-right whitespace-nowrap space-x-1">
                       <button data-save-member="${m.id}" class="btn-save-m px-2.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black">저장</button>
                       <button data-del-member="${m.id}" data-del-nick="${esc(m.nickname)}" class="btn-del-m px-2.5 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-700 text-rose-100 font-bold">삭제</button>
                     </td>
