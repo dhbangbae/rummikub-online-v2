@@ -1991,12 +1991,10 @@
       playersBar.innerHTML = '';
       if (state.players.length === 0) return;
       const totalSec = Math.max(1, Number(state.turnSeconds || TURN_SECONDS));
-      const fullCirc = 169.65;
-      const visibleArc = 127.23; // 270도 (좌측 하단 7:30 -> 시계방향 -> 우측 하단 4:30)
-      const trackGap = fullCirc - visibleArc;
       const ratio = Math.max(0, Math.min(1, state.timeLeft / totalSec));
-      const remArc = visibleArc * ratio;
-      const dashOffset = -(visibleArc - remArc);
+      const pct = ratio * 100;
+      const dashOffset = -(100 - pct);
+      const timerArcPath = 'M 12.91 51.09 A 27 27 0 1 1 51.09 51.09';
       const ringColor = state.timeLeft <= 8 ? '#fb3b63' : state.timeLeft <= 15 ? '#facc15' : '#4ade80';
       const ringGlow = state.timeLeft <= 8 ? 'rgba(251,59,99,0.75)' : state.timeLeft <= 15 ? 'rgba(250,204,21,0.65)' : 'rgba(74,222,128,0.65)';
       const isTopStrip = layoutMode === 'compact-portrait', isShortLandscape = layoutMode === 'compact-landscape';
@@ -2038,7 +2036,7 @@
                 ${avatarImgHtml}
                 ${isCurr ? `<span id="activeAvatarTimer" class="absolute inset-0 flex items-center justify-center text-xs font-black text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">${Math.max(0, state.timeLeft)}</span>` : ''}
               </div>
-              ${isCurr ? `<svg class="absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] pointer-events-none" style="transform:rotate(135deg)" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(15,23,42,0.55)" stroke-width="6" stroke-dasharray="${visibleArc} ${trackGap}" stroke-linecap="round" /><circle id="activeAvatarRing" cx="32" cy="32" r="27" fill="none" stroke="${ringColor}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${remArc} ${fullCirc}" stroke-dashoffset="${dashOffset}" style="filter:drop-shadow(0 0 4px ${ringGlow})" /></svg>` : ''}
+              ${isCurr ? `<svg class="absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] pointer-events-none" viewBox="0 0 64 64"><path d="${timerArcPath}" fill="none" stroke="rgba(15,23,42,0.55)" stroke-width="6" stroke-linecap="round" /><path id="activeAvatarRing" d="${timerArcPath}" pathLength="100" fill="none" stroke="${ringColor}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="100 100" stroke-dashoffset="${dashOffset}" style="filter:drop-shadow(0 0 4px ${ringGlow})" /></svg>` : ''}
               ${starBadgeHtml(p, 'w-6 h-6', 'text-[10px]', 'text-[8px]', '-top-1.5 -right-1.5')}
               ${p.hasMelded ? '<span class="absolute -top-1 -left-1 px-1 h-3.5 rounded-full bg-amber-400 border border-white text-[7px] font-black text-slate-950 flex items-center justify-center shadow leading-none whitespace-nowrap" title="30점 첫 등록 완료">등록</span>' : ''}
             </div>
@@ -2066,7 +2064,7 @@
                 ${avatarImgHtml}
                 ${isCurr ? `<span id="activeAvatarTimer" class="absolute inset-0 flex items-center justify-center ${timerTextCls} font-black text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">${Math.max(0, state.timeLeft)}</span>` : ''}
               </div>
-              ${isCurr ? `<svg class="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none" style="transform:rotate(135deg)" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(15,23,42,0.55)" stroke-width="6.5" stroke-dasharray="${visibleArc} ${trackGap}" stroke-linecap="round" /><circle id="activeAvatarRing" cx="32" cy="32" r="27" fill="none" stroke="${ringColor}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${remArc} ${fullCirc}" stroke-dashoffset="${dashOffset}" style="filter:drop-shadow(0 0 5px ${ringGlow})" /></svg>` : ''}
+              ${isCurr ? `<svg class="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none" viewBox="0 0 64 64"><path d="${timerArcPath}" fill="none" stroke="rgba(15,23,42,0.55)" stroke-width="6.5" stroke-linecap="round" /><path id="activeAvatarRing" d="${timerArcPath}" pathLength="100" fill="none" stroke="${ringColor}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="100 100" stroke-dashoffset="${dashOffset}" style="filter:drop-shadow(0 0 5px ${ringGlow})" /></svg>` : ''}
               ${starBadgeHtml(p, starSize, starText, starAiText, '-top-2 -right-2.5')}
               ${p.hasMelded ? '<span class="absolute -top-1 -left-1.5 px-1 h-4 rounded-full bg-amber-400 border border-white text-[8px] font-black text-slate-950 flex items-center justify-center shadow leading-none whitespace-nowrap z-20" title="30점 첫 등록 완료">등록</span>' : ''}
               ${isSpectatorViewing ? '<span class="absolute -bottom-1 -left-1 px-1 rounded-full bg-sky-400 border border-white text-[8px] font-black text-slate-950 shadow z-20">👀 열람</span>' : ''}
@@ -2088,14 +2086,12 @@
       const timerEl = document.getElementById('activeAvatarTimer'), ringEl = document.getElementById('activeAvatarRing');
       if (timerEl) timerEl.textContent = String(t);
       if (ringEl) {
-        const fullCirc = 169.65;
-        const visibleArc = 127.23;
         const ratio = Math.max(0, Math.min(1, t / totalSec));
-        const remArc = visibleArc * ratio;
+        const pct = ratio * 100;
         const ringColor = t <= 8 ? '#fb3b63' : t <= 15 ? '#facc15' : '#4ade80';
         const ringGlow = t <= 8 ? 'rgba(251,59,99,0.75)' : t <= 15 ? 'rgba(250,204,21,0.65)' : 'rgba(74,222,128,0.65)';
-        ringEl.style.strokeDasharray = `${remArc} ${fullCirc}`;
-        ringEl.style.strokeDashoffset = String(-(visibleArc - remArc));
+        ringEl.style.strokeDasharray = '100 100';
+        ringEl.style.strokeDashoffset = String(-(100 - pct));
         ringEl.style.stroke = ringColor;
         ringEl.style.filter = `drop-shadow(0 0 5px ${ringGlow})`;
       }
