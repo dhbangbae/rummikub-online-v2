@@ -727,13 +727,15 @@ async function settleMatchRatingsAndCoins(entries, options = {}) {
       : ((item.isAI || (item.doc.rating !== undefined && item.doc.rating !== null)) && Number(item.doc.gamesPlayed || 0) > 0 ? Number(item.doc.gamesPlayed || 0) : 0);
     const nextEloGames = prevEloGames + 1;
 
-    const prevLevel = item.isAI ? INITIAL_LEVEL : Math.max(INITIAL_LEVEL, Math.round(Number(item.doc.level || INITIAL_LEVEL)));
-    const prevXp = item.isAI ? 0 : Math.max(0, Math.round(Number(item.doc.xp || INITIAL_XP)));
-    const xpGain = item.isAI ? 0 : (XP_BY_RANK[Number(item.rank)] || (item.isWinner ? 100 : 25));
-    const xpRes = item.isAI
-      ? { level: INITIAL_LEVEL, xp: 0, nextLevelXp: XP_LEVEL_BASE }
-      : applyXpAndComputeLevel(prevLevel, prevXp, xpGain);
-    const leveledUp = !item.isAI && xpRes.level > prevLevel;
+    const prevRawLevel = item.isAI
+      ? Math.max(INITIAL_LEVEL, Math.round(Number(item.doc.rawLevel || (Number(item.doc.level || 1) * 2) || INITIAL_LEVEL)))
+      : Math.max(INITIAL_LEVEL, Math.round(Number(item.doc.level || INITIAL_LEVEL)));
+    const prevXp = Math.max(0, Math.round(Number(item.doc.xp || INITIAL_XP)));
+    const xpGain = XP_BY_RANK[Number(item.rank)] || (item.isWinner ? 100 : 25);
+    const xpRes = applyXpAndComputeLevel(prevRawLevel, prevXp, xpGain);
+    const nextDisplayLevel = item.isAI ? Math.max(1, Math.round(xpRes.level / 2)) : xpRes.level;
+    const prevDisplayLevel = Math.max(INITIAL_LEVEL, Math.round(Number(item.doc.level || INITIAL_LEVEL)));
+    const leveledUp = !item.isAI && nextDisplayLevel > prevDisplayLevel;
 
     const patch = {
       rating: nextRating,
@@ -741,11 +743,15 @@ async function settleMatchRatingsAndCoins(entries, options = {}) {
       wins: nextWins,
       gamesPlayed: nextGames,
       eloGamesPlayed: nextEloGames,
+      level: nextDisplayLevel,
+      xp: xpRes.xp,
+      xpBackfilledV1: true,
     };
-    if (!item.isAI) {
+    if (item.isAI) {
+      patch.rawLevel = xpRes.level;
+      aiLevelCache.set(String(item.doc.nickname || item.name || '').trim(), nextDisplayLevel);
+    } else {
       patch.gold = nextGold;
-      patch.level = xpRes.level;
-      patch.xp = xpRes.xp;
     }
 
     const updated = await db.updateDocById(COLLECTIONS.MEMBERS, item.docId, patch);
@@ -753,7 +759,7 @@ async function settleMatchRatingsAndCoins(entries, options = {}) {
     settlementBySid.set(item.sessionId, {
       docId: item.docId,
       isAI: Boolean(item.isAI),
-      member: toPublicMember(updated || { ...item.doc, rating: nextRating, coins: nextCoins, gold: nextGold, level: xpRes.level, xp: xpRes.xp, wins: nextWins, gamesPlayed: nextGames }),
+      member: toPublicMember(updated || { ...item.doc, rating: nextRating, coins: nextCoins, gold: nextGold, level: nextDisplayLevel, xp: xpRes.xp, wins: nextWins, gamesPlayed: nextGames }),
       prevRating,
       nextRating,
       ratingDelta: actualRatingDelta,
@@ -762,8 +768,8 @@ async function settleMatchRatingsAndCoins(entries, options = {}) {
       prevGold,
       nextGold,
       goldDelta: actualGoldDelta,
-      prevLevel,
-      nextLevel: xpRes.level,
+      prevLevel: prevDisplayLevel,
+      nextLevel: nextDisplayLevel,
       xpDelta: xpGain,
       leveledUp,
       requestedDelta: coinReq,
@@ -963,10 +969,86 @@ async function awardBonusGold(memberId, amount) {
   return toPublicMember(updated || { ...doc, gold: nextGold });
 }
 
+const aiLevelCache = new Map();
+
+function getAILevel(name) {
+  const clean = String(name || '').trim().replace(/\s*#\d+$/, '');
+  return aiLevelCache.get(clean) || 1;
+}
+
+async function backfillLevelsFromHistory() {
+  await ensureAIProfiles();
+  const [members, historyDocs] = await Promise.all([
+    db.listDocs(COLLECTIONS.MEMBERS),
+    db.listDocs(COLLECTIONS.HISTORY),
+  ]);
+
+  const nickToId = new Map();
+  for (const m of members) {
+    if (m.nickname) nickToId.set(nicknameKey(m.nickname), m.id);
+  }
+
+  const xpByMemberId = new Map();
+  for (const h of historyDocs) {
+    const rows = Array.isArray(h.rows) ? h.rows : [];
+    for (const r of rows) {
+      let mid = r.memberId || null;
+      if (!mid && r.isAI && r.name) mid = getAIMemberId(r.name);
+      if (!mid && r.name) mid = nickToId.get(nicknameKey(r.name)) || null;
+      if (!mid) continue;
+      const xpGain = XP_BY_RANK[Number(r.rank)] || (r.isWinner ? 100 : 25);
+      xpByMemberId.set(mid, (xpByMemberId.get(mid) || 0) + xpGain);
+    }
+  }
+
+  for (const m of members) {
+    const isAI = Boolean(m.isAI || String(m.id || '').startsWith('ai_'));
+    if (m.xpBackfilledV1) {
+      if (isAI && m.nickname) {
+        aiLevelCache.set(String(m.nickname).trim(), Math.max(1, Math.round(Number(m.level || 1))));
+      }
+      continue;
+    }
+
+    const histXp = xpByMemberId.get(m.id) || 0;
+    const wins = Math.max(0, Number(m.wins || 0));
+    const games = Math.max(wins, Number(m.gamesPlayed || 0));
+    const fallbackXp = wins * 100 + Math.max(0, games - wins) * 35;
+    const totalXp = Math.max(histXp, fallbackXp);
+    const xpRes = applyXpAndComputeLevel(1, 0, totalXp);
+
+    if (isAI) {
+      const aiDisplayLevel = Math.max(1, Math.round(xpRes.level / 2));
+      aiLevelCache.set(String(m.nickname || '').trim(), aiDisplayLevel);
+      await db.updateDocById(COLLECTIONS.MEMBERS, m.id, {
+        rawLevel: xpRes.level,
+        xp: xpRes.xp,
+        level: aiDisplayLevel,
+        xpBackfilledV1: true,
+      }).catch(() => {});
+    } else {
+      const nextLevel = Math.max(Number(m.level || 1), xpRes.level);
+      await db.updateDocById(COLLECTIONS.MEMBERS, m.id, {
+        level: nextLevel,
+        xp: xpRes.xp,
+        xpBackfilledV1: true,
+      }).catch(() => {});
+    }
+  }
+}
+
+setTimeout(() => {
+  backfillLevelsFromHistory().catch((err) => {
+    console.error('[LevelBackfillError]', err);
+  });
+}, 1500);
+
 module.exports = {
   normalizeNickname,
   nicknameKey,
   getAIMemberId,
+  getAILevel,
+  backfillLevelsFromHistory,
   ensureAIProfiles,
   claimDailyAttendance,
   awardBonusGold,

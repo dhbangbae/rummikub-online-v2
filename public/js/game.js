@@ -2001,14 +2001,14 @@
       const redealActive = Boolean(state.redealInfo && state.redealInfo.active);
 
       const miniCardsSvg = `<svg class="w-3.5 h-3.5 shrink-0 text-blue-200/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="10" height="15" rx="2"/><circle cx="9" cy="9.5" r="2"/><path d="M14 6.5l4.5 1.2a1.8 1.8 0 0 1 1.3 2.2l-2.6 10.2a1.8 1.8 0 0 1-2.2 1.3L12 20.6"/></svg>`;
-      const starBadgeHtml = (playerObj, sizeCls = 'w-9 h-9 lg:w-11 lg:h-11', textCls = 'text-sm lg:text-base', aiTextCls = 'text-[11px] lg:text-xs', posCls = '-top-2 -right-2.5') => {
+      const starBadgeHtml = (playerObj, sizeCls = 'w-9 h-9 lg:w-11 lg:h-11', textCls = 'text-sm lg:text-base', aiTextCls = 'text-xs lg:text-sm', posCls = '-top-2 -right-2.5') => {
         const isAI = Boolean(playerObj && playerObj.isAI);
-        const label = isAI ? 'AI' : (playerObj && playerObj.level ? String(playerObj.level) : '');
+        const label = playerObj && playerObj.level ? String(playerObj.level) : (isAI ? '1' : '');
         if (!label) return '';
         const usedTextCls = isAI ? aiTextCls : textCls;
-        const textColorCls = isAI ? 'text-sky-200' : 'text-amber-300';
+        const textColorCls = 'text-amber-300';
         return `
-          <div class="absolute ${posCls} ${sizeCls} flex items-center justify-center pointer-events-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] z-20" title="${isAI ? 'AI 플레이어' : `레벨 ${label}`}">
+          <div class="absolute ${posCls} ${sizeCls} flex items-center justify-center pointer-events-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] z-20" title="${isAI ? `AI · 레벨 ${label}` : `레벨 ${label}`}">
             <svg class="w-full h-full" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 2.2l2.9 6.1 6.7.9-4.9 4.7 1.2 6.7L12 17.4l-5.9 3.2 1.2-6.7-4.9-4.7 6.7-.9L12 2.2z" fill="rgba(51,84,138,0.88)" stroke="rgba(219,234,254,0.92)" stroke-width="1.5" stroke-linejoin="round"/>
             </svg>
