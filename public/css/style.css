@@ -136,7 +136,7 @@
     body.layout-compact-landscape #btnResetTurn { width: 48px; height: 48px; }
     body.layout-compact-landscape #btnResetTurn svg { width: 24px; height: 24px; }
     body.layout-compact-landscape #btnEndTurn { min-height: 70px; padding-top: 5px; padding-bottom: 5px; gap: 2px; border-radius: 20px; }
-    body.layout-compact-landscape #btnEndTurnSymbol { font-size: 25px; margin-top: 0; line-height: 1; }
+    body.layout-compact-landscape #btnEndTurnSymbol { font-size: 38px; margin-top: 0; line-height: 1; }
     body.layout-compact-landscape #btnEndTurnLabel, body.layout-compact-landscape #btnEndTurn .pool-badge-row { font-size: 10px; line-height: 1.05; }
 
     #boardViewport, #boardGrid, #woodRack { touch-action: none; }

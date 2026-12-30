@@ -2233,15 +2233,41 @@
       btnSortRun.disabled = state.phase !== 'playing' || state.isSpectator;
       btnSortGroup.disabled = state.phase !== 'playing' || state.isSpectator;
       const btnResetTurn = document.getElementById('btnResetTurn');
+      const showReset = Boolean(myTurn && !state.isSpectator && state.hasBoardChanged);
       if (btnResetTurn) {
-        btnResetTurn.disabled = !myTurn || state.isSpectator || !state.hasBoardChanged;
+        btnResetTurn.classList.toggle('hidden', !showReset);
+        btnResetTurn.disabled = !showReset;
       }
       btnEndTurn.disabled = !myTurn || state.isSpectator;
       btnEndTurn.classList.remove('ready-confirm', 'invalid-state');
-      if (!myTurn) { btnEndTurnSymbol.textContent = '…'; btnEndTurnSymbol.className = 'font-black text-blue-200/60 leading-none mt-0.5'; btnEndTurnLabel.textContent = '대기'; }
-      else if (evalRes && evalRes.playedCount === 0 && evalRes.allValid) { btnEndTurnSymbol.textContent = '+'; btnEndTurnSymbol.className = 'font-normal text-amber-300 leading-none mt-0.5'; btnEndTurnLabel.textContent = state.poolCount > 0 ? '뽑기' : '패스'; }
-      else if (evalRes && evalRes.canConfirm) { btnEndTurn.classList.add('ready-confirm'); btnEndTurnSymbol.textContent = '✓'; btnEndTurnSymbol.className = 'font-black text-white leading-none mt-0.5'; btnEndTurnLabel.textContent = '완료'; }
-      else { btnEndTurn.classList.add('invalid-state'); btnEndTurnSymbol.textContent = '!'; btnEndTurnSymbol.className = 'font-black text-white leading-none mt-0.5'; btnEndTurnLabel.textContent = '확인'; }
+      if (!myTurn) {
+        btnEndTurnSymbol.textContent = '…';
+        btnEndTurnSymbol.className = 'text-4xl sm:text-5xl font-black text-blue-200/60 leading-none flex-1 flex items-center justify-center';
+        btnEndTurnLabel.textContent = '대기';
+        btnEndTurnLabel.classList.remove('hidden');
+      } else if (evalRes && evalRes.playedCount === 0 && evalRes.allValid) {
+        btnEndTurnSymbol.textContent = '+';
+        btnEndTurnSymbol.className = 'text-6xl sm:text-7xl font-black text-amber-300 leading-none flex-1 flex items-center justify-center';
+        if (state.poolCount > 0) {
+          btnEndTurnLabel.textContent = '';
+          btnEndTurnLabel.classList.add('hidden');
+        } else {
+          btnEndTurnLabel.textContent = '패스';
+          btnEndTurnLabel.classList.remove('hidden');
+        }
+      } else if (evalRes && evalRes.canConfirm) {
+        btnEndTurn.classList.add('ready-confirm');
+        btnEndTurnSymbol.textContent = '✓';
+        btnEndTurnSymbol.className = 'text-5xl sm:text-6xl font-black text-emerald-300 leading-none flex-1 flex items-center justify-center';
+        btnEndTurnLabel.textContent = '';
+        btnEndTurnLabel.classList.add('hidden');
+      } else {
+        btnEndTurn.classList.add('invalid-state');
+        btnEndTurnSymbol.textContent = '!';
+        btnEndTurnSymbol.className = 'text-5xl sm:text-6xl font-black text-white leading-none flex-1 flex items-center justify-center';
+        btnEndTurnLabel.textContent = '확인';
+        btnEndTurnLabel.classList.remove('hidden');
+      }
       if (lifted.active && !state.isSpectator) { liftedBanner.classList.remove('hidden'); liftedBannerText.textContent = `${lifted.tiles.length}개 선택됨 — 보드로 드래그해 놓으세요`; }
       else liftedBanner.classList.add('hidden');
     }
