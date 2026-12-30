@@ -40,7 +40,7 @@
       grid-template-areas: "players board controls" "players rack controls";
       gap: 4px 8px; padding: 0 8px 6px 8px;
     }
-    #playersBar { grid-area: players; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 0; width: 96px; }
+    #playersBar { grid-area: players; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 0; width: 112px; }
     #boardViewport { grid-area: board; min-width: 0; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
     #rackWrap { grid-area: rack; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
     #rightControlsAside { grid-area: controls; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding-bottom: 2px; width: 82px; }
@@ -126,7 +126,7 @@
     }
     body.layout-compact-landscape #tableRoot { gap: 2px 6px; padding: 0 5px 3px 5px; }
     body.layout-compact-landscape #tableRoot.spectator-active { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "players board" "players rack"; }
-    body.layout-compact-landscape #playersBar { width: 74px; padding: 1px 0; justify-content: space-evenly; }
+    body.layout-compact-landscape #playersBar { width: 86px; padding: 1px 0; justify-content: space-evenly; }
     body.layout-compact-landscape #woodRack { padding: 3px 6px 4px 6px; }
     body.layout-compact-landscape .wood-tier { border-bottom-width: 2px; }
     body.layout-compact-landscape .wood-rack-logo { font-size: 9px; right: 6px; bottom: 1px; }

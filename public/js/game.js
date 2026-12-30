@@ -1990,10 +1990,27 @@
     function renderPlayersSidebar() {
       playersBar.innerHTML = '';
       if (state.players.length === 0) return;
-      const circ = 163.36, dashOffset = circ * (1 - Math.max(0, state.timeLeft) / TURN_SECONDS);
-      const ringColor = state.timeLeft <= 8 ? '#f43f5e' : state.timeLeft <= 15 ? '#facc15' : '#4ade80';
+      const totalSec = Math.max(1, Number(state.turnSeconds || TURN_SECONDS));
+      const circ = 169.65;
+      const ratio = Math.max(0, Math.min(1, state.timeLeft / totalSec));
+      const dashOffset = circ * (1 - ratio);
+      const ringColor = state.timeLeft <= 8 ? '#fb3b63' : state.timeLeft <= 15 ? '#facc15' : '#4ade80';
+      const ringGlow = state.timeLeft <= 8 ? 'rgba(251,59,99,0.75)' : state.timeLeft <= 15 ? 'rgba(250,204,21,0.65)' : 'rgba(74,222,128,0.65)';
       const isTopStrip = layoutMode === 'compact-portrait', isShortLandscape = layoutMode === 'compact-landscape';
       const redealActive = Boolean(state.redealInfo && state.redealInfo.active);
+
+      const miniCardsSvg = `<svg class="w-3.5 h-3.5 shrink-0 text-blue-200/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="10" height="15" rx="2"/><circle cx="9" cy="9.5" r="2"/><path d="M14 6.5l4.5 1.2a1.8 1.8 0 0 1 1.3 2.2l-2.6 10.2a1.8 1.8 0 0 1-2.2 1.3L12 20.6"/></svg>`;
+      const starBadgeHtml = (lvl, sizeCls = 'w-7 h-7 lg:w-8 lg:h-8', textCls = 'text-[11px] lg:text-xs', posCls = '-top-1.5 -right-2') => {
+        if (!lvl) return '';
+        return `
+          <div class="absolute ${posCls} ${sizeCls} flex items-center justify-center pointer-events-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] z-20" title="레벨 ${lvl}">
+            <svg class="w-full h-full" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2.2l2.9 6.1 6.7.9-4.9 4.7 1.2 6.7L12 17.4l-5.9 3.2 1.2-6.7-4.9-4.7 6.7-.9L12 2.2z" fill="rgba(51,84,138,0.88)" stroke="rgba(219,234,254,0.92)" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+            <span class="absolute inset-0 flex items-center justify-center ${textCls} font-black text-amber-300 leading-none pt-0.5" style="text-shadow:0 1px 2px rgba(0,0,0,0.9)">${lvl}</span>
+          </div>
+        `;
+      };
 
       state.players.forEach((p, idx) => {
         const isCurr = idx === state.currentPlayerIndex && state.phase === 'playing' && !redealActive;
@@ -2009,45 +2026,47 @@
         if (isTopStrip) {
           seat.className = `flex items-center gap-1.5 px-1.5 py-1 rounded-xl border backdrop-blur-sm transition ${isCurr ? 'bg-emerald-950/80 border-emerald-400 shadow-[0_0_12px_rgba(74,222,128,0.45)]' : isSpectatorViewing ? 'bg-sky-950/90 border-sky-400' : 'bg-slate-950/65 border-blue-400/35'} ${state.isSpectator ? 'cursor-pointer active:scale-95' : ''} min-w-0 flex-1 max-w-[140px] justify-center`;
           seat.innerHTML = `
-            <div class="relative w-8 h-8 rounded-full ${p.avatarId ? 'p-[1px]' : 'p-[2px]'} avatar-ring shrink-0 ${isCurr ? 'active-turn' : ''}">
+            <div class="relative w-10 h-10 rounded-full ${p.avatarId ? 'p-[1px]' : 'p-[2px]'} avatar-ring shrink-0 ${isCurr ? 'active-turn' : ''}">
               <div class="w-full h-full rounded-full bg-gradient-to-b ${av.bg} flex items-center justify-center text-sm shadow-inner relative overflow-hidden">
                 ${avatarImgHtml}
                 ${isCurr ? `<span id="activeAvatarTimer" class="absolute inset-0 flex items-center justify-center text-xs font-black text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">${Math.max(0, state.timeLeft)}</span>` : ''}
               </div>
-              ${isCurr ? `<svg class="absolute -inset-0.5 w-[calc(100%+4px)] h-[calc(100%+4px)] -rotate-90 pointer-events-none" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="5" /><circle id="activeAvatarRing" cx="30" cy="30" r="26" fill="none" stroke="${ringColor}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}" /></svg>` : ''}
-              ${p.hasMelded ? '<span class="absolute -top-1 -right-1 px-1 h-3.5 rounded-full bg-amber-400 border border-white text-[7px] font-black text-slate-950 flex items-center justify-center shadow leading-none whitespace-nowrap" title="30점 첫 등록 완료">등록</span>' : ''}
-              ${p.level ? `<span class="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-amber-400 border border-white text-[9px] font-black text-white flex items-center justify-center shadow leading-none" style="text-shadow:0 1px 2px rgba(0,0,0,0.7)" title="레벨 ${p.level}">${p.level}</span>` : ''}
+              ${isCurr ? `<svg class="absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] -rotate-90 pointer-events-none" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(15,23,42,0.55)" stroke-width="6" /><circle id="activeAvatarRing" cx="32" cy="32" r="27" fill="none" stroke="${ringColor}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}" style="filter:drop-shadow(0 0 4px ${ringGlow})" /></svg>` : ''}
+              ${starBadgeHtml(p.level, 'w-5 h-5', 'text-[9px]', '-top-1 -right-1.5')}
+              ${p.hasMelded ? '<span class="absolute -top-1 -left-1 px-1 h-3.5 rounded-full bg-amber-400 border border-white text-[7px] font-black text-slate-950 flex items-center justify-center shadow leading-none whitespace-nowrap" title="30점 첫 등록 완료">등록</span>' : ''}
             </div>
             <div class="min-w-0 leading-tight">
               <div class="flex items-center gap-0.5"><span class="text-[11px] font-extrabold text-white truncate max-w-[54px]">${escapeHtml(p.name)}</span></div>
-              <div class="text-[11px] font-black text-amber-300">${count}장${!p.connected && !p.isAI && !isAITakeover ? ' ⚠' : ''}</div>
+              <div class="flex items-center gap-0.5 text-[11px] font-black text-white">${miniCardsSvg}<span>${count}</span>${!p.connected && !p.isAI && !isAITakeover ? ' ⚠' : ''}</div>
             </div>
           `;
         } else {
           const isVeryShort = isShortLandscape && window.innerHeight < 340;
           const avatarSizeCls = isVeryShort
-            ? 'w-8 h-8 text-base'
+            ? 'w-10 h-10 text-base'
             : isShortLandscape
-              ? 'w-10 h-10 text-lg'
-              : 'w-14 h-14 lg:w-[68px] lg:h-[68px] text-2xl lg:text-3xl';
-          const timerTextCls = isShortLandscape ? 'text-sm' : 'text-lg lg:text-2xl';
-          const badgePadCls = isShortLandscape ? 'px-1.5 py-0 text-[10px]' : 'px-2 py-0.5 text-xs lg:text-sm';
-          seat.className = `flex flex-col items-center gap-0.5 transition-transform ${state.isSpectator ? 'cursor-pointer hover:scale-105 active:scale-95' : ''}`;
+              ? 'w-12 h-12 text-lg'
+              : 'w-[68px] h-[68px] lg:w-[82px] lg:h-[82px] text-2xl lg:text-3xl';
+          const timerTextCls = isShortLandscape ? 'text-base' : 'text-xl lg:text-3xl';
+          const badgePadCls = isShortLandscape ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px] lg:text-xs';
+          const starSize = isShortLandscape ? 'w-6 h-6' : 'w-7 h-7 lg:w-8 lg:h-8';
+          const starText = isShortLandscape ? 'text-[10px]' : 'text-[11px] lg:text-xs';
+          seat.className = `flex flex-col items-center transition-transform ${state.isSpectator ? 'cursor-pointer hover:scale-105 active:scale-95' : ''}`;
           seat.innerHTML = `
             <div class="relative ${avatarSizeCls} rounded-full ${p.avatarId ? 'p-[1.5px]' : 'p-[3px]'} avatar-ring ${isCurr ? 'active-turn' : ''} ${isSpectatorViewing ? 'ring-2 ring-sky-300 shadow-[0_0_16px_rgba(56,189,248,0.85)]' : ''}">
               <div class="w-full h-full rounded-full bg-gradient-to-b ${av.bg} flex items-center justify-center shadow-inner relative overflow-hidden">
                 ${avatarImgHtml}
-                ${isCurr ? `<span id="activeAvatarTimer" class="absolute inset-0 flex items-center justify-center ${timerTextCls} font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">${Math.max(0, state.timeLeft)}</span>` : ''}
+                ${isCurr ? `<span id="activeAvatarTimer" class="absolute inset-0 flex items-center justify-center ${timerTextCls} font-black text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">${Math.max(0, state.timeLeft)}</span>` : ''}
               </div>
-              ${isCurr ? `<svg class="absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] -rotate-90 pointer-events-none" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="4" /><circle id="activeAvatarRing" cx="30" cy="30" r="26" fill="none" stroke="${ringColor}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}" /></svg>` : ''}
-              ${p.level ? `<span class="absolute -top-1.5 -left-1.5 w-6 h-6 lg:w-7 lg:h-7 rounded-full bg-amber-400 border-2 border-white text-[11px] lg:text-xs font-black text-white flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.65)] leading-none" style="text-shadow:0 1px 2px rgba(0,0,0,0.75)" title="레벨 ${p.level}">${p.level}</span>` : ''}
-              ${p.hasMelded ? '<span class="absolute -top-1 -right-1.5 px-1 h-4 rounded-full bg-amber-400 border border-white text-[8px] font-black text-slate-950 flex items-center justify-center shadow leading-none whitespace-nowrap" title="30점 첫 등록 완료">등록</span>' : ''}
-              ${isSpectatorViewing ? '<span class="absolute -bottom-1 -left-1 px-1 rounded-full bg-sky-400 border border-white text-[8px] font-black text-slate-950 shadow">👀 열람</span>' : ''}
-              ${isAITakeover ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-sky-600 text-[8px] font-black text-white shadow">🤖 대리</span>' : (!p.connected && !p.isAI ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-rose-600 text-[8px] font-black text-white shadow">오프라인</span>' : '')}
+              ${isCurr ? `<svg class="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] -rotate-90 pointer-events-none" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(15,23,42,0.55)" stroke-width="6.5" /><circle id="activeAvatarRing" cx="32" cy="32" r="27" fill="none" stroke="${ringColor}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}" style="filter:drop-shadow(0 0 5px ${ringGlow})" /></svg>` : ''}
+              ${starBadgeHtml(p.level, starSize, starText, '-top-1.5 -right-2')}
+              ${p.hasMelded ? '<span class="absolute -top-1 -left-1.5 px-1 h-4 rounded-full bg-amber-400 border border-white text-[8px] font-black text-slate-950 flex items-center justify-center shadow leading-none whitespace-nowrap z-20" title="30점 첫 등록 완료">등록</span>' : ''}
+              ${isSpectatorViewing ? '<span class="absolute -bottom-1 -left-1 px-1 rounded-full bg-sky-400 border border-white text-[8px] font-black text-slate-950 shadow z-20">👀 열람</span>' : ''}
+              ${isAITakeover ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-sky-600 text-[8px] font-black text-white shadow z-20">🤖 대리</span>' : (!p.connected && !p.isAI ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-rose-600 text-[8px] font-black text-white shadow z-20">오프라인</span>' : '')}
             </div>
-            <div class="${badgePadCls} rounded-lg ${isSpectatorViewing ? 'bg-sky-950/90 border-sky-400' : 'bg-slate-950/75 border-blue-400/35'} border font-extrabold text-blue-50 flex items-center gap-1 max-w-full shadow">
-              <span class="truncate max-w-[44px] lg:max-w-[64px]">${escapeHtml(p.name)}</span>
-              <span class="text-amber-300 font-black">${count}</span>
+            <div class="-mt-1.5 relative z-10 ${badgePadCls} rounded-md ${isSpectatorViewing ? 'bg-sky-950/95 border-sky-400' : 'bg-slate-950/85 border-blue-400/35'} border font-extrabold text-blue-100 flex items-center justify-between gap-1.5 max-w-full shadow">
+              <span class="truncate max-w-[48px] lg:max-w-[66px]">${escapeHtml(p.name)}</span>
+              <span class="flex items-center gap-0.5 text-white font-black tabular-nums shrink-0">${miniCardsSvg}<span>${count}</span></span>
             </div>
           `;
         }
@@ -2057,9 +2076,17 @@
 
     function updateTimerDisplay() {
       const t = Math.max(0, state.timeLeft);
+      const totalSec = Math.max(1, Number(state.turnSeconds || TURN_SECONDS));
       const timerEl = document.getElementById('activeAvatarTimer'), ringEl = document.getElementById('activeAvatarRing');
       if (timerEl) timerEl.textContent = String(t);
-      if (ringEl) { const circ = 163.36; ringEl.style.strokeDashoffset = String(circ * (1 - t / TURN_SECONDS)); ringEl.style.stroke = t <= 8 ? '#f43f5e' : t <= 15 ? '#facc15' : '#4ade80'; }
+      if (ringEl) {
+        const circ = 169.65;
+        const ringColor = t <= 8 ? '#fb3b63' : t <= 15 ? '#facc15' : '#4ade80';
+        const ringGlow = t <= 8 ? 'rgba(251,59,99,0.75)' : t <= 15 ? 'rgba(250,204,21,0.65)' : 'rgba(74,222,128,0.65)';
+        ringEl.style.strokeDashoffset = String(circ * (1 - Math.min(1, t / totalSec)));
+        ringEl.style.stroke = ringColor;
+        ringEl.style.filter = `drop-shadow(0 0 5px ${ringGlow})`;
+      }
     }
 
     function renderPoolAndStatus() {
