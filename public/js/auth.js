@@ -79,16 +79,26 @@ window.RummiAuth = (() => {
         const gSign = payload.goldDelta > 0 ? '+' : '';
         parts.push(`💰 ${gSign}${formatCoins(payload.goldDelta)} G`);
       }
+      if (typeof payload.xpDelta === 'number' && payload.xpDelta > 0) {
+        parts.push(`✨ +${formatCoins(payload.xpDelta)} XP`);
+      }
       if (parts.length > 0) {
         window.RummiGame.showToast(
           parts.join(' · '),
           (payload.goldDelta || payload.ratingDelta || 0) >= 0 ? 'success' : 'info'
         );
       }
+      if (payload.leveledUp && payload.nextLevel) {
+        window.RummiGame.showToast(`🎊 레벨 업! Lv.${payload.prevLevel} → Lv.${payload.nextLevel} 달성!`, 'success');
+      }
     }
   }
 
   function updateProfileUI() {
+    const lobbyActualLevelBadge = document.getElementById('lobbyMyActualLevelBadge');
+    const lobbyXpWrap = document.getElementById('lobbyMyXpWrap');
+    const lobbyXpFill = document.getElementById('lobbyMyXpFill');
+    const lobbyXpText = document.getElementById('lobbyMyXpText');
     const lobbyRatingBadge = document.getElementById('lobbyMyLevelBadge');
     const lobbyCoinBadge = document.getElementById('lobbyMyCoinBadge');
     const lobbyGoldBadge = document.getElementById('lobbyMyGoldBadge');
@@ -99,12 +109,27 @@ window.RummiAuth = (() => {
     const hudProfileBadge = document.getElementById('hudProfileBadge');
 
     if (currentMember) {
+      const myLevel = Math.max(1, Math.round(Number(currentMember.level || 1)));
+      const myXp = Math.max(0, Math.round(Number(currentMember.xp || 0)));
+      const nextXp = Math.max(200, Math.round(Number(currentMember.nextLevelXp || myLevel * 200)));
+      const xpPct = Math.min(100, Math.max(0, Math.round((myXp / nextXp) * 100)));
       const myRating = Math.round(Number(currentMember.rating ?? 1000));
       const myGold = Math.max(0, Math.round(Number(currentMember.gold ?? 10000)));
       if (lobbyAvatarImg) {
         lobbyAvatarImg.src = `/images/avatars/${currentMember.avatarId || 'avatar_01'}.png`;
       }
       if (lobbyAvatarBtn) lobbyAvatarBtn.classList.remove('hidden');
+      if (lobbyActualLevelBadge) {
+        lobbyActualLevelBadge.textContent = `🎖️ Lv.${myLevel}`;
+        lobbyActualLevelBadge.classList.remove('hidden');
+      }
+      if (lobbyXpWrap) {
+        lobbyXpWrap.classList.remove('hidden');
+        lobbyXpWrap.classList.add('flex');
+        lobbyXpWrap.title = `경험치 ${myXp} / ${nextXp} XP (${xpPct}%)`;
+      }
+      if (lobbyXpFill) lobbyXpFill.style.width = `${xpPct}%`;
+      if (lobbyXpText) lobbyXpText.textContent = `${myXp}/${nextXp}`;
       if (lobbyRatingBadge) {
         lobbyRatingBadge.textContent = `⭐ ${formatCoins(myRating)}`;
         lobbyRatingBadge.classList.remove('hidden');
@@ -120,11 +145,16 @@ window.RummiAuth = (() => {
       if (btnChangeNick) btnChangeNick.classList.remove('hidden');
       if (btnLogoutLobby) btnLogoutLobby.classList.remove('hidden');
       if (hudProfileBadge) {
-        hudProfileBadge.textContent = `⭐ ${formatCoins(myRating)} · 🪙 ${formatCoins(currentMember.coins)} P · 💰 ${formatCoins(myGold)} G`;
+        hudProfileBadge.textContent = `🎖️ Lv.${myLevel} · ⭐ ${formatCoins(myRating)} · 🪙 ${formatCoins(currentMember.coins)} P · 💰 ${formatCoins(myGold)} G`;
         hudProfileBadge.classList.remove('hidden');
       }
     } else {
       if (lobbyAvatarBtn) lobbyAvatarBtn.classList.add('hidden');
+      if (lobbyActualLevelBadge) lobbyActualLevelBadge.classList.add('hidden');
+      if (lobbyXpWrap) {
+        lobbyXpWrap.classList.add('hidden');
+        lobbyXpWrap.classList.remove('flex');
+      }
       if (lobbyRatingBadge) lobbyRatingBadge.classList.add('hidden');
       if (lobbyCoinBadge) lobbyCoinBadge.classList.add('hidden');
       if (lobbyGoldBadge) lobbyGoldBadge.classList.add('hidden');

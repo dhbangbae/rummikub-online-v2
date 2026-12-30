@@ -2045,6 +2045,7 @@
               ${isAITakeover ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-sky-600 text-[8px] font-black text-white shadow">🤖 대리</span>' : (!p.connected && !p.isAI ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-rose-600 text-[8px] font-black text-white shadow">오프라인</span>' : '')}
             </div>
             <div class="${badgePadCls} rounded-lg ${isSpectatorViewing ? 'bg-sky-950/90 border-sky-400' : 'bg-slate-950/75 border-blue-400/35'} border font-extrabold text-blue-50 flex items-center gap-1 max-w-full shadow">
+              ${!p.isAI && p.level ? `<span class="text-[9px] font-black text-emerald-300 shrink-0">Lv.${p.level}</span>` : ''}
               <span class="truncate max-w-[44px] lg:max-w-[64px]">${escapeHtml(p.name)}</span>
               <span class="text-amber-300 font-black">${count}</span>
             </div>

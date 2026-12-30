@@ -1844,6 +1844,7 @@ async function settleMemberCoinsAndLevels(room, result) {
       isAI,
       memberId: !isAI && player ? (player.memberId || null) : null,
       isWinner: Boolean(row.isWinner),
+      rank: Number(row.rank || (row.isWinner ? 1 : 2)),
       adjustedScore: Number(row.adjustedScore || 0),
       coinDelta: effectiveCoinDelta,
     };
@@ -1861,6 +1862,7 @@ async function settleMemberCoinsAndLevels(room, result) {
     player.coins = settled.nextCoins;
     player.gold = settled.nextGold;
     player.rating = settled.nextRating;
+    player.level = settled.nextLevel;
 
     if (player.socketId) {
       const sock = io.sockets.sockets.get(player.socketId);
@@ -1868,16 +1870,22 @@ async function settleMemberCoinsAndLevels(room, result) {
         sock.data.coins = settled.nextCoins;
         sock.data.gold = settled.nextGold;
         sock.data.rating = settled.nextRating;
+        sock.data.level = settled.nextLevel;
         const lu = lobbyUsers.get(sock.id);
         if (lu) {
           lu.coins = settled.nextCoins;
           lu.gold = settled.nextGold;
           lu.rating = settled.nextRating;
+          lu.level = settled.nextLevel;
         }
         sock.emit('auth:profileUpdate', {
           member: settled.member,
           coinDelta: settled.actualDelta,
           goldDelta: settled.goldDelta,
+          xpDelta: settled.xpDelta,
+          prevLevel: settled.prevLevel,
+          nextLevel: settled.nextLevel,
+          leveledUp: settled.leveledUp,
           requestedDelta: settled.requestedDelta,
           prevRating: settled.prevRating,
           nextRating: settled.nextRating,

@@ -7,6 +7,9 @@ const {
   INITIAL_GOLD,
   DAILY_ATTENDANCE_GOLD,
   INITIAL_LEVEL,
+  INITIAL_XP,
+  XP_LEVEL_BASE,
+  XP_BY_RANK,
   LEVEL_COIN_STEP,
   INITIAL_RATING,
   ELO_K_FACTOR,
@@ -140,6 +143,9 @@ function toPublicMember(member) {
     rating: Math.round(Number(member.rating ?? INITIAL_RATING)),
     coins: Math.max(0, Number(member.coins ?? INITIAL_COINS)),
     gold: Math.max(0, Math.round(Number(member.gold ?? INITIAL_GOLD))),
+    level: Math.max(INITIAL_LEVEL, Math.round(Number(member.level || INITIAL_LEVEL))),
+    xp: Math.max(0, Math.round(Number(member.xp || INITIAL_XP))),
+    nextLevelXp: Math.max(INITIAL_LEVEL, Math.round(Number(member.level || INITIAL_LEVEL))) * XP_LEVEL_BASE,
     lastAttendanceDate: member.lastAttendanceDate || '',
     wins: Number(member.wins || 0),
     gamesPlayed: Number(member.gamesPlayed || 0),
@@ -169,6 +175,20 @@ async function touchMemberLastLogin(member, force = false) {
  * 1만 코인 시작(Lv.1) -> 2만 이상 Lv.2, 3만 이상 Lv.3 ...
  * 코인이 하락해도 최고 도달 레벨 유지!
  */
+function getNextLevelXp(level) {
+  return Math.max(INITIAL_LEVEL, Math.round(Number(level || INITIAL_LEVEL))) * XP_LEVEL_BASE;
+}
+
+function applyXpAndComputeLevel(prevLevel, prevXp, gainedXp) {
+  let level = Math.max(INITIAL_LEVEL, Math.round(Number(prevLevel || INITIAL_LEVEL)));
+  let xp = Math.max(0, Math.round(Number(prevXp || INITIAL_XP))) + Math.max(0, Math.round(Number(gainedXp || 0)));
+  while (xp >= getNextLevelXp(level)) {
+    xp -= getNextLevelXp(level);
+    level += 1;
+  }
+  return { level, xp, nextLevelXp: getNextLevelXp(level) };
+}
+
 function calculateNextLevel(currentLevel, newCoins) {
   const safeCoins = Math.max(0, Number(newCoins) || 0);
   const byCoins = Math.max(INITIAL_LEVEL, Math.floor(safeCoins / LEVEL_COIN_STEP));
@@ -707,6 +727,14 @@ async function settleMatchRatingsAndCoins(entries, options = {}) {
       : ((item.isAI || (item.doc.rating !== undefined && item.doc.rating !== null)) && Number(item.doc.gamesPlayed || 0) > 0 ? Number(item.doc.gamesPlayed || 0) : 0);
     const nextEloGames = prevEloGames + 1;
 
+    const prevLevel = item.isAI ? INITIAL_LEVEL : Math.max(INITIAL_LEVEL, Math.round(Number(item.doc.level || INITIAL_LEVEL)));
+    const prevXp = item.isAI ? 0 : Math.max(0, Math.round(Number(item.doc.xp || INITIAL_XP)));
+    const xpGain = item.isAI ? 0 : (XP_BY_RANK[Number(item.rank)] || (item.isWinner ? 100 : 25));
+    const xpRes = item.isAI
+      ? { level: INITIAL_LEVEL, xp: 0, nextLevelXp: XP_LEVEL_BASE }
+      : applyXpAndComputeLevel(prevLevel, prevXp, xpGain);
+    const leveledUp = !item.isAI && xpRes.level > prevLevel;
+
     const patch = {
       rating: nextRating,
       coins: nextCoins,
@@ -714,14 +742,18 @@ async function settleMatchRatingsAndCoins(entries, options = {}) {
       gamesPlayed: nextGames,
       eloGamesPlayed: nextEloGames,
     };
-    if (!item.isAI) patch.gold = nextGold;
+    if (!item.isAI) {
+      patch.gold = nextGold;
+      patch.level = xpRes.level;
+      patch.xp = xpRes.xp;
+    }
 
     const updated = await db.updateDocById(COLLECTIONS.MEMBERS, item.docId, patch);
 
     settlementBySid.set(item.sessionId, {
       docId: item.docId,
       isAI: Boolean(item.isAI),
-      member: toPublicMember(updated || { ...item.doc, rating: nextRating, coins: nextCoins, gold: nextGold, wins: nextWins, gamesPlayed: nextGames }),
+      member: toPublicMember(updated || { ...item.doc, rating: nextRating, coins: nextCoins, gold: nextGold, level: xpRes.level, xp: xpRes.xp, wins: nextWins, gamesPlayed: nextGames }),
       prevRating,
       nextRating,
       ratingDelta: actualRatingDelta,
@@ -730,6 +762,10 @@ async function settleMatchRatingsAndCoins(entries, options = {}) {
       prevGold,
       nextGold,
       goldDelta: actualGoldDelta,
+      prevLevel,
+      nextLevel: xpRes.level,
+      xpDelta: xpGain,
+      leveledUp,
       requestedDelta: coinReq,
       actualDelta: actualCoinDelta,
     });
