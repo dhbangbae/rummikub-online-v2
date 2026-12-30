@@ -135,6 +135,8 @@
     body.layout-compact-landscape #rightControlsAside .rk-sort-btn { padding-top: 6px; padding-bottom: 6px; font-size: 14px; line-height: 1.05; }
     #btnEndTurn.has-undo-above { padding-top: 4px; padding-bottom: 24px; justify-content: center; }
     @media (min-width: 640px) { #btnEndTurn.has-undo-above { padding-top: 6px; padding-bottom: 28px; } }
+    #btnEndTurn.invalid-state,
+    #btnEndTurn.has-undo-above.invalid-state { padding-top: 0; padding-bottom: 0; justify-content: center; }
     body.layout-compact-landscape #bottomActionSlot { height: 84px; gap: 4px; }
     body.layout-compact-landscape #btnResetTurn { width: 38px; height: 38px; }
     body.layout-compact-landscape #btnResetTurn svg { width: 19px; height: 19px; }
