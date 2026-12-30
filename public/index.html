@@ -201,10 +201,10 @@
             <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
           </svg>
         </button>
-        <button id="btnEndTurn" type="button" class="rk-draw-pill w-full flex-1 min-h-0 rounded-[24px] sm:rounded-[30px] py-2.5 sm:py-4 flex flex-col items-center justify-between gap-1 text-white active:scale-95 transition" title="타일 뽑기 또는 턴 완료">
+        <button id="btnEndTurn" type="button" class="rk-draw-pill relative w-full flex-1 min-h-0 rounded-[24px] sm:rounded-[30px] pt-3 pb-7 sm:pt-4 sm:pb-9 flex flex-col items-center justify-start gap-1 text-white active:scale-95 transition" title="타일 뽑기 또는 턴 완료">
           <span id="btnEndTurnSymbol" class="text-6xl sm:text-7xl font-black text-amber-300 leading-none mt-1 sm:mt-1.5">+</span>
           <span id="btnEndTurnLabel" class="hidden text-xs sm:text-base font-extrabold text-blue-100 leading-tight text-center px-0.5"></span>
-          <div class="pool-badge-row flex items-center gap-0.5 sm:gap-1 text-xs sm:text-base font-black text-blue-100"><span class="opacity-85">🂠</span><span id="poolCountBadge">106</span></div>
+          <div id="btnEndTurnPoolRow" class="pool-badge-row absolute bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-0.5 sm:gap-1 text-xs sm:text-base font-black text-blue-100 whitespace-nowrap"><span class="opacity-85">🂠</span><span id="poolCountBadge">106</span></div>
         </button>
       </div>
     </aside>

@@ -2238,6 +2238,7 @@
         btnResetTurn.classList.toggle('hidden', !showReset);
         btnResetTurn.disabled = !showReset;
       }
+      const poolRow = document.getElementById('btnEndTurnPoolRow');
       btnEndTurn.disabled = !myTurn || state.isSpectator;
       btnEndTurn.classList.remove('ready-confirm', 'invalid-state', 'has-undo-above');
       if (showReset) btnEndTurn.classList.add('has-undo-above');
@@ -2246,9 +2247,11 @@
         btnEndTurnSymbol.className = 'text-4xl sm:text-5xl font-black text-blue-200/60 leading-none mt-2 sm:mt-3';
         btnEndTurnLabel.textContent = '대기';
         btnEndTurnLabel.classList.remove('hidden');
+        if (poolRow) poolRow.classList.remove('hidden');
       } else if (evalRes && evalRes.playedCount === 0 && evalRes.allValid) {
         btnEndTurnSymbol.textContent = '+';
         btnEndTurnSymbol.className = 'text-6xl sm:text-7xl font-black text-amber-300 leading-none mt-1 sm:mt-1.5';
+        if (poolRow) poolRow.classList.remove('hidden');
         if (state.poolCount > 0) {
           btnEndTurnLabel.textContent = '';
           btnEndTurnLabel.classList.add('hidden');
@@ -2259,15 +2262,17 @@
       } else if (evalRes && evalRes.canConfirm) {
         btnEndTurn.classList.add('ready-confirm');
         btnEndTurnSymbol.textContent = '✓';
-        btnEndTurnSymbol.className = 'text-4xl sm:text-5xl font-black text-emerald-300 leading-none flex-1 flex items-center justify-center';
+        btnEndTurnSymbol.className = 'text-4xl sm:text-5xl font-black text-emerald-300 leading-none';
         btnEndTurnLabel.textContent = '';
         btnEndTurnLabel.classList.add('hidden');
+        if (poolRow) poolRow.classList.remove('hidden');
       } else {
         btnEndTurn.classList.add('invalid-state');
         btnEndTurnSymbol.textContent = '!';
-        btnEndTurnSymbol.className = 'text-4xl sm:text-5xl font-black text-white leading-none flex-1 flex items-center justify-center';
+        btnEndTurnSymbol.className = 'text-4xl sm:text-5xl font-black text-white leading-none';
         btnEndTurnLabel.textContent = '확인';
         btnEndTurnLabel.classList.remove('hidden');
+        if (poolRow) poolRow.classList.add('hidden');
       }
       if (lifted.active && !state.isSpectator) { liftedBanner.classList.remove('hidden'); liftedBannerText.textContent = `${lifted.tiles.length}개 선택됨 — 보드로 드래그해 놓으세요`; }
       else liftedBanner.classList.add('hidden');
