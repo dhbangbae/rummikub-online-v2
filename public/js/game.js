@@ -2286,7 +2286,7 @@
         if (poolRow) { poolRow.classList.remove('hidden'); poolRow.style.display = ''; }
       } else if (evalRes && evalRes.playedCount === 0 && evalRes.allValid) {
         btnEndTurnSymbol.textContent = '+';
-        btnEndTurnSymbol.className = 'text-6xl sm:text-7xl font-black text-amber-300 leading-none mt-1 sm:mt-1.5';
+        btnEndTurnSymbol.className = 'text-6xl sm:text-7xl font-normal text-amber-300 leading-none mt-1 sm:mt-1.5';
         if (poolRow) { poolRow.classList.remove('hidden'); poolRow.style.display = ''; }
         if (state.poolCount > 0) {
           btnEndTurnLabel.textContent = '';
