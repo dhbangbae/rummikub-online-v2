@@ -2239,15 +2239,16 @@
         btnResetTurn.disabled = !showReset;
       }
       btnEndTurn.disabled = !myTurn || state.isSpectator;
-      btnEndTurn.classList.remove('ready-confirm', 'invalid-state');
+      btnEndTurn.classList.remove('ready-confirm', 'invalid-state', 'has-undo-above');
+      if (showReset) btnEndTurn.classList.add('has-undo-above');
       if (!myTurn) {
         btnEndTurnSymbol.textContent = '…';
-        btnEndTurnSymbol.className = 'text-4xl sm:text-5xl font-black text-blue-200/60 leading-none flex-1 flex items-center justify-center';
+        btnEndTurnSymbol.className = 'text-4xl sm:text-5xl font-black text-blue-200/60 leading-none mt-2 sm:mt-3';
         btnEndTurnLabel.textContent = '대기';
         btnEndTurnLabel.classList.remove('hidden');
       } else if (evalRes && evalRes.playedCount === 0 && evalRes.allValid) {
         btnEndTurnSymbol.textContent = '+';
-        btnEndTurnSymbol.className = 'text-6xl sm:text-7xl font-black text-amber-300 leading-none flex-1 flex items-center justify-center';
+        btnEndTurnSymbol.className = 'text-6xl sm:text-7xl font-black text-amber-300 leading-none mt-1 sm:mt-1.5';
         if (state.poolCount > 0) {
           btnEndTurnLabel.textContent = '';
           btnEndTurnLabel.classList.add('hidden');
@@ -2258,13 +2259,13 @@
       } else if (evalRes && evalRes.canConfirm) {
         btnEndTurn.classList.add('ready-confirm');
         btnEndTurnSymbol.textContent = '✓';
-        btnEndTurnSymbol.className = 'text-5xl sm:text-6xl font-black text-emerald-300 leading-none flex-1 flex items-center justify-center';
+        btnEndTurnSymbol.className = 'text-4xl sm:text-5xl font-black text-emerald-300 leading-none flex-1 flex items-center justify-center';
         btnEndTurnLabel.textContent = '';
         btnEndTurnLabel.classList.add('hidden');
       } else {
         btnEndTurn.classList.add('invalid-state');
         btnEndTurnSymbol.textContent = '!';
-        btnEndTurnSymbol.className = 'text-5xl sm:text-6xl font-black text-white leading-none flex-1 flex items-center justify-center';
+        btnEndTurnSymbol.className = 'text-4xl sm:text-5xl font-black text-white leading-none flex-1 flex items-center justify-center';
         btnEndTurnLabel.textContent = '확인';
         btnEndTurnLabel.classList.remove('hidden');
       }
