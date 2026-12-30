@@ -1991,23 +1991,28 @@
       playersBar.innerHTML = '';
       if (state.players.length === 0) return;
       const totalSec = Math.max(1, Number(state.turnSeconds || TURN_SECONDS));
-      const circ = 169.65;
+      const fullCirc = 169.65;
+      const visibleArc = 127.23; // 270도 (좌측 하단 7:30 -> 시계방향 -> 우측 하단 4:30)
       const ratio = Math.max(0, Math.min(1, state.timeLeft / totalSec));
-      const dashOffset = circ * (1 - ratio);
+      const dashOffset = -visibleArc * (1 - ratio);
       const ringColor = state.timeLeft <= 8 ? '#fb3b63' : state.timeLeft <= 15 ? '#facc15' : '#4ade80';
       const ringGlow = state.timeLeft <= 8 ? 'rgba(251,59,99,0.75)' : state.timeLeft <= 15 ? 'rgba(250,204,21,0.65)' : 'rgba(74,222,128,0.65)';
       const isTopStrip = layoutMode === 'compact-portrait', isShortLandscape = layoutMode === 'compact-landscape';
       const redealActive = Boolean(state.redealInfo && state.redealInfo.active);
 
       const miniCardsSvg = `<svg class="w-3.5 h-3.5 shrink-0 text-blue-200/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="10" height="15" rx="2"/><circle cx="9" cy="9.5" r="2"/><path d="M14 6.5l4.5 1.2a1.8 1.8 0 0 1 1.3 2.2l-2.6 10.2a1.8 1.8 0 0 1-2.2 1.3L12 20.6"/></svg>`;
-      const starBadgeHtml = (lvl, sizeCls = 'w-7 h-7 lg:w-8 lg:h-8', textCls = 'text-[11px] lg:text-xs', posCls = '-top-1.5 -right-2') => {
-        if (!lvl) return '';
+      const starBadgeHtml = (playerObj, sizeCls = 'w-9 h-9 lg:w-11 lg:h-11', textCls = 'text-sm lg:text-base', aiTextCls = 'text-[11px] lg:text-xs', posCls = '-top-2 -right-2.5') => {
+        const isAI = Boolean(playerObj && playerObj.isAI);
+        const label = isAI ? 'AI' : (playerObj && playerObj.level ? String(playerObj.level) : '');
+        if (!label) return '';
+        const usedTextCls = isAI ? aiTextCls : textCls;
+        const textColorCls = isAI ? 'text-sky-200' : 'text-amber-300';
         return `
-          <div class="absolute ${posCls} ${sizeCls} flex items-center justify-center pointer-events-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] z-20" title="레벨 ${lvl}">
+          <div class="absolute ${posCls} ${sizeCls} flex items-center justify-center pointer-events-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] z-20" title="${isAI ? 'AI 플레이어' : `레벨 ${label}`}">
             <svg class="w-full h-full" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 2.2l2.9 6.1 6.7.9-4.9 4.7 1.2 6.7L12 17.4l-5.9 3.2 1.2-6.7-4.9-4.7 6.7-.9L12 2.2z" fill="rgba(51,84,138,0.88)" stroke="rgba(219,234,254,0.92)" stroke-width="1.5" stroke-linejoin="round"/>
             </svg>
-            <span class="absolute inset-0 flex items-center justify-center ${textCls} font-black text-amber-300 leading-none pt-0.5" style="text-shadow:0 1px 2px rgba(0,0,0,0.9)">${lvl}</span>
+            <span class="absolute inset-0 flex items-center justify-center ${usedTextCls} font-black ${textColorCls} leading-none pt-0.5" style="text-shadow:0 1px 2px rgba(0,0,0,0.9)">${label}</span>
           </div>
         `;
       };
@@ -2031,8 +2036,8 @@
                 ${avatarImgHtml}
                 ${isCurr ? `<span id="activeAvatarTimer" class="absolute inset-0 flex items-center justify-center text-xs font-black text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">${Math.max(0, state.timeLeft)}</span>` : ''}
               </div>
-              ${isCurr ? `<svg class="absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] -rotate-90 pointer-events-none" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(15,23,42,0.55)" stroke-width="6" /><circle id="activeAvatarRing" cx="32" cy="32" r="27" fill="none" stroke="${ringColor}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}" style="filter:drop-shadow(0 0 4px ${ringGlow})" /></svg>` : ''}
-              ${starBadgeHtml(p.level, 'w-5 h-5', 'text-[9px]', '-top-1 -right-1.5')}
+              ${isCurr ? `<svg class="absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] pointer-events-none" style="transform:rotate(135deg)" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(15,23,42,0.55)" stroke-width="6" stroke-dasharray="${visibleArc} ${fullCirc}" stroke-linecap="round" /><circle id="activeAvatarRing" cx="32" cy="32" r="27" fill="none" stroke="${ringColor}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${visibleArc} ${fullCirc}" stroke-dashoffset="${dashOffset}" style="filter:drop-shadow(0 0 4px ${ringGlow})" /></svg>` : ''}
+              ${starBadgeHtml(p, 'w-6 h-6', 'text-[10px]', 'text-[8px]', '-top-1.5 -right-1.5')}
               ${p.hasMelded ? '<span class="absolute -top-1 -left-1 px-1 h-3.5 rounded-full bg-amber-400 border border-white text-[7px] font-black text-slate-950 flex items-center justify-center shadow leading-none whitespace-nowrap" title="30점 첫 등록 완료">등록</span>' : ''}
             </div>
             <div class="min-w-0 leading-tight">
@@ -2049,8 +2054,9 @@
               : 'w-[68px] h-[68px] lg:w-[82px] lg:h-[82px] text-2xl lg:text-3xl';
           const timerTextCls = isShortLandscape ? 'text-base' : 'text-xl lg:text-3xl';
           const badgePadCls = isShortLandscape ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px] lg:text-xs';
-          const starSize = isShortLandscape ? 'w-6 h-6' : 'w-7 h-7 lg:w-8 lg:h-8';
-          const starText = isShortLandscape ? 'text-[10px]' : 'text-[11px] lg:text-xs';
+          const starSize = isShortLandscape ? 'w-7 h-7' : 'w-9 h-9 lg:w-11 lg:h-11';
+          const starText = isShortLandscape ? 'text-xs' : 'text-sm lg:text-base';
+          const starAiText = isShortLandscape ? 'text-[9px]' : 'text-[11px] lg:text-xs';
           seat.className = `flex flex-col items-center transition-transform ${state.isSpectator ? 'cursor-pointer hover:scale-105 active:scale-95' : ''}`;
           seat.innerHTML = `
             <div class="relative ${avatarSizeCls} rounded-full ${p.avatarId ? 'p-[1.5px]' : 'p-[3px]'} avatar-ring ${isCurr ? 'active-turn' : ''} ${isSpectatorViewing ? 'ring-2 ring-sky-300 shadow-[0_0_16px_rgba(56,189,248,0.85)]' : ''}">
@@ -2058,8 +2064,8 @@
                 ${avatarImgHtml}
                 ${isCurr ? `<span id="activeAvatarTimer" class="absolute inset-0 flex items-center justify-center ${timerTextCls} font-black text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">${Math.max(0, state.timeLeft)}</span>` : ''}
               </div>
-              ${isCurr ? `<svg class="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] -rotate-90 pointer-events-none" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(15,23,42,0.55)" stroke-width="6.5" /><circle id="activeAvatarRing" cx="32" cy="32" r="27" fill="none" stroke="${ringColor}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}" style="filter:drop-shadow(0 0 5px ${ringGlow})" /></svg>` : ''}
-              ${starBadgeHtml(p.level, starSize, starText, '-top-1.5 -right-2')}
+              ${isCurr ? `<svg class="absolute -inset-1.5 w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none" style="transform:rotate(135deg)" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="rgba(15,23,42,0.55)" stroke-width="6.5" stroke-dasharray="${visibleArc} ${fullCirc}" stroke-linecap="round" /><circle id="activeAvatarRing" cx="32" cy="32" r="27" fill="none" stroke="${ringColor}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${visibleArc} ${fullCirc}" stroke-dashoffset="${dashOffset}" style="filter:drop-shadow(0 0 5px ${ringGlow})" /></svg>` : ''}
+              ${starBadgeHtml(p, starSize, starText, starAiText, '-top-2 -right-2.5')}
               ${p.hasMelded ? '<span class="absolute -top-1 -left-1.5 px-1 h-4 rounded-full bg-amber-400 border border-white text-[8px] font-black text-slate-950 flex items-center justify-center shadow leading-none whitespace-nowrap z-20" title="30점 첫 등록 완료">등록</span>' : ''}
               ${isSpectatorViewing ? '<span class="absolute -bottom-1 -left-1 px-1 rounded-full bg-sky-400 border border-white text-[8px] font-black text-slate-950 shadow z-20">👀 열람</span>' : ''}
               ${isAITakeover ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-sky-600 text-[8px] font-black text-white shadow z-20">🤖 대리</span>' : (!p.connected && !p.isAI ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-rose-600 text-[8px] font-black text-white shadow z-20">오프라인</span>' : '')}
@@ -2080,10 +2086,10 @@
       const timerEl = document.getElementById('activeAvatarTimer'), ringEl = document.getElementById('activeAvatarRing');
       if (timerEl) timerEl.textContent = String(t);
       if (ringEl) {
-        const circ = 169.65;
+        const visibleArc = 127.23;
         const ringColor = t <= 8 ? '#fb3b63' : t <= 15 ? '#facc15' : '#4ade80';
         const ringGlow = t <= 8 ? 'rgba(251,59,99,0.75)' : t <= 15 ? 'rgba(250,204,21,0.65)' : 'rgba(74,222,128,0.65)';
-        ringEl.style.strokeDashoffset = String(circ * (1 - Math.min(1, t / totalSec)));
+        ringEl.style.strokeDashoffset = String(-visibleArc * (1 - Math.min(1, t / totalSec)));
         ringEl.style.stroke = ringColor;
         ringEl.style.filter = `drop-shadow(0 0 5px ${ringGlow})`;
       }
