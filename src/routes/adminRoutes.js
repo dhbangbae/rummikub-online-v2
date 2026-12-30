@@ -51,6 +51,10 @@ function createAdminRouter() {
           phone: m.phone || '',
           isAI: false,
           level: Number(m.level || INITIAL_LEVEL),
+          rating: Math.round(Number(m.rating ?? 1000)),
+          hasEloPlayed: typeof m.eloGamesPlayed === 'number'
+            ? m.eloGamesPlayed > 0
+            : (m.rating !== undefined && m.rating !== null && Number(m.gamesPlayed || 0) > 0),
           coins: Math.max(0, Number(m.coins ?? INITIAL_COINS)),
           gold: Math.max(0, Math.round(Number(m.gold ?? INITIAL_GOLD))),
           wins: Number(m.wins || 0),
@@ -146,6 +150,9 @@ function createAdminRouter() {
       }
       if (req.body.level !== undefined) {
         patch.level = Math.max(1, parseInt(req.body.level, 10) || 1);
+      }
+      if (req.body.rating !== undefined) {
+        patch.rating = Math.max(100, parseInt(req.body.rating, 10) || 1000);
       }
       if (req.body.wins !== undefined) {
         patch.wins = Math.max(0, parseInt(req.body.wins, 10) || 0);

@@ -11,7 +11,7 @@
   let historyData = [];
   let challengeWinners = [];
   let memberSearch = '';
-  let memberSort = 'coins'; // coins | oldestLogin | recentLogin | recentSignup
+  let memberSort = 'rating'; // rating | coins | gold | oldestLogin | recentLogin | recentSignup
 
   function esc(s) {
     return String(s ?? '')
@@ -163,7 +163,16 @@
       if (memberSort === 'recentSignup') {
         return toMs(b.createdAt) - toMs(a.createdAt);
       }
-      return (b.coins - a.coins) || (b.level - a.level);
+      if (memberSort === 'coins') {
+        return (b.coins - a.coins) || (b.level - a.level);
+      }
+      if (memberSort === 'gold') {
+        return ((b.gold ?? 10000) - (a.gold ?? 10000)) || ((b.rating ?? 1000) - (a.rating ?? 1000));
+      }
+      const aPlayed = a.hasEloPlayed ? 1 : 0;
+      const bPlayed = b.hasEloPlayed ? 1 : 0;
+      if (bPlayed !== aPlayed) return bPlayed - aPlayed;
+      return ((b.rating ?? 1000) - (a.rating ?? 1000)) || (b.coins - a.coins);
     });
 
     area.innerHTML = `
@@ -186,7 +195,9 @@
           <div class="flex items-center gap-2 flex-1 min-w-[220px]">
             <input id="inputMemberSearch" type="text" value="${esc(memberSearch)}" placeholder="닉네임, 이름 또는 전화번호 검색..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs font-bold outline-none focus:border-amber-400" />
             <select id="selectMemberSort" class="px-2.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-amber-200 text-xs font-bold outline-none focus:border-amber-400 cursor-pointer">
-              <option value="coins" ${memberSort === 'coins' ? 'selected' : ''}>코인순</option>
+              <option value="rating" ${memberSort === 'rating' ? 'selected' : ''}>레이팅순 (Elo)</option>
+              <option value="coins" ${memberSort === 'coins' ? 'selected' : ''}>포인트순</option>
+              <option value="gold" ${memberSort === 'gold' ? 'selected' : ''}>골드순</option>
               <option value="oldestLogin" ${memberSort === 'oldestLogin' ? 'selected' : ''}>오래된 미접속순</option>
               <option value="recentLogin" ${memberSort === 'recentLogin' ? 'selected' : ''}>최근 접속순</option>
               <option value="recentSignup" ${memberSort === 'recentSignup' ? 'selected' : ''}>최근 가입순</option>
@@ -195,7 +206,7 @@
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <button id="btnExportMembersCsv" type="button" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-blue-400/40 text-blue-100 text-xs font-bold">📥 회원 CSV</button>
-            <button id="btnResetAllRanking" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow">🔄 전체 랭킹/코인 일괄 초기화</button>
+            <button id="btnResetAllRanking" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow">🔄 전체 랭킹/포인트 일괄 초기화</button>
           </div>
         </div>
 
@@ -210,6 +221,7 @@
                 <th class="py-2.5 px-2">가입일시</th>
                 <th class="py-2.5 px-2">마지막 접속</th>
                 <th class="py-2.5 px-2">레벨</th>
+                <th class="py-2.5 px-2">레이팅</th>
                 <th class="py-2.5 px-2">포인트</th>
                 <th class="py-2.5 px-2">골드</th>
                 <th class="py-2.5 px-2">승 / 전</th>
@@ -218,7 +230,7 @@
             </thead>
             <tbody class="divide-y divide-blue-900/50">
               ${filtered.length === 0
-                ? '<tr><td colspan="11" class="p-8 text-center text-blue-200/60">회원이 없습니다.</td></tr>'
+                ? '<tr><td colspan="12" class="p-8 text-center text-blue-200/60">회원이 없습니다.</td></tr>'
                 : filtered.map((m, idx) => `
                   <tr class="hover:bg-blue-950/40">
                     <td class="py-2.5 px-2.5 font-black text-amber-300">${idx + 1}</td>
@@ -228,6 +240,7 @@
                     <td class="py-2.5 px-2 text-blue-200/85 tabular-nums whitespace-nowrap text-[11px]">${fmtDateTimeShort(m.createdAt)}</td>
                     <td class="py-2.5 px-2 whitespace-nowrap text-[11px]">${fmtLastLoginBadge(m.lastLoginAt)}</td>
                     <td class="py-2 px-2"><input type="number" min="1" data-mid="${m.id}" data-f="level" value="${m.level}" class="w-14 px-1.5 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-sky-300 font-black text-center" /></td>
+                    <td class="py-2 px-2"><input type="number" min="100" data-mid="${m.id}" data-f="rating" value="${m.rating ?? 1000}" class="w-16 px-1.5 py-1 rounded bg-slate-950/80 border border-blue-500/35 ${m.hasEloPlayed ? 'text-amber-300' : 'text-slate-400'} font-black text-center" /></td>
                     <td class="py-2 px-2"><input type="number" min="0" data-mid="${m.id}" data-f="coins" value="${m.coins}" class="w-20 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-amber-300 font-black text-right" /></td>
                     <td class="py-2 px-2"><input type="number" min="0" data-mid="${m.id}" data-f="gold" value="${m.gold ?? 10000}" class="w-20 px-2 py-1 rounded bg-slate-950/80 border border-blue-500/35 text-yellow-300 font-black text-right" /></td>
                     <td class="py-2 px-2 whitespace-nowrap">
@@ -271,14 +284,14 @@
     });
 
     document.getElementById('selectMemberSort')?.addEventListener('change', (e) => {
-      memberSort = e.target.value || 'coins';
+      memberSort = e.target.value || 'rating';
       renderMembersTab(area);
     });
 
     document.getElementById('btnExportMembersCsv')?.addEventListener('click', () => {
-      let csv = '\uFEFF순위,닉네임,이름,전화번호,가입일시,마지막접속일시,레벨,포인트,골드,승,전\n';
+      let csv = '\uFEFF순위,닉네임,이름,전화번호,가입일시,마지막접속일시,레벨,레이팅,포인트,골드,승,전\n';
       filtered.forEach((m, i) => {
-        csv += `"${i + 1}","${m.nickname}","${m.realName || ''}","${m.phone ? fmtPhone(m.phone) : ''}","${fmtDateTimeShort(m.createdAt)}","${fmtDateTimeShort(m.lastLoginAt)}","${m.level}","${m.coins}","${m.gold ?? 10000}","${m.wins}","${m.gamesPlayed}"\n`;
+        csv += `"${i + 1}","${m.nickname}","${m.realName || ''}","${m.phone ? fmtPhone(m.phone) : ''}","${fmtDateTimeShort(m.createdAt)}","${fmtDateTimeShort(m.lastLoginAt)}","${m.level}","${m.rating ?? 1000}","${m.coins}","${m.gold ?? 10000}","${m.wins}","${m.gamesPlayed}"\n`;
       });
       downloadBlob('루미큐브_회원명단.csv', csv, 'text/csv;charset=utf-8;');
     });
