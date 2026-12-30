@@ -394,6 +394,7 @@ function getPublicRoomsList() {
       isChallengeRoom: Boolean(room.isChallengeRoom),
       challengeStreak: room.isChallengeRoom ? Number(room.challengeStreak || 0) : 0,
       goldStake: Number(room.goldStake || 0),
+      turnSeconds: getRoomTurnSeconds(room),
       isTournamentRoom: Boolean(room.isTournamentRoom),
       tournamentLabel: room.tournamentMeta ? `${room.tournamentMeta.roundLabel} ${room.tournamentMeta.tableNumber}번 테이블` : null,
       tournamentAssignedPlayers: room.isTournamentRoom && room.tournamentMeta && Array.isArray(room.tournamentMeta.allowedPlayers)
@@ -487,6 +488,7 @@ function buildRoomPayloadFor(room, targetSessionId) {
     challengeStreak: Number(room.challengeStreak || 0),
     challengeTarget: 4,
     goldStake: Number(room.goldStake || 0),
+    turnSeconds: getRoomTurnSeconds(room),
     currentSetNumber: room.phase === 'playing' ? finishedSets + 1 : Math.max(1, finishedSets),
     rotationInfo: getRotationInfo(room),
     noShowGraceDeadline: room.noShowGraceDeadline || null,
@@ -566,6 +568,11 @@ function broadcastRoom(room, toast = null) {
       }
     }
   }
+}
+
+function getRoomTurnSeconds(room) {
+  const sec = Number(room && room.turnSeconds);
+  return (sec === 15 || sec === 30 || sec === 40) ? sec : TURN_SECONDS;
 }
 
 function broadcastTimer(room) {
@@ -768,7 +775,7 @@ function startInitialDealFlow(room, initialToasts = []) {
       pairsBySessionId: {},
       timeLeft: 0,
     };
-    room.timeLeft = TURN_SECONDS;
+    room.timeLeft = getRoomTurnSeconds(room);
     broadcastRoom(room, {
       msg: `🔄 ${actorLabel}님이 동일 색상·숫자 ${pairCount}쌍을 받아 패 재분배를 요청했습니다! 다시 배분합니다.`,
       tone: 'info',
@@ -794,7 +801,7 @@ function startInitialDealFlow(room, initialToasts = []) {
       timeLeft: REDEAL_DECISION_SECONDS,
       deadline: Date.now() + REDEAL_DECISION_SECONDS * 1000,
     };
-    room.timeLeft = TURN_SECONDS;
+    room.timeLeft = getRoomTurnSeconds(room);
     broadcastRoom(room);
     startRedealCountdownTimer(room);
     return;
@@ -1245,8 +1252,9 @@ function startTurn(room, isFirstTurnAfterDeal = false) {
     rack: cloneRack(player.rack),
   };
   room.playedFromRackIds = new Set(getRackTiles(player).map((t) => t.id));
-  room.timeLeft = TURN_SECONDS;
-  room.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+  const turnSec = getRoomTurnSeconds(room);
+  room.timeLeft = turnSec;
+  room.turnDeadline = Date.now() + turnSec * 1000;
   room.handlingTimeout = false;
 
   io.to(room.code).emit('game:remoteDrag', { active: false });
@@ -1260,7 +1268,7 @@ function startTurn(room, isFirstTurnAfterDeal = false) {
   }
 
   if (!player.isAI && !player.hasLeft && player.connected && player.socketId) {
-    io.to(player.socketId).emit('game:yourTurn', { timeLeft: TURN_SECONDS });
+    io.to(player.socketId).emit('game:yourTurn', { timeLeft: turnSec });
   }
 
   room.timerInterval = setInterval(() => {
@@ -2367,11 +2375,13 @@ io.on('connection', (socket) => {
     return base;
   }
 
-  socket.on('room:create', async ({ name, maxPlayers, goldStake, sessionId, authToken }, cb = () => {}) => {
+  socket.on('room:create', async ({ name, maxPlayers, goldStake, turnSeconds, sessionId, authToken }, cb = () => {}) => {
     const identity = await resolveIdentity(name, authToken);
     const cleanName = identity.name;
     const maxP = Math.max(2, Math.min(4, parseInt(maxPlayers, 10) || 4));
     const effectiveStake = normalizeGoldStake(goldStake, identity.gold ?? INITIAL_GOLD);
+    const parsedTurnSec = parseInt(turnSeconds, 10);
+    const effectiveTurnSeconds = (parsedTurnSec === 15 || parsedTurnSec === 30 || parsedTurnSec === 40) ? parsedTurnSec : TURN_SECONDS;
     const sid = String(sessionId || socket.id);
 
     socket.data.sessionId = sid;
@@ -2385,6 +2395,7 @@ io.on('connection', (socket) => {
       phase: 'waiting',
       maxPlayers: maxP,
       goldStake: effectiveStake,
+      turnSeconds: effectiveTurnSeconds,
       aiDifficulty: 'pro',
       gameMode: 'practice',
       hostSessionId: sid,
@@ -2418,7 +2429,7 @@ io.on('connection', (socket) => {
       finalRoundTurnsLeft: null,
       finalRoundTriggerName: null,
       finalRoundTriggerSessionId: null,
-      timeLeft: TURN_SECONDS,
+      timeLeft: effectiveTurnSeconds,
       timerInterval: null,
       aiTimeout: null,
       aiStepTimeouts: [],
@@ -2889,6 +2900,26 @@ io.on('connection', (socket) => {
     }
 
     cb({ error: evalRes.reason });
+  });
+
+  socket.on('game:resetTurn', (_payload, cb = () => {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.phase !== 'playing') return cb({ error: '게임 진행 중이 아닙니다.' });
+    if (room.redealState && room.redealState.active) return cb({ error: '초기 패 재분배 확인 중입니다.' });
+
+    const curr = room.players[room.currentPlayerIndex];
+    if (!curr || curr.sessionId !== socket.data.sessionId) {
+      return cb({ error: '내 차례가 아닙니다.' });
+    }
+    if (!room.turnSnapshot) {
+      return cb({ error: '되돌릴 기록이 없습니다.' });
+    }
+
+    room.board = cloneBoard(room.turnSnapshot.board);
+    curr.rack = cloneRack(room.turnSnapshot.rack);
+    io.to(room.code).emit('game:remoteDrag', { active: false });
+    broadcastRoom(room);
+    cb({ ok: true });
   });
 
   socket.on('game:redealDecision', ({ decision } = {}, cb = () => {}) => {

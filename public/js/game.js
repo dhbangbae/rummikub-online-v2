@@ -615,7 +615,12 @@
     }
 
     let myTurnAlertTimer = null;
-    function showMyTurnBanner() {
+    function showMyTurnBanner(sec = null) {
+      const alertTextEl = document.getElementById('myTurnAlertText');
+      if (alertTextEl) {
+        const s = Number(sec || state.turnSeconds || state.timeLeft || 40);
+        alertTextEl.textContent = `내 차례입니다! (${s}초)`;
+      }
       playMyTurnAlert(); myTurnAlertEl.classList.remove('hidden');
       if (myTurnAlertTimer) clearTimeout(myTurnAlertTimer);
       myTurnAlertTimer = setTimeout(() => myTurnAlertEl.classList.add('hidden'), 1000);
@@ -743,9 +748,12 @@
           const stakeTag = r.goldStake > 0
             ? `<span class="px-1.5 py-0.5 rounded bg-yellow-500/20 border border-yellow-400/45 text-yellow-200 text-[9px] font-bold shrink-0">💰${Number(r.goldStake).toLocaleString('ko-KR')}G</span>`
             : '';
+          const timeTag = (r.turnSeconds && r.turnSeconds !== 40)
+            ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/45 text-sky-200 text-[9px] font-bold shrink-0">⏱️${r.turnSeconds}초</span>`
+            : '';
           row.innerHTML = `
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded ${isMyTournament ? 'bg-amber-300 text-slate-950 border-amber-200 font-black' : (isChallenge ? 'bg-emerald-400/20 border-emerald-400/55 text-emerald-200' : 'bg-amber-400/20 border-amber-400/50 text-amber-300')} border font-medium text-[10px] tracking-wider shrink-0">${escapeHtml(r.code)}</span>${myTournamentTag}${stakeTag}<span class="font-medium text-xs ${isMyTournament ? 'text-amber-100' : 'text-white'} truncate">${roomTitleText}</span></div>
+              <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded ${isMyTournament ? 'bg-amber-300 text-slate-950 border-amber-200 font-black' : (isChallenge ? 'bg-emerald-400/20 border-emerald-400/55 text-emerald-200' : 'bg-amber-400/20 border-amber-400/50 text-amber-300')} border font-medium text-[10px] tracking-wider shrink-0">${escapeHtml(r.code)}</span>${myTournamentTag}${stakeTag}${timeTag}<span class="font-medium text-xs ${isMyTournament ? 'text-amber-100' : 'text-white'} truncate">${roomTitleText}</span></div>
               <div class="text-[10px] ${isMyTournament ? 'text-amber-200/90' : (isChallenge ? 'text-emerald-200/85' : 'text-blue-200/75')} mt-0.5 truncate">${modeTag}${phaseStatusText} · ${r.playerCount}/${r.maxPlayers}명${specNote}</div>
             </div>
             <span class="px-2 py-1 rounded-lg text-[11px] font-medium shrink-0 ${actionBadgeCls}">${actionLabel}</span>
@@ -2224,6 +2232,10 @@
       const myTurn = isMyTurn(), evalRes = state.evalState;
       btnSortRun.disabled = state.phase !== 'playing' || state.isSpectator;
       btnSortGroup.disabled = state.phase !== 'playing' || state.isSpectator;
+      const btnResetTurn = document.getElementById('btnResetTurn');
+      if (btnResetTurn) {
+        btnResetTurn.disabled = !myTurn || state.isSpectator || !state.hasBoardChanged;
+      }
       btnEndTurn.disabled = !myTurn || state.isSpectator;
       btnEndTurn.classList.remove('ready-confirm', 'invalid-state');
       if (!myTurn) { btnEndTurnSymbol.textContent = '…'; btnEndTurnSymbol.className = 'font-black text-blue-200/60 leading-none mt-0.5'; btnEndTurnLabel.textContent = '대기'; }
@@ -3038,6 +3050,7 @@
       state.myPlayerIndex = payload.myPlayerIndex; state.isSpectator = Boolean(payload.isSpectator);
       state.spectatorCount = payload.spectatorCount || 0; state.spectators = payload.spectators || [];
       state.currentPlayerIndex = payload.currentPlayerIndex; state.poolCount = payload.poolCount; state.timeLeft = payload.timeLeft;
+      state.turnSeconds = Number(payload.turnSeconds || 40);
       state.finalRoundTurnsLeft = payload.finalRoundTurnsLeft ?? null; state.finalRoundTriggerName = payload.finalRoundTriggerName || null;
       state.redealInfo = payload.redealInfo || null;
       state.board = payload.board || Array.from({ length: GRID_ROWS }, () => Array(GRID_COLS).fill(null));
@@ -3423,11 +3436,24 @@
       });
     });
 
+    let selectedTurnSeconds = 40;
+    document.querySelectorAll('.turnsec-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedTurnSeconds = parseInt(btn.dataset.turnsec, 10) || 40;
+        document.querySelectorAll('.turnsec-opt').forEach((b) => {
+          const active = parseInt(b.dataset.turnsec, 10) === selectedTurnSeconds;
+          b.className = active
+            ? 'turnsec-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-sky-400 border-sky-200 text-slate-950 shadow'
+            : 'turnsec-opt py-1.5 rounded-lg font-bold text-[11px] border transition bg-blue-950/80 border-blue-700 text-blue-200 hover:bg-blue-900';
+        });
+      });
+    });
+
     document.getElementById('btnCreateRoom').addEventListener('click', () => {
       if (!socket) { showLobbyError('서버 연결이 필요합니다.'); return; }
       ensureAudio(); showLobbyError('');
       const authToken = window.RummiAuth ? window.RummiAuth.getToken() : '';
-      socket.emit('room:create', { name: getCleanPlayerName(), maxPlayers: selectedMaxPlayers, goldStake: selectedGoldStake, sessionId, authToken }, (res) => { if (res && res.error) showLobbyError(res.error); });
+      socket.emit('room:create', { name: getCleanPlayerName(), maxPlayers: selectedMaxPlayers, goldStake: selectedGoldStake, turnSeconds: selectedTurnSeconds, sessionId, authToken }, (res) => { if (res && res.error) showLobbyError(res.error); });
     });
     const btnJoinRoomEl = document.getElementById('btnJoinRoom');
     if (btnJoinRoomEl && inputRoomCode) {
@@ -3860,6 +3886,14 @@
     btnSortRun.addEventListener('click', sortRackByRun);
     btnSortGroup.addEventListener('click', sortRackByGroup);
     btnCancelLifted.addEventListener('click', clearLifted);
+    document.getElementById('btnResetTurn')?.addEventListener('click', () => {
+      if (!socket || !isMyTurn() || !state.hasBoardChanged || endTurnInFlight) return;
+      forceResetInteraction();
+      socket.emit('game:resetTurn', {}, (res) => {
+        if (res && res.error) showToast(res.error, 'error');
+        else showToast('이번 턴에 움직인 패를 모두 되돌렸습니다.', 'info');
+      });
+    });
 
     btnEndTurn.addEventListener('click', () => {
       if (!socket || !isMyTurn() || endTurnInFlight) return;
