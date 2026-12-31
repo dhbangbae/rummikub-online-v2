@@ -240,6 +240,7 @@
     .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 999px; }
 
     #inGameChatPanel { touch-action: pan-y; }
+    #inGameChatPanel.hidden { display: none !important; }
     #inGameChatPanel.chat-mode-floating { position: fixed; top: 44px; right: 12px; bottom: auto; width: min(330px, calc(100vw - 20px)); height: min(340px, 46vh); border-radius: 16px; }
     #inGameChatPanel.chat-mode-split { position: fixed; top: 0 !important; right: 0 !important; left: auto !important; bottom: 0 !important; width: var(--split-chat-w); height: 100vh; height: 100dvh; border-radius: 0; border-top: 0; border-right: 0; border-bottom: 0; }
     @media (max-width: 767px) {

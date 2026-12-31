@@ -903,7 +903,9 @@
       }
       if (state.phase === 'playing' || state.phase === 'gameover') requestAnimationFrame(() => renderAll());
     }
+    let lastClosedRoomCode = null, lastClosedAt = 0;
     function openPersistentChat(focusInput = false) {
+      if (state.phase === 'lobby' || state.phase === 'waiting' || !state.code) return;
       inGameChatOpen = true; inGameChatUserMinimized = false;
       if (activeChatTab === 'room') roomUnreadCount = 0; else globalUnreadCount = 0;
       updateInGameChatBadges(); hideInGameChatPeek();
@@ -3097,6 +3099,7 @@
     }
 
     function applyServerRoomState(payload) {
+      if (payload && payload.code && payload.code === lastClosedRoomCode && Date.now() - lastClosedAt < 5000) return;
       endTurnInFlight = false;
       redealDecisionInFlight = false;
       if (interact.active) {
@@ -3174,7 +3177,7 @@
         chatLobbyModal.classList.remove('hidden');
         openLobbyRightPanel('waitingModal');
         renderWaitingRoom();
-        closeInGameChatPanel(false);
+        closePersistentChat(false);
         requestAnimationFrame(() => { lobbyChatMessages.scrollTop = lobbyChatMessages.scrollHeight; });
       } else if (state.phase === 'playing') {
         stopVictoryEffects(); lastTimerTickAt = Date.now();
@@ -3319,7 +3322,12 @@
       });
       socket.on('room:state', (payload) => { resyncInFlight = false; lastTimerTickAt = Date.now(); applyServerRoomState(payload); });
       socket.on('room:toast', ({ msg, tone }) => { if (msg) showToast(msg, tone || 'info'); });
-      socket.on('room:closed', ({ message } = {}) => { closeConfirmModal(); leaveToLobby(false); showToast(message || '방이 종료되었습니다.', 'info'); });
+      socket.on('room:closed', ({ message } = {}) => {
+        if (state.code) { lastClosedRoomCode = state.code; lastClosedAt = Date.now(); }
+        closeConfirmModal();
+        leaveToLobby(false);
+        showToast(message || '방이 종료되었습니다.', 'info');
+      });
       let lastTimerSoundKey = '';
       socket.on('game:timer', ({ timeLeft, currentPlayerIndex }) => {
         lastTimerTickAt = Date.now();
