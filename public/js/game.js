@@ -2066,6 +2066,7 @@
               : 'w-[68px] h-[68px] lg:w-[82px] lg:h-[82px] text-2xl lg:text-3xl';
           const timerTextCls = isShortLandscape ? 'text-base' : 'text-xl lg:text-3xl';
           const badgePadCls = isShortLandscape ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px] lg:text-xs';
+          const nameTextCls = isShortLandscape ? 'truncate max-w-[48px]' : 'truncate max-w-[78px] lg:max-w-[96px] text-[16px] lg:text-[18px] leading-tight';
           const starSize = isShortLandscape ? 'w-7 h-7' : 'w-9 h-9 lg:w-11 lg:h-11';
           const starText = isShortLandscape ? 'text-xs' : 'text-sm lg:text-base';
           const starAiText = isShortLandscape ? 'text-[9px]' : 'text-[11px] lg:text-xs';
@@ -2083,7 +2084,7 @@
               ${isAITakeover ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-sky-600 text-[8px] font-black text-white shadow z-20">🤖 대리</span>' : (!p.connected && !p.isAI ? '<span class="absolute -bottom-1 -right-1 px-1 rounded bg-rose-600 text-[8px] font-black text-white shadow z-20">오프라인</span>' : '')}
             </div>
             <div class="-mt-1.5 relative z-10 ${badgePadCls} rounded-md ${isSpectatorViewing ? 'bg-sky-950/95 border-sky-400' : 'bg-slate-950/85 border-blue-400/35'} border font-extrabold text-blue-100 flex items-center justify-between gap-1.5 max-w-full shadow">
-              <span class="truncate max-w-[48px] lg:max-w-[66px]">${escapeHtml(p.name)}</span>
+              <span class="${nameTextCls}">${escapeHtml(p.name)}</span>
               <span class="flex items-center gap-0.5 text-white font-black tabular-nums shrink-0">${miniCardsSvg}<span>${count}</span></span>
             </div>
           `;

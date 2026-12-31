@@ -1116,7 +1116,16 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
       startOrderToastMsg = `🔄 [토너먼트 ${cyclePrefix}${nextGameInCycle}세트] (${pattern.label} · 승자 ${room.players[0].name}님 선): ${orderStr}`;
     }
   } else {
-    shuffleArray(room.players);
+    const isFinalRoundSet1 = Boolean(
+      room.isTournamentRoom &&
+      room.tournamentMeta &&
+      Number(room.tournamentMeta.round) === 3 &&
+      !hasPrevWinner &&
+      (!Array.isArray(room.setScoreHistory) || room.setScoreHistory.length === 0)
+    );
+    if (!isFinalRoundSet1) {
+      shuffleArray(room.players);
+    }
     if (hasPrevWinner) {
       room.players = rotatePlayersToWinner(room.players, room.lastWinnerSessionId);
     }
@@ -1136,7 +1145,9 @@ function startGameInRoom(room, fillWithAI = false, isPlayAgain = false, requeste
     const orderStr = room.players.map((p, i) => `${i + 1}.${p.name}`).join(' → ');
     startOrderToastMsg = hasPrevWinner
       ? `🏆 [토너먼트] 전판 승자 ${withBracketNimi(room.players[0].name)} 1번(선)으로 시작합니다! (${orderStr})`
-      : `🏆 [토너먼트] 무작위 추첨 결과 ${withBracketNimi(room.players[0].name)} 1번(선)으로 배정되었습니다! (${orderStr})`;
+      : isFinalRoundSet1
+        ? `🏆 [토너먼트 결승 1세트] 예선 순위순으로 ${withBracketNimi(room.players[0].name)} 1번(선)으로 배정되었습니다! (${orderStr})`
+        : `🏆 [토너먼트] 무작위 추첨 결과 ${withBracketNimi(room.players[0].name)} 1번(선)으로 배정되었습니다! (${orderStr})`;
   }
 
   room.lastPlayerSessionIds = room.players.map((p) => p.sessionId);
