@@ -2066,7 +2066,11 @@
               : 'w-[68px] h-[68px] lg:w-[82px] lg:h-[82px] text-2xl lg:text-3xl';
           const timerTextCls = isShortLandscape ? 'text-base' : 'text-xl lg:text-3xl';
           const badgePadCls = isShortLandscape ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px] lg:text-xs';
-          const nameTextCls = isShortLandscape ? 'truncate max-w-[48px]' : 'truncate max-w-[78px] lg:max-w-[96px] text-[16px] lg:text-[18px] leading-tight';
+          const nameTextCls = isShortLandscape ? 'truncate max-w-[48px]' : 'truncate max-w-[80px] lg:max-w-[96px] text-[16px] lg:text-[18px] leading-tight';
+          const countWrapCls = isShortLandscape ? '' : 'text-[16px] lg:text-[18px] leading-tight';
+          const seatCardsSvg = isShortLandscape
+            ? miniCardsSvg
+            : `<svg class="w-4 h-4 lg:w-[18px] lg:h-[18px] shrink-0 text-blue-200/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="10" height="15" rx="2"/><circle cx="9" cy="9.5" r="2"/><path d="M14 6.5l4.5 1.2a1.8 1.8 0 0 1 1.3 2.2l-2.6 10.2a1.8 1.8 0 0 1-2.2 1.3L12 20.6"/></svg>`;
           const starSize = isShortLandscape ? 'w-7 h-7' : 'w-9 h-9 lg:w-11 lg:h-11';
           const starText = isShortLandscape ? 'text-xs' : 'text-sm lg:text-base';
           const starAiText = isShortLandscape ? 'text-[9px]' : 'text-[11px] lg:text-xs';
@@ -2085,7 +2089,7 @@
             </div>
             <div class="-mt-1.5 relative z-10 ${badgePadCls} rounded-md ${isSpectatorViewing ? 'bg-sky-950/95 border-sky-400' : 'bg-slate-950/85 border-blue-400/35'} border font-extrabold text-blue-100 flex items-center justify-between gap-1.5 max-w-full shadow">
               <span class="${nameTextCls}">${escapeHtml(p.name)}</span>
-              <span class="flex items-center gap-0.5 text-white font-black tabular-nums shrink-0">${miniCardsSvg}<span>${count}</span></span>
+              <span class="flex items-center gap-0.5 text-white font-black tabular-nums shrink-0 ${countWrapCls}">${seatCardsSvg}<span>${count}</span></span>
             </div>
           `;
         }
