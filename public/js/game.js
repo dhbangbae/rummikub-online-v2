@@ -1883,12 +1883,12 @@
           }
         }
 
-        const targetTileW = isLand ? 38 : isCompact ? 34 : 48;
+        const targetTileW = isLand ? 34 : isCompact ? 30 : 48;
         const targetTileH = Math.round(targetTileW * aspect);
         const targetGap = Math.max(isLand ? 3 : 6, Math.round(targetTileH * gapRatio));
 
-        const minFitCols = isLand ? 12 : isCompact ? 9 : 14;
-        const minFitRows = isLand ? (availH < 195 ? 3 : 4) : isCompact ? 5 : 6;
+        const minFitCols = isLand ? 14 : isCompact ? 12 : 14;
+        const minFitRows = isLand ? (availH < 195 ? 3 : 4) : isCompact ? 6 : 6;
         const fitCols = Math.min(GRID_COLS, Math.max(minFitCols, Math.floor(availW / targetTileW)));
         const fitRows = Math.min(GRID_ROWS, Math.max(minFitRows, Math.floor((availH + targetGap) / (targetTileH + targetGap))));
         const prevColStart = state.viewColStart;
@@ -1957,7 +1957,6 @@
       renderPlayersSidebar();
       renderPoolAndStatus();
       if (!options.skipRackRender) renderRack();
-      if (!interact.isDragging) optimizeBoardForMobile();
       computeBoardDimensions(interact.isDragging);
       renderBoard();
       updateControls();
