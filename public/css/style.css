@@ -95,8 +95,8 @@
     body.layout-compact-portrait #playersBar { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; padding: 0 1px; gap: 3px; }
     body.layout-compact-portrait #rackWrap { justify-content: flex-end; }
     body.layout-compact-portrait #rightControlsAside { width: 58px; gap: 5px; padding-bottom: 0; justify-content: flex-end; align-self: stretch; }
-    body.layout-compact-portrait #rightControlsAside .rk-pill-capsule { border-radius: 16px; }
-    body.layout-compact-portrait #rightControlsAside .rk-sort-btn { padding-top: 6px; padding-bottom: 6px; font-size: 14px; line-height: 1.05; }
+    body.layout-compact-portrait #rightControlsAside .rk-pill-capsule { border-radius: 18px; }
+    body.layout-compact-portrait #rightControlsAside .rk-sort-btn { padding-top: 12px; padding-bottom: 12px; font-size: 15px; line-height: 1.1; }
     body.layout-compact-portrait #bottomActionSlot { height: 104px; gap: 4px; }
     body.layout-compact-portrait #btnResetTurn { width: 42px; height: 42px; }
     body.layout-compact-portrait #btnResetTurn svg { width: 22px; height: 22px; }
