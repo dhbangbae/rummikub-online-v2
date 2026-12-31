@@ -27,6 +27,7 @@
 
     const STORAGE_NAME_KEY = 'rummikub_player_name';
     const STORAGE_SID_KEY = 'rummikub_session_id';
+    const STORAGE_GUEST_KEY = 'rummikub_guest_name';
     let sessionId = sessionStorage.getItem(STORAGE_SID_KEY);
     if (!sessionId) { sessionId = 'sid-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); sessionStorage.setItem(STORAGE_SID_KEY, sessionId); }
     const socket = typeof io !== 'undefined' ? io() : null;
@@ -767,6 +768,15 @@
           container.appendChild(row);
         });
       });
+
+      if (lobbyChatMessages) {
+        const openRoomCodes = new Set(lobbyRoomsData.map((r) => String(r.code)));
+        lobbyChatMessages.querySelectorAll('[data-room-join-code]').forEach((btn) => {
+          if (!openRoomCodes.has(String(btn.dataset.roomJoinCode || ''))) {
+            btn.remove();
+          }
+        });
+      }
     }
 
     function createChatBubbleNode(msg, allowRoomJoinBtn = false) {
@@ -774,12 +784,14 @@
       if (msg.type === 'system') {
         wrap.className = 'flex flex-col items-center my-1';
         const inner = document.createElement('div');
-        inner.className = 'px-2.5 py-1 rounded-full bg-blue-950/80 border border-blue-400/30 text-[11px] font-bold text-blue-200/90 flex items-center gap-1.5 flex-wrap justify-center';
+        inner.className = 'px-3 py-1 rounded-2xl bg-blue-950/80 border border-blue-400/30 text-[11px] font-bold text-blue-200/90 flex items-center gap-1.5 flex-wrap justify-center text-center leading-snug';
         const timeStr = msg.timestamp ? formatChatTime(msg.timestamp) : '';
         inner.innerHTML = `<span>${escapeHtml(msg.text)}</span>${timeStr ? `<span class="text-[10px] font-normal text-blue-300/65 tabular-nums">(${escapeHtml(timeStr)})</span>` : ''}`;
         if (allowRoomJoinBtn && msg.roomCode) {
           const btn = document.createElement('button');
-          btn.type = 'button'; btn.className = 'px-2 py-0.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[10px] shadow transition';
+          btn.type = 'button';
+          btn.dataset.roomJoinCode = String(msg.roomCode);
+          btn.className = 'px-2 py-0.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[10px] shadow transition shrink-0';
           btn.textContent = `방 ${msg.roomCode} 입장`; btn.addEventListener('click', () => joinRoomByCode(msg.roomCode));
           inner.appendChild(btn);
         }
@@ -810,8 +822,9 @@
     function renderAllLobbyMessages(messages) {
       lobbyChatHistory = Array.isArray(messages) ? [...messages] : [];
       lobbyChatMessages.innerHTML = '';
+      const openRoomCodes = new Set(lobbyRoomsData.map((r) => String(r.code)));
       if (lobbyChatHistory.length === 0) lobbyChatMessages.appendChild(createChatBubbleNode({ type: 'system', text: '루미큐브 클럽에 오신 것을 환영합니다! 자유롭게 채팅하고 우측 상단 [🎮 게임 메뉴]에서 방을 만들거나 참여해 보세요.' }, false));
-      else lobbyChatHistory.forEach((m) => lobbyChatMessages.appendChild(createChatBubbleNode(m, true)));
+      else lobbyChatHistory.forEach((m) => lobbyChatMessages.appendChild(createChatBubbleNode(m, Boolean(m && m.roomCode && openRoomCodes.has(String(m.roomCode))))));
       lobbyChatMessages.scrollTop = lobbyChatMessages.scrollHeight;
     }
 
@@ -3361,6 +3374,7 @@
     function enterLobbyAsAuthenticated(member) {
       if (!member) return;
       ensureAudio(); showNicknameError('');
+      sessionStorage.removeItem(STORAGE_GUEST_KEY);
       myPlayerName = member.nickname;
       localStorage.setItem(STORAGE_NAME_KEY, member.nickname);
       lobbyMyName.textContent = member.nickname;
@@ -3386,6 +3400,7 @@
       if (emitLogout && socket && socket.connected && hasEnteredLobby) {
         socket.emit('lobby:logout');
       }
+      sessionStorage.removeItem(STORAGE_GUEST_KEY);
       hasEnteredLobby = false;
       chatLobbyModal.classList.add('hidden');
       gameMenuModal.classList.add('hidden');
@@ -3393,15 +3408,29 @@
       if (window.RummiAuth) window.RummiAuth.setAuthTab('login');
     }
 
-    function enterLobbyWithName() {
-      const name = (inputPlayerName.value || '').trim().slice(0, 14);
-      if (!name) { showNicknameError('게스트 닉네임을 입력해 주세요.'); inputPlayerName.focus(); return; }
+    function enterLobbyWithName(autoGuestName = null) {
+      const isAutoRestore = typeof autoGuestName === 'string' && autoGuestName.trim().length > 0;
+      const rawName = isAutoRestore ? autoGuestName : (inputPlayerName ? inputPlayerName.value : '');
+      const name = String(rawName || '').trim().slice(0, 14);
+      if (!name) { showNicknameError('게스트 닉네임을 입력해 주세요.'); if (inputPlayerName) inputPlayerName.focus(); return; }
+      if (inputPlayerName && !inputPlayerName.value) inputPlayerName.value = name;
       ensureAudio(); showNicknameError('');
       if (window.RummiAuth && window.RummiAuth.isMember()) window.RummiAuth.logout();
+      sessionStorage.setItem(STORAGE_GUEST_KEY, name);
       myPlayerName = name; localStorage.setItem(STORAGE_NAME_KEY, name); lobbyMyName.textContent = name; hasEnteredLobby = true;
       if (!socket) { nicknameModal.classList.add('hidden'); chatLobbyModal.classList.remove('hidden'); renderAllLobbyMessages([]); return; }
       socket.emit('lobby:enter', { name, sessionId, authToken: '' }, (res) => {
-        if (res && res.error) { showNicknameError(res.error); return; }
+        if (res && res.error) {
+          sessionStorage.removeItem(STORAGE_GUEST_KEY);
+          hasEnteredLobby = false;
+          if (isAutoRestore) {
+            chatLobbyModal.classList.add('hidden');
+            nicknameModal.classList.remove('hidden');
+            if (window.RummiAuth) window.RummiAuth.setAuthTab('guest');
+          }
+          showNicknameError(res.error);
+          return;
+        }
         nicknameModal.classList.add('hidden'); chatLobbyModal.classList.remove('hidden');
         renderLobbyUsers(res.users); renderOpenRooms(res.rooms); renderAllLobbyMessages(res.messages);
         setTimeout(() => inputChatMessage.focus(), 60);
@@ -4018,6 +4047,11 @@
         const restored = await window.RummiAuth.restoreSessionIfAny();
         if (restored) {
           enterLobbyAsAuthenticated(window.RummiAuth.getMember());
+        } else {
+          const savedGuestName = (sessionStorage.getItem(STORAGE_GUEST_KEY) || '').trim();
+          if (savedGuestName) {
+            enterLobbyWithName(savedGuestName);
+          }
         }
       }
       if (window.RummiTournament) {

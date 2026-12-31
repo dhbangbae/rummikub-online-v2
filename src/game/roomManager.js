@@ -459,6 +459,16 @@ function pushLobbySystemMessage(text, roomCode = null) {
   });
 }
 
+function clearLobbyRoomCode(code) {
+  const cleanCode = String(code || '').trim();
+  if (!cleanCode) return;
+  for (const m of lobbyMessages) {
+    if (m && String(m.roomCode || '') === cleanCode) {
+      m.roomCode = null;
+    }
+  }
+}
+
 
 // ==================== STATE BROADCASTING ====================
 function getRotationInfo(room) {
@@ -657,6 +667,7 @@ function closeRoomCompletely(room, message = '방 개설자가 방을 종료했�
   }
 
   rooms.delete(code);
+  clearLobbyRoomCode(code);
   pushLobbySystemMessage(`⛔ 게임방 [${code}]이 종료되었습니다.`);
   broadcastLobbyUpdate();
 }
@@ -2044,6 +2055,7 @@ function cleanupRoomIfEmpty(code) {
       if (r && !hasAnyConnectedHuman(r)) {
         clearRoomTimers(r);
         rooms.delete(code);
+        clearLobbyRoomCode(code);
         pushLobbySystemMessage(`⛔ 게임방 [${code}]이 종료되었습니다.`);
         broadcastLobbyUpdate();
       }
@@ -2081,6 +2093,7 @@ function leaveCurrentRoom(socket) {
       }
       clearRoomTimers(room);
       rooms.delete(code);
+      clearLobbyRoomCode(code);
       pushLobbySystemMessage(`⛔ 게임방 [${code}]이 종료되었습니다.`);
       broadcastLobbyUpdate();
       return;
@@ -2304,7 +2317,7 @@ io.on('connection', (socket) => {
       });
 
       const attText = attendanceAwarded > 0
-        ? `(출석보너스 ${attendanceAwarded.toLocaleString('ko-KR')}G를 받았습니다.)`
+        ? ` (출석보너스 ${attendanceAwarded.toLocaleString('ko-KR')}G를 받았습니다.)`
         : '';
       if (!prev) {
         if ((!alreadyPresentSameName && !recentlyAnnounced) || attendanceAwarded > 0) {
@@ -3171,6 +3184,7 @@ io.on('connection', (socket) => {
           }
           clearRoomTimers(room);
           rooms.delete(code);
+          clearLobbyRoomCode(code);
           pushLobbySystemMessage(`⛔ 게임방 [${code}]이 종료되었습니다.`);
           broadcastLobbyUpdate();
           return;
