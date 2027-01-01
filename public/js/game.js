@@ -3262,6 +3262,16 @@
           window.RummiTournament.onInstantUpdate(payload);
         }
       });
+      socket.on('tournament:instantProposal', (payload) => {
+        if (window.RummiTournament && typeof window.RummiTournament.onInstantProposal === 'function') {
+          window.RummiTournament.onInstantProposal(payload);
+        }
+      });
+      socket.on('tournament:instantProposalEnded', (payload) => {
+        if (window.RummiTournament && typeof window.RummiTournament.onInstantProposalEnded === 'function') {
+          window.RummiTournament.onInstantProposalEnded(payload);
+        }
+      });
       socket.on('tournament:drawReady', (payload) => {
         if (!payload || !Array.isArray(payload.tables)) return;
         const member = window.RummiAuth ? window.RummiAuth.getMember() : null;

@@ -1178,6 +1178,56 @@ function createTournamentRouter(io, gameManager) {
     champion: null,
   };
   let instantNextRoundTimer = null;
+  let instantProposal = null;
+
+  function serializeInstantProposal(prop) {
+    if (!prop) return null;
+    const responses = prop.responses || {};
+    let acceptedCount = 0;
+    let declinedCount = 0;
+    (prop.targets || []).forEach((t) => {
+      if (responses[t.id] === 'accepted') acceptedCount += 1;
+      else if (responses[t.id] === 'declined') declinedCount += 1;
+    });
+    return {
+      id: prop.id,
+      proposerId: prop.proposerId,
+      proposerName: prop.proposerName,
+      createdAt: prop.createdAt,
+      deadline: prop.deadline,
+      totalCount: (prop.targets || []).length,
+      acceptedCount,
+      declinedCount,
+      responses,
+      targets: (prop.targets || []).map((t) => ({ id: t.id, name: t.name, memberId: t.memberId || null })),
+    };
+  }
+
+  function findCallerLobbyPerson(req, lobbyPeople) {
+    const member = authService ? authService.getMemberFromAuthHeader(req.headers.authorization) : null;
+    if (member) {
+      const byMember = lobbyPeople.find((p) => p.memberId && p.memberId === member.id);
+      if (byMember) return byMember;
+      return {
+        id: `inst-u-${member.id}`,
+        name: member.nickname,
+        nickname: member.nickname,
+        memberId: member.id,
+        isAI: false,
+      };
+    }
+    const sid = String(req.body?.sessionId || '').trim();
+    const pName = String(req.body?.playerName || '').trim().toLowerCase();
+    if (sid) {
+      const bySid = lobbyPeople.find((p) => p.id === `inst-g-${sid}`);
+      if (bySid) return bySid;
+    }
+    if (pName) {
+      const byName = lobbyPeople.find((p) => String(p.name || '').trim().toLowerCase() === pName);
+      if (byName) return byName;
+    }
+    return null;
+  }
 
   function getLobbyConnectedPeople() {
     const seenKeys = new Set();
@@ -1409,6 +1459,7 @@ function createTournamentRouter(io, gameManager) {
         round2Games: Number(settings.round2Games || 4),
         finalGames: Number(settings.finalGames || 1),
       },
+      proposal: serializeInstantProposal(instantProposal),
     };
   }
 
@@ -1612,9 +1663,179 @@ function createTournamentRouter(io, gameManager) {
     await broadcastInstantUpdate();
   }
 
+  async function startInstantTournamentWithPlayers(humanPeople) {
+    if (!Array.isArray(humanPeople) || humanPeople.length === 0) {
+      throw new Error('참가할 플레이어가 없습니다.');
+    }
+    if (instantNextRoundTimer) {
+      clearTimeout(instantNextRoundTimer);
+      instantNextRoundTimer = null;
+    }
+    if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
+      gameManager.removeTournamentRoomsForRound(null, true);
+    }
+
+    const settingsDoc = await db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global');
+    const settings = { ...DEFAULT_SETTINGS, ...(settingsDoc || {}) };
+    const capacity = calcInstantCapacity(humanPeople.length);
+    const aiNeeded = Math.max(0, capacity - humanPeople.length);
+    const shuffledAI = [...AI_NAMES].sort(() => Math.random() - 0.5);
+    const aiParticipants = [];
+    for (let i = 0; i < aiNeeded; i++) {
+      const base = shuffledAI[i % shuffledAI.length];
+      const aiName = i < shuffledAI.length ? base : `${base} #${Math.floor(i / shuffledAI.length) + 1}`;
+      aiParticipants.push({
+        id: `inst-ai-${i + 1}`,
+        name: aiName,
+        nickname: aiName,
+        memberId: null,
+        isAI: true,
+      });
+    }
+
+    const participants = [...humanPeople, ...aiParticipants];
+    instantTournament.active = true;
+    instantTournament.id = `inst-${Date.now()}`;
+    instantTournament.title = `⚡ 토너먼트 (${capacity}강)`;
+    instantTournament.startedAt = new Date().toISOString();
+    instantTournament.finishedAt = null;
+    instantTournament.capacity = capacity;
+    instantTournament.humanCount = humanPeople.length;
+    instantTournament.aiCount = aiParticipants.length;
+    instantTournament.round1Games = Number(settings.round1Games || 4);
+    instantTournament.round2Games = Number(settings.round2Games || 4);
+    instantTournament.finalGames = Number(settings.finalGames || 1);
+    instantTournament.currentRound = 1;
+    instantTournament.participants = participants;
+    instantTournament.matches = [];
+    instantTournament.standings = computeInstantStandings(participants, []);
+    instantTournament.champion = null;
+
+    startInstantRound(1);
+    await broadcastInstantUpdate();
+    return { capacity, humanCount: humanPeople.length, aiCount: aiParticipants.length };
+  }
+
+  async function finalizeInstantProposal() {
+    const prop = instantProposal;
+    if (!prop) return;
+    if (prop.timer) {
+      clearTimeout(prop.timer);
+      prop.timer = null;
+    }
+    instantProposal = null;
+    const acceptedPeople = (prop.targets || []).filter((t) => prop.responses[t.id] === 'accepted');
+    if (acceptedPeople.length === 0) {
+      if (io) {
+        io.to('lobby').emit('tournament:instantProposalEnded', {
+          started: false,
+          message: '수락한 참가자가 없어 토너먼트가 취소되었습니다.',
+        });
+      }
+      await broadcastInstantUpdate();
+      return;
+    }
+    try {
+      const result = await startInstantTournamentWithPlayers(acceptedPeople);
+      if (io) {
+        io.to('lobby').emit('tournament:instantProposalEnded', {
+          started: true,
+          count: result.humanCount,
+          capacity: result.capacity,
+          message: `⚡ 토너먼트 ${result.capacity}강이 시작되었습니다! (수락 ${result.humanCount}명)`,
+        });
+      }
+    } catch (err) {
+      console.error('[InstantProposalStartError]', err);
+      await broadcastInstantUpdate();
+    }
+  }
+
   router.get('/instant/state', async (_req, res) => {
     try {
       res.json(await getInstantPublicPayload());
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/instant/propose', async (req, res) => {
+    try {
+      if (instantTournament.active) {
+        return res.status(400).json({ error: '이미 진행 중인 토너먼트가 있습니다.' });
+      }
+      if (instantProposal) {
+        return res.status(400).json({ error: '이미 토너먼트 참가 투표가 진행 중입니다.' });
+      }
+      const lobbyPeople = getLobbyConnectedPeople();
+      if (lobbyPeople.length === 0) {
+        return res.status(400).json({ error: '현재 접속 중인 플레이어가 없습니다.' });
+      }
+      const proposer = findCallerLobbyPerson(req, lobbyPeople);
+      if (!proposer) {
+        return res.status(401).json({ error: '로비에 접속한 플레이어만 제안할 수 있습니다.' });
+      }
+      if (!lobbyPeople.some((p) => p.id === proposer.id)) {
+        lobbyPeople.unshift(proposer);
+      }
+      const responses = { [proposer.id]: 'accepted' };
+      const prop = {
+        id: `prop-${Date.now()}`,
+        proposerId: proposer.id,
+        proposerName: proposer.name,
+        createdAt: Date.now(),
+        deadline: Date.now() + 30 * 1000,
+        targets: lobbyPeople,
+        responses,
+        timer: null,
+      };
+      instantProposal = prop;
+      const serialized = serializeInstantProposal(prop);
+      if (io) {
+        io.to('lobby').emit('tournament:instantProposal', serialized);
+      }
+      await broadcastInstantUpdate();
+
+      if (lobbyPeople.every((p) => Boolean(responses[p.id]))) {
+        prop.timer = setTimeout(() => { finalizeInstantProposal(); }, 250);
+      } else {
+        prop.timer = setTimeout(() => { finalizeInstantProposal(); }, 30 * 1000);
+      }
+      res.json({ ok: true, proposal: serialized });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/instant/propose/respond', async (req, res) => {
+    try {
+      if (!instantProposal) {
+        return res.status(400).json({ error: '현재 진행 중인 토너먼트 제안이 없습니다.' });
+      }
+      const { proposalId, decision } = req.body || {};
+      if (proposalId && instantProposal.id !== proposalId) {
+        return res.status(400).json({ error: '이미 종료된 제안입니다.' });
+      }
+      const lobbyPeople = getLobbyConnectedPeople();
+      const responder = findCallerLobbyPerson(req, lobbyPeople);
+      if (!responder) {
+        return res.status(401).json({ error: '응답자 정보를 확인할 수 없습니다.' });
+      }
+      if (!instantProposal.targets.some((t) => t.id === responder.id)) {
+        instantProposal.targets.push(responder);
+      }
+      instantProposal.responses[responder.id] = decision === 'accept' ? 'accepted' : 'declined';
+      const serialized = serializeInstantProposal(instantProposal);
+      if (io) {
+        io.to('lobby').emit('tournament:instantProposal', serialized);
+      }
+      await broadcastInstantUpdate();
+
+      const allAnswered = instantProposal.targets.every((t) => Boolean(instantProposal.responses[t.id]));
+      if (allAnswered) {
+        await finalizeInstantProposal();
+      }
+      res.json({ ok: true, proposal: serialized });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -1626,55 +1847,14 @@ function createTournamentRouter(io, gameManager) {
       if (lobbyPeople.length === 0) {
         return res.status(400).json({ error: '현재 대화방에 접속 중인 플레이어가 없습니다.' });
       }
-      if (instantNextRoundTimer) {
-        clearTimeout(instantNextRoundTimer);
-        instantNextRoundTimer = null;
+      if (instantProposal && instantProposal.timer) {
+        clearTimeout(instantProposal.timer);
       }
-      if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
-        gameManager.removeTournamentRoomsForRound(null, true);
-      }
-
-      const settingsDoc = await db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global');
-      const settings = { ...DEFAULT_SETTINGS, ...(settingsDoc || {}) };
-      const capacity = calcInstantCapacity(lobbyPeople.length);
-      const aiNeeded = Math.max(0, capacity - lobbyPeople.length);
-      const shuffledAI = [...AI_NAMES].sort(() => Math.random() - 0.5);
-      const aiParticipants = [];
-      for (let i = 0; i < aiNeeded; i++) {
-        const base = shuffledAI[i % shuffledAI.length];
-        const aiName = i < shuffledAI.length ? base : `${base} #${Math.floor(i / shuffledAI.length) + 1}`;
-        aiParticipants.push({
-          id: `inst-ai-${i + 1}`,
-          name: aiName,
-          nickname: aiName,
-          memberId: null,
-          isAI: true,
-        });
-      }
-
-      const participants = [...lobbyPeople, ...aiParticipants];
-      instantTournament.active = true;
-      instantTournament.id = `inst-${Date.now()}`;
-      instantTournament.title = `⚡ 토너먼트 (${capacity}강)`;
-      instantTournament.startedAt = new Date().toISOString();
-      instantTournament.finishedAt = null;
-      instantTournament.capacity = capacity;
-      instantTournament.humanCount = lobbyPeople.length;
-      instantTournament.aiCount = aiParticipants.length;
-      instantTournament.round1Games = Number(settings.round1Games || 4);
-      instantTournament.round2Games = Number(settings.round2Games || 4);
-      instantTournament.finalGames = Number(settings.finalGames || 1);
-      instantTournament.currentRound = 1;
-      instantTournament.participants = participants;
-      instantTournament.matches = [];
-      instantTournament.standings = computeInstantStandings(participants, []);
-      instantTournament.champion = null;
-
-      startInstantRound(1);
-      await broadcastInstantUpdate();
+      instantProposal = null;
+      const result = await startInstantTournamentWithPlayers(lobbyPeople);
       res.json({
         ok: true,
-        message: `⚡ 토너먼트 ${capacity}강이 시작되었습니다! (대화방 ${lobbyPeople.length}명 + AI ${aiParticipants.length}명)`,
+        message: `⚡ 토너먼트 ${result.capacity}강이 시작되었습니다! (대화방 ${result.humanCount}명 + AI ${result.aiCount}명)`,
         instant: await getInstantPublicPayload(),
       });
     } catch (err) {

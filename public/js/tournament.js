@@ -1301,15 +1301,28 @@ window.RummiTournament = (() => {
           }).join('')}
         </div>`;
 
+    const lobbyPreview = (instantState && instantState.lobbyPreview) || {};
+    const lobbyNames = Array.isArray(lobbyPreview.names) ? lobbyPreview.names : [];
+    const activeProposal = (instantState && instantState.proposal) || null;
+
     container.innerHTML = `
       <div class="space-y-4">
-        <div class="p-4 rounded-2xl bg-gradient-to-br from-[#132f63] to-[#0a1c3f] border border-cyan-400/50 space-y-2">
+        <div class="p-4 rounded-2xl bg-gradient-to-br from-[#132f63] to-[#0a1c3f] border border-cyan-400/50 space-y-2.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-sm sm:text-base font-black text-cyan-300">⚡ 실시간 토너먼트</span>
               ${statusBadge}
             </div>
-            ${inst.id ? `<span class="text-xs text-blue-100/85">참가 <b class="text-white">${inst.humanCount || 0}명</b> + AI <b class="text-cyan-200">${inst.aiCount || 0}명</b> · 1R ${inst.round1Games || 4} / 2R ${inst.round2Games || 4} / 결승 ${inst.finalGames || 1}세트</span>` : ''}
+            <div class="flex items-center gap-2 flex-wrap">
+              ${inst.id ? `<span class="text-xs text-blue-100/85">참가 <b class="text-white">${inst.humanCount || 0}명</b> + AI <b class="text-cyan-200">${inst.aiCount || 0}명</b> · 1R ${inst.round1Games || 4} / 2R ${inst.round2Games || 4} / 결승 ${inst.finalGames || 1}세트</span>` : ''}
+              ${!inst.active ? `<button id="btnTProposeInstant" type="button" ${activeProposal ? 'disabled' : ''} class="px-3.5 py-1.5 rounded-xl font-black text-xs shadow transition active:scale-95 ${activeProposal ? 'bg-slate-700 text-slate-300 cursor-not-allowed' : 'bg-gradient-to-r from-cyan-400 to-sky-400 hover:brightness-110 text-slate-950'}">${activeProposal ? '⏳ 참가 투표 진행중' : '🙋 토너먼트 제안하기'}</button>` : ''}
+            </div>
+          </div>
+          <div class="pt-2 border-t border-cyan-400/20 flex items-center gap-1.5 flex-wrap">
+            <span class="text-[11px] font-black text-cyan-200/90 shrink-0">👥 현재 접속중 (${lobbyNames.length}명):</span>
+            ${lobbyNames.length > 0
+              ? lobbyNames.map((n) => `<span class="px-2 py-0.5 rounded-full bg-slate-950/65 border border-cyan-400/35 text-cyan-100 text-[11px] font-bold">👤 ${esc(n)}</span>`).join('')
+              : '<span class="text-[11px] text-blue-200/65">접속 중인 플레이어가 없습니다.</span>'}
           </div>
           ${inst.champion ? `
             <div class="p-3 rounded-xl bg-amber-400/15 border border-amber-400/60 flex items-center justify-between gap-2 flex-wrap">
@@ -1391,6 +1404,23 @@ window.RummiTournament = (() => {
         ` : ''}
       </div>
     `;
+
+    document.getElementById('btnTProposeInstant')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const playerName = window.RummiGame && typeof window.RummiGame.getPlayerName === 'function' ? window.RummiGame.getPlayerName() : '';
+        const sessionId = sessionStorage.getItem('rummikub_session_id') || '';
+        await tFetch('/api/tournament/instant/propose', {
+          method: 'POST',
+          body: JSON.stringify({ playerName, sessionId }),
+        });
+        toast('🙋 모든 접속자에게 토너먼트 참가 제안을 보냈습니다!', 'success');
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+      }
+    });
 
     container.querySelectorAll('[data-inst-round]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1555,6 +1585,120 @@ window.RummiTournament = (() => {
     if (modal && !modal.classList.contains('hidden') && activeTab === 'instant') {
       renderActiveTab();
     }
+    if (payload && payload.proposal) {
+      onInstantProposal(payload.proposal);
+    }
+  }
+
+  let proposalCountdownTimer = null;
+  function getMyProposalKey(proposal) {
+    const member = window.RummiAuth ? window.RummiAuth.getMember() : null;
+    if (member && member.id) return `inst-u-${member.id}`;
+    const sid = sessionStorage.getItem('rummikub_session_id') || '';
+    if (sid && (proposal.targets || []).some((t) => t.id === `inst-g-${sid}`)) return `inst-g-${sid}`;
+    const myName = window.RummiGame && typeof window.RummiGame.getPlayerName === 'function' ? window.RummiGame.getPlayerName() : '';
+    const found = (proposal.targets || []).find((t) => String(t.name || '').trim().toLowerCase() === String(myName || '').trim().toLowerCase());
+    return found ? found.id : (sid ? `inst-g-${sid}` : '');
+  }
+
+  function closeInstantProposalPopup() {
+    if (proposalCountdownTimer) {
+      clearInterval(proposalCountdownTimer);
+      proposalCountdownTimer = null;
+    }
+    document.getElementById('instantProposalPopup')?.remove();
+  }
+
+  function onInstantProposal(proposal) {
+    if (!proposal || !proposal.id) return;
+    if (instantState) instantState.proposal = proposal;
+
+    let pop = document.getElementById('instantProposalPopup');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'instantProposalPopup';
+      pop.className = 'fixed inset-0 z-[115] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4';
+      document.body.appendChild(pop);
+    }
+
+    const myKey = getMyProposalKey(proposal);
+    const myResp = (proposal.responses && myKey) ? proposal.responses[myKey] : null;
+    const remSec = Math.max(0, Math.ceil((Number(proposal.deadline || Date.now()) - Date.now()) / 1000));
+
+    pop.innerHTML = `
+      <div class="w-full max-w-sm rounded-2xl bg-gradient-to-b from-[#143570] to-[#091c42] border-2 border-cyan-300 shadow-[0_18px_50px_rgba(0,0,0,0.85)] p-5 text-center space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/60 text-cyan-200 text-[11px] font-black">⚡ 실시간 토너먼트 제안</span>
+          <span id="instantProposalTimer" class="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-300 text-xs font-black tabular-nums">${remSec}초</span>
+        </div>
+        <div class="space-y-1">
+          <div class="text-base font-black text-white"><span class="text-amber-300">${esc(proposal.proposerName)}</span>님이 토너먼트를 제안했습니다!</div>
+          <div class="text-xs text-blue-100/85">모두 응답하거나 30초 후 수락한 플레이어로 자동 시작됩니다.</div>
+        </div>
+        <div class="px-3 py-2 rounded-xl bg-slate-950/55 border border-cyan-400/30 text-xs font-bold text-cyan-100 flex items-center justify-center gap-3">
+          <span>✅ 수락 <b class="text-emerald-300">${proposal.acceptedCount}</b></span>
+          <span>❌ 거절 <b class="text-rose-300">${proposal.declinedCount}</b></span>
+          <span>👥 대상 <b>${proposal.totalCount}명</b></span>
+        </div>
+        ${myResp ? `
+          <div class="py-2.5 px-3 rounded-xl font-black text-xs ${myResp === 'accepted' ? 'bg-emerald-500/20 border border-emerald-400/50 text-emerald-200' : 'bg-rose-500/20 border border-rose-400/50 text-rose-200'}">
+            ${myResp === 'accepted' ? '✅ 참가 수락 완료! 다른 플레이어 응답 대기 중...' : '❌ 참가를 거절했습니다.'}
+          </div>
+        ` : `
+          <div class="flex gap-2">
+            <button type="button" id="btnAcceptInstantProposal" class="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-emerald-300 to-emerald-500 hover:brightness-105 text-slate-950 font-black text-sm shadow-lg transition active:scale-95">✅ 참가 수락</button>
+            <button type="button" id="btnDeclineInstantProposal" class="flex-1 py-2.5 rounded-xl bg-rose-600/85 hover:bg-rose-500 text-white font-black text-sm shadow transition active:scale-95">❌ 거절</button>
+          </div>
+        `}
+      </div>
+    `;
+
+    const sendResponse = async (decision) => {
+      const aBtn = document.getElementById('btnAcceptInstantProposal');
+      const dBtn = document.getElementById('btnDeclineInstantProposal');
+      if (aBtn) aBtn.disabled = true;
+      if (dBtn) dBtn.disabled = true;
+      try {
+        const playerName = window.RummiGame && typeof window.RummiGame.getPlayerName === 'function' ? window.RummiGame.getPlayerName() : '';
+        const sessionId = sessionStorage.getItem('rummikub_session_id') || '';
+        const res = await tFetch('/api/tournament/instant/propose/respond', {
+          method: 'POST',
+          body: JSON.stringify({ proposalId: proposal.id, decision, playerName, sessionId }),
+        });
+        if (res && res.proposal) onInstantProposal(res.proposal);
+      } catch (err) {
+        toast(err.message, 'error');
+        if (aBtn) aBtn.disabled = false;
+        if (dBtn) dBtn.disabled = false;
+      }
+    };
+
+    document.getElementById('btnAcceptInstantProposal')?.addEventListener('click', () => sendResponse('accept'));
+    document.getElementById('btnDeclineInstantProposal')?.addEventListener('click', () => sendResponse('decline'));
+
+    if (proposalCountdownTimer) clearInterval(proposalCountdownTimer);
+    proposalCountdownTimer = setInterval(() => {
+      const tEl = document.getElementById('instantProposalTimer');
+      if (!tEl) {
+        clearInterval(proposalCountdownTimer);
+        proposalCountdownTimer = null;
+        return;
+      }
+      const left = Math.max(0, Math.ceil((Number(proposal.deadline || Date.now()) - Date.now()) / 1000));
+      tEl.textContent = `${left}초`;
+    }, 500);
+  }
+
+  function onInstantProposalEnded(payload) {
+    if (instantState) instantState.proposal = null;
+    closeInstantProposalPopup();
+    if (payload && payload.message) {
+      toast(payload.message, payload.started ? 'success' : 'info');
+    }
+    const modal = document.getElementById('tournamentModal');
+    if (modal && !modal.classList.contains('hidden') && activeTab === 'instant') {
+      renderActiveTab();
+    }
   }
 
   return {
@@ -1566,5 +1710,7 @@ window.RummiTournament = (() => {
     wireEvents,
     onSocketUpdate,
     onInstantUpdate,
+    onInstantProposal,
+    onInstantProposalEnded,
   };
 })();
