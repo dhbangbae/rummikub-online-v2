@@ -340,7 +340,7 @@ function attachGameHandlers(io, options = {}) {
       if (!room.isTournamentRoom) continue;
       if (isInstantFilter !== null && Boolean(room.tournamentMeta?.isInstant) !== Boolean(isInstantFilter)) continue;
       if (roundNum === null || room.tournamentMeta?.round === roundNum) {
-        closeRoomCompletely(room, isInstantFilter ? '즉석 토너먼트방이 초기화되었습니다.' : '관리자가 대진표를 초기화하여 토너먼트방이 종료되었습니다.');
+        closeRoomCompletely(room, isInstantFilter ? '토너먼트방이 초기화되었습니다.' : '관리자가 대회 대진표를 초기화하여 대회방이 종료되었습니다.');
       }
     }
   }

@@ -448,7 +448,7 @@
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <div class="font-black text-sm text-cyan-300 flex items-center gap-1.5">
-                <span>⚡ 즉석 토너먼트 (대화방 실시간)</span>
+                <span>⚡ 토너먼트 (대화방 실시간)</span>
                 ${inst.active ? `<span class="px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-400/60 text-emerald-300 text-[10px] font-black">${inst.capacity}강 진행중 · ${inst.currentRound === 3 ? '결승전' : `${inst.currentRound}라운드`}</span>` : ''}
               </div>
               <div class="text-[11px] text-blue-100/85 mt-0.5">
@@ -462,14 +462,14 @@
               ` : '<div class="text-[11px] text-rose-300/90 mt-1">현재 대화방(로비)에 접속 중인 플레이어가 없습니다.</div>'}
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <button id="btnAInstantStart" type="button" class="px-4 py-2 rounded-xl font-black bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow transition">⚡ 즉석 토너먼트 시작</button>
+              <button id="btnAInstantStart" type="button" class="px-4 py-2 rounded-xl font-black bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow transition">⚡ 토너먼트 시작</button>
               <button id="btnAInstantReset" type="button" class="px-3 py-2 rounded-xl font-bold bg-rose-900/75 hover:bg-rose-800 border border-rose-400/50 text-rose-100 transition">초기화</button>
             </div>
           </div>
 
           ${inst.champion ? `
             <div class="p-3 rounded-xl bg-amber-400/15 border border-amber-400/60 flex items-center justify-between gap-2 flex-wrap">
-              <div class="font-black text-amber-200 text-xs sm:text-sm">🏆 즉석 토너먼트 우승: <span class="text-white">${esc(inst.champion.name)}</span> (${inst.champion.wins}승 · ${inst.champion.score >= 0 ? `+${inst.champion.score}` : inst.champion.score}점)</div>
+              <div class="font-black text-amber-200 text-xs sm:text-sm">🏆 토너먼트 우승: <span class="text-white">${esc(inst.champion.name)}</span> (${inst.champion.wins}승 · ${inst.champion.score >= 0 ? `+${inst.champion.score}` : inst.champion.score}점)</div>
               <div class="text-[11px] text-amber-100/80">${inst.champion.opponents?.length ? `결승 상대: ${inst.champion.opponents.map((o) => esc(o)).join(', ')}` : ''}</div>
             </div>
           ` : ''}
@@ -512,7 +512,7 @@
               </div>
               <div class="rounded-xl bg-slate-950/60 border border-cyan-400/35 p-2.5 space-y-2 max-h-96 overflow-y-auto custom-scroll">
                 <div class="flex items-center justify-between">
-                  <div class="font-black text-[11px] text-cyan-200">🎲 즉석 토너먼트 테이블 현황</div>
+                  <div class="font-black text-[11px] text-cyan-200">🎲 토너먼트 테이블 현황</div>
                   <span class="text-[10px] text-cyan-200/70">클릭 시 세트별 상세 점수표</span>
                 </div>
                 ${instMatches.map((m) => {
@@ -595,7 +595,7 @@
 
           ${instHistory.length > 0 ? `
             <div class="pt-1 border-t border-cyan-400/20">
-              <div class="font-black text-[11px] text-cyan-200/90 mb-1.5">🏅 최근 즉석 토너먼트 결과</div>
+              <div class="font-black text-[11px] text-cyan-200/90 mb-1.5">🏅 최근 토너먼트 결과</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
                 ${instHistory.slice(0, 6).map((h) => `
                   <div class="px-2.5 py-1.5 rounded-lg bg-slate-950/60 border border-cyan-400/25 flex items-center justify-between gap-2">
@@ -611,14 +611,14 @@
         <div class="p-4 rounded-2xl ${s.tournamentActive ? 'bg-emerald-950/60 border-emerald-400/60' : 'bg-rose-950/45 border-rose-400/50'} border flex items-center justify-between gap-3 flex-wrap">
           <div>
             <div class="font-black text-sm ${s.tournamentActive ? 'text-emerald-300' : 'text-rose-200'}">
-              ${s.tournamentActive ? '🟢 토너먼트 활성화 상태' : '🔴 토너먼트 비활성화 상태'}
+              ${s.tournamentActive ? '🟢 대회 활성화 상태' : '🔴 대회 비활성화 상태'}
             </div>
-            <div class="text-[11px] text-blue-100/80 mt-0.5">Firebase 토너먼트 설정 및 대진·방 생성을 관리합니다.</div>
+            <div class="text-[11px] text-blue-100/80 mt-0.5">Firebase 대회 설정 및 대진·방 생성을 관리합니다.</div>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <button id="btnACopyTLink" type="button" class="px-3.5 py-2 rounded-xl font-black bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/60 text-amber-200">🔗 참가 링크 복사</button>
             <button id="btnAToggleTournament" class="px-4 py-2 rounded-xl font-black ${s.tournamentActive ? 'bg-rose-500 text-white' : 'bg-emerald-400 text-slate-950'}">
-              ${s.tournamentActive ? '토너먼트 비활성화' : '🏆 토너먼트 활성화'}
+              ${s.tournamentActive ? '대회 비활성화' : '🏆 대회 활성화'}
             </button>
           </div>
         </div>
@@ -626,7 +626,7 @@
         <!-- 대회 공지 편집 카드 -->
         <div class="p-4 rounded-2xl bg-[#0b2047] border border-amber-400/45 space-y-3">
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div class="font-black text-sm text-amber-300">📢 토너먼트 공지 편집 (토너먼트 메뉴 상단에 노출)</div>
+            <div class="font-black text-sm text-amber-300">📢 대회 공지 편집 (대회 메뉴 상단에 노출)</div>
             <div class="flex items-center gap-3 flex-wrap">
               <label class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-100 cursor-pointer select-none bg-slate-950/60 border border-amber-400/40 px-2.5 py-1.5 rounded-xl">
                 <input id="aNoticeShowPopup" type="checkbox" ${s.showPopup ? 'checked' : ''} class="w-4 h-4 accent-amber-400 rounded cursor-pointer" />
@@ -637,11 +637,11 @@
           </div>
           <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
             <div class="md:col-span-4">
-              <label class="text-[11px] font-bold text-blue-200">토너먼트 제목</label>
-              <input id="aNoticeTitle" type="text" value="${esc(s.popupTitle || '루미큐브 온라인 토너먼트')}" placeholder="예: 제1회 루미큐브 클럽 온라인 토너먼트" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold outline-none focus:border-amber-400" />
+              <label class="text-[11px] font-bold text-blue-200">대회 제목</label>
+              <input id="aNoticeTitle" type="text" value="${esc(s.popupTitle || '루미큐브 온라인 대회')}" placeholder="예: 제1회 루미큐브 클럽 온라인 대회" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold outline-none focus:border-amber-400" />
             </div>
             <div class="md:col-span-5">
-              <label class="text-[11px] font-bold text-blue-200">토너먼트 시작 일시 (설정 시각 자동 시작)</label>
+              <label class="text-[11px] font-bold text-blue-200">대회 시작 일시 (설정 시각 자동 시작)</label>
               <div class="flex items-center gap-1.5 mt-1">
                 <input id="aNoticeDateDay" type="date" value="${esc(schedDay)}" class="flex-1 min-w-[135px] px-2.5 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400 cursor-pointer" />
                 <select id="aNoticeDateHour" class="w-[72px] shrink-0 px-2 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400 cursor-pointer">${hourOpts}</select>
@@ -655,15 +655,15 @@
             </div>
           </div>
           <div>
-            <label class="text-[11px] font-bold text-blue-200">토너먼트 내용 / 안내사항</label>
-            <textarea id="aNoticeContent" rows="4" placeholder="토너먼트 진행 방식, 상품, 주의사항 등을 입력해 주세요..." class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs leading-relaxed outline-none focus:border-amber-400">${esc(s.popupContent || '')}</textarea>
+            <label class="text-[11px] font-bold text-blue-200">대회 내용 / 안내사항</label>
+            <textarea id="aNoticeContent" rows="4" placeholder="대회 진행 방식, 상품, 주의사항 등을 입력해 주세요..." class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white text-xs leading-relaxed outline-none focus:border-amber-400">${esc(s.popupContent || '')}</textarea>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <!-- 수동 추가 & 신청자 관리 -->
           <div class="p-4 rounded-2xl bg-[#0b2047] border border-blue-400/35 space-y-3">
-            <div class="font-black text-sm text-amber-300">👥 토너먼트 참가자 관리 (확정 ${accepted.length} / 보류 ${held.length}${pending.length > 0 ? ` / 대기 ${pending.length}` : ''})</div>
+            <div class="font-black text-sm text-amber-300">👥 대회 참가자 관리 (확정 ${accepted.length} / 보류 ${held.length}${pending.length > 0 ? ` / 대기 ${pending.length}` : ''})</div>
             <div class="flex gap-2">
               <select id="aManualMemberSelect" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950/80 border border-blue-500/40 text-white font-bold text-xs outline-none focus:border-amber-400 cursor-pointer">
                 <option value="">-- 가입 회원 중 추가할 참가자 선택 --</option>
@@ -756,17 +756,17 @@
               <div><label class="text-[10px] text-blue-200">2R 세트</label><input id="aR2" type="number" value="${s.round2Games || 4}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-blue-500/40 text-white font-bold" /></div>
               <div><label class="text-[10px] text-blue-200">결승 세트</label><input id="aFin" type="number" value="${s.finalGames || 1}" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950/80 border border-blue-500/40 text-white font-bold" /></div>
             </div>
-            <button id="btnASaveTSettings" class="w-full py-2 rounded-xl bg-sky-500 text-slate-950 font-black">토너먼트 설정 저장</button>
+            <button id="btnASaveTSettings" class="w-full py-2 rounded-xl bg-sky-500 text-slate-950 font-black">대회 설정 저장</button>
             <div class="grid grid-cols-2 gap-2 pt-2 border-t border-blue-500/25">
               <button id="btnAResetMatches" class="py-2 rounded-xl bg-rose-900/70 text-rose-100 font-bold">대진 초기화</button>
-              <button id="btnAResetAll" class="py-2 rounded-xl bg-rose-600 text-white font-black">토너먼트 전체초기화</button>
+              <button id="btnAResetAll" class="py-2 rounded-xl bg-rose-600 text-white font-black">대회 전체초기화</button>
             </div>
           </div>
         </div>
 
-        <!-- 관리자용 실시간 토너먼트 순위표 -->
+        <!-- 관리자용 실시간 대회 순위표 -->
         <div class="p-4 rounded-2xl bg-[#0b2047] border border-amber-400/40 space-y-3">
-          <div class="font-black text-sm text-amber-300">🏅 토너먼트 순위표</div>
+          <div class="font-black text-sm text-amber-300">🏅 대회 순위표</div>
           <div class="grid grid-cols-1 ${hasAdminFinals ? 'lg:grid-cols-2' : ''} gap-3">
             ${hasAdminFinals ? renderAdminRankCard('🏆 결승전 최종 순위', adminFinalRankings, 'border-amber-400/55') : ''}
             ${renderAdminRankCard('📊 예선 종합 순위 (1~2라운드)', adminPrelimRankings, 'border-blue-500/35')}
@@ -781,7 +781,7 @@
           return `
             <div class="p-4 rounded-2xl bg-[#0b2047] border border-amber-400/45 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
-                <div class="font-black text-sm text-amber-300">🏛️ 토너먼트 명예의 전당 관리 (${hofItems.length}건)</div>
+                <div class="font-black text-sm text-amber-300">🏛️ 대회 명예의 전당 관리 (${hofItems.length}건)</div>
                 <span class="text-[11px] text-blue-200/70">삭제 시 사용자 명예의 전당에서도 즉시 제거됩니다.</span>
               </div>
               ${hofItems.length === 0
@@ -930,7 +930,7 @@
         }
         showToast(`🔗 참가 링크 복사 완료! (${shareUrl})`);
       } catch (_e) {
-        window.prompt('토너먼트 참가 링크를 복사하세요:', shareUrl);
+        window.prompt('대회 참가 링크를 복사하세요:', shareUrl);
       }
     });
 
@@ -945,19 +945,19 @@
     });
 
     document.getElementById('btnAInstantStart')?.addEventListener('click', async () => {
-      if (!confirm('현재 대화방 접속자 기준으로 즉석 토너먼트를 바로 시작하시겠습니까?')) return;
+      if (!confirm('현재 대화방 접속자 기준으로 토너먼트를 바로 시작하시겠습니까?')) return;
       try {
         const res = await api('/api/tournament/admin/instant/start', { method: 'POST' });
-        showToast(res.message || '즉석 토너먼트가 시작되었습니다!');
+        showToast(res.message || '토너먼트가 시작되었습니다!');
         loadAllData();
       } catch (err) { showToast(err.message, true); }
     });
 
     document.getElementById('btnAInstantReset')?.addEventListener('click', async () => {
-      if (!confirm('진행 중인 즉석 토너먼트와 게임방을 초기화하시겠습니까?')) return;
+      if (!confirm('진행 중인 토너먼트와 게임방을 초기화하시겠습니까?')) return;
       try {
         await api('/api/tournament/admin/instant/reset', { method: 'POST' });
-        showToast('즉석 토너먼트가 초기화되었습니다.');
+        showToast('토너먼트가 초기화되었습니다.');
         loadAllData();
       } catch (err) { showToast(err.message, true); }
     });
@@ -965,7 +965,7 @@
     document.getElementById('btnAToggleTournament')?.addEventListener('click', async () => {
       try {
         await api('/api/tournament/admin/settings', { method: 'PUT', body: JSON.stringify({ tournamentActive: !s.tournamentActive }) });
-        showToast(!s.tournamentActive ? '토너먼트가 활성화되었습니다.' : '토너먼트가 비활성화되었습니다.');
+        showToast(!s.tournamentActive ? '대회가 활성화되었습니다.' : '대회가 비활성화되었습니다.');
         loadAllData();
       } catch (err) { showToast(err.message, true); }
     });
@@ -1032,7 +1032,7 @@
       } catch (err) { showToast(err.message, true); }
     }));
 
-    const saveTournamentSettingsAndNotice = async (msg = '토너먼트 설정 및 공지 저장 완료!') => {
+    const saveTournamentSettingsAndNotice = async (msg = '대회 설정 및 공지 저장 완료!') => {
       try {
         const dayVal = (document.getElementById('aNoticeDateDay')?.value || '').trim();
         const hourVal = (document.getElementById('aNoticeDateHour')?.value || '20').padStart(2, '0');
@@ -1082,8 +1082,8 @@
       catch (err) { showToast(err.message, true); }
     });
     document.getElementById('btnAResetAll')?.addEventListener('click', async () => {
-      if (!confirm('토너먼트 신청자와 대진표를 모두 삭제하시겠습니까?')) return;
-      try { await api('/api/tournament/admin/reset/all', { method: 'POST' }); showToast('토너먼트 전체 초기화 완료'); loadAllData(); }
+      if (!confirm('대회 신청자와 대진표를 모두 삭제하시겠습니까?')) return;
+      try { await api('/api/tournament/admin/reset/all', { method: 'POST' }); showToast('대회 전체 초기화 완료'); loadAllData(); }
       catch (err) { showToast(err.message, true); }
     });
 

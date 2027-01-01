@@ -331,7 +331,7 @@
           </div>
           <div class="p-2.5 rounded-xl bg-slate-950/55 border border-blue-500/30 text-[11px] text-blue-200/80 leading-relaxed">
             💡 게스트로도 일반 게임방 참여 및 관전이 가능합니다.<br/>
-            <span class="text-amber-200/85">(※ 랭킹·포인트·골드·챌린지·토너먼트 참가신청은 회원 전용입니다)</span>
+            <span class="text-amber-200/85">(※ 랭킹·포인트·골드·챌린지·대회 참가신청은 회원 전용입니다)</span>
           </div>
           <button id="btnEnterLobby" type="button" class="w-full py-3 rounded-xl bg-gradient-to-b from-sky-300 to-sky-500 hover:from-sky-200 hover:to-sky-400 text-slate-950 font-black text-sm shadow-xl transition active:scale-[0.99]">🚀 게스트로 입장하기</button>
         </div>
@@ -371,7 +371,7 @@
         <div class="flex items-center gap-1.5 lg:gap-2.5 shrink-0 flex-wrap">
           <button id="btnOpenLeaderboard" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-blue-950/80 hover:bg-blue-900 border border-amber-400/45 text-amber-200 font-medium text-xs shadow transition active:scale-95">🏅 랭킹·기록</button>
           <button id="btnOpenChallengeFromLobby" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-gradient-to-r from-[#00704A] to-emerald-600 hover:from-[#008256] hover:to-emerald-500 border border-emerald-300/60 text-white font-medium text-xs shadow transition active:scale-95">☕ 챌린지</button>
-          <button id="btnOpenTournamentFromLobby" type="button" class="hidden lobby-action-btn px-2.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 border border-violet-300/60 text-white font-medium text-xs shadow transition active:scale-95">🏆 토너먼트</button>
+          <button id="btnOpenTournamentFromLobby" type="button" class="hidden lobby-action-btn px-2.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 border border-violet-300/60 text-white font-medium text-xs shadow transition active:scale-95">🏆 토너먼트·대회</button>
           <button id="btnOpenGameMenu" type="button" class="lobby-action-btn px-3.5 py-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-medium text-xs sm:text-sm shadow-lg transition active:scale-95 flex items-center gap-1.5">
             <span>🎮</span><span>게임하기</span><span id="openRoomsCountBadge" class="hidden px-1.5 py-0.5 rounded-full bg-slate-950/85 text-amber-300 text-[10px] font-medium leading-none">0</span>
           </button>
@@ -651,7 +651,7 @@
       <div class="px-4 py-3 bg-gradient-to-b from-[#17468f] to-[#0b2759] border-b border-blue-400/35 flex items-center justify-between gap-2 shrink-0 flex-wrap">
         <div class="flex items-center gap-2">
           <span class="text-lg">🏆</span>
-          <h2 class="text-base sm:text-lg font-black text-white">루미큐브 토너먼트</h2>
+          <h2 class="text-base sm:text-lg font-black text-white">루미큐브 토너먼트 · 대회</h2>
         </div>
         <div class="flex items-center gap-1.5">
           <button id="btnCopyTournamentLink" type="button" class="px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/60 text-xs font-black text-amber-200 transition">🔗 참가 링크 복사</button>
@@ -659,10 +659,10 @@
         </div>
       </div>
       <div id="tournamentTabBar" class="px-4 py-2 bg-slate-950/40 border-b border-blue-400/25 flex items-center gap-1.5 overflow-x-auto shrink-0">
-        <button id="tTabBtn_apply" type="button">참가신청</button>
-        <button id="tTabBtn_bracket" type="button">대진표 / 게임방</button>
-        <button id="tTabBtn_rank" type="button">순위표</button>
-        <button id="tTabBtn_instant" type="button">⚡ 즉석 토너먼트</button>
+        <button id="tTabBtn_apply" type="button">대회 신청</button>
+        <button id="tTabBtn_bracket" type="button">대회 대진표</button>
+        <button id="tTabBtn_rank" type="button">대회 순위표</button>
+        <button id="tTabBtn_instant" type="button">⚡ 토너먼트</button>
       </div>
       <div id="tournamentModalBody" class="flex-1 min-h-0 overflow-y-auto custom-scroll p-4"></div>
     </div>
@@ -674,7 +674,7 @@
       <div class="text-3xl">🏆</div>
       <div id="tournamentIntroPopupBody"></div>
       <div class="flex gap-2">
-        <button id="btnGoTournamentFromPopup" type="button" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-400 hover:to-violet-400 text-white font-black text-sm shadow">🏆 토너먼트 보기</button>
+        <button id="btnGoTournamentFromPopup" type="button" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-400 hover:to-violet-400 text-white font-black text-sm shadow">🏆 대회 보기</button>
         <button id="btnCloseIntroPopup" type="button" class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm">확인</button>
       </div>
       <label class="inline-flex items-center gap-1.5 text-xs text-blue-200/80 cursor-pointer">

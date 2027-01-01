@@ -1162,7 +1162,7 @@ function createTournamentRouter(io, gameManager) {
   const instantTournament = {
     active: false,
     id: null,
-    title: '⚡ 즉석 토너먼트',
+    title: '⚡ 토너먼트',
     startedAt: null,
     finishedAt: null,
     capacity: 8,
@@ -1351,7 +1351,7 @@ function createTournamentRouter(io, gameManager) {
       .slice(0, limit)
       .map((h) => ({
         id: h.id,
-        title: h.title || '⚡ 즉석 토너먼트',
+        title: h.title || '⚡ 토너먼트',
         capacity: Number(h.capacity || 8),
         humanCount: Number(h.humanCount || 0),
         aiCount: Number(h.aiCount || 0),
@@ -1474,10 +1474,10 @@ function createTournamentRouter(io, gameManager) {
     }
     if (gameManager && typeof gameManager.pushLobbySystemMessage === 'function') {
       const msg = roundNum === 1
-        ? `⚡🏆 [즉석 토너먼트 ${instantTournament.capacity}강]이 시작되었습니다! (${instantTournament.humanCount}명 + AI ${instantTournament.aiCount}명) 열린 게임방에서 입장해 주세요!`
+        ? `⚡🏆 [토너먼트 ${instantTournament.capacity}강]이 시작되었습니다! (${instantTournament.humanCount}명 + AI ${instantTournament.aiCount}명) 열린 게임방에서 입장해 주세요!`
         : roundNum === 2
-          ? `⚡🎉 [즉석 토너먼트] 2라운드 대진이 자동으로 시작되었습니다!`
-          : `⚡🔥 [즉석 토너먼트] 결승전 TOP4 대진이 자동으로 시작되었습니다!`;
+          ? `⚡🎉 [토너먼트] 2라운드 대진이 자동으로 시작되었습니다!`
+          : `⚡🔥 [토너먼트] 결승전 TOP4 대진이 자동으로 시작되었습니다!`;
       gameManager.pushLobbySystemMessage(msg);
     }
     return created;
@@ -1587,7 +1587,7 @@ function createTournamentRouter(io, gameManager) {
 
           if (champ) {
             if (!champ.isAI && champ.memberId) {
-              await awardTournamentChampionGold(champ.memberId, '즉석 토너먼트 우승 보너스');
+              await awardTournamentChampionGold(champ.memberId, '토너먼트 우승 보너스');
             }
             await db.createDoc(COLLECTIONS.TOURNAMENT_HISTORY, {
               type: 'instant_result',
@@ -1602,7 +1602,7 @@ function createTournamentRouter(io, gameManager) {
               finishedAt,
             }).catch(() => {});
             if (gameManager && typeof gameManager.pushLobbySystemMessage === 'function') {
-              gameManager.pushLobbySystemMessage(`⚡🏆 [즉석 토너먼트 ${instantTournament.capacity}강] 최종 우승: [${champ.name}]님! 축하합니다! 🎊`);
+              gameManager.pushLobbySystemMessage(`⚡🏆 [토너먼트 ${instantTournament.capacity}강] 최종 우승: [${champ.name}]님! 축하합니다! 🎊`);
             }
           }
         }
@@ -1655,7 +1655,7 @@ function createTournamentRouter(io, gameManager) {
       const participants = [...lobbyPeople, ...aiParticipants];
       instantTournament.active = true;
       instantTournament.id = `inst-${Date.now()}`;
-      instantTournament.title = `⚡ 즉석 토너먼트 (${capacity}강)`;
+      instantTournament.title = `⚡ 토너먼트 (${capacity}강)`;
       instantTournament.startedAt = new Date().toISOString();
       instantTournament.finishedAt = null;
       instantTournament.capacity = capacity;
@@ -1674,7 +1674,7 @@ function createTournamentRouter(io, gameManager) {
       await broadcastInstantUpdate();
       res.json({
         ok: true,
-        message: `⚡ 즉석 토너먼트 ${capacity}강이 시작되었습니다! (대화방 ${lobbyPeople.length}명 + AI ${aiParticipants.length}명)`,
+        message: `⚡ 토너먼트 ${capacity}강이 시작되었습니다! (대화방 ${lobbyPeople.length}명 + AI ${aiParticipants.length}명)`,
         instant: await getInstantPublicPayload(),
       });
     } catch (err) {
@@ -1700,7 +1700,7 @@ function createTournamentRouter(io, gameManager) {
       instantTournament.champion = null;
       await db.deleteDocsByField(COLLECTIONS.TOURNAMENT_HISTORY, 'type', 'instant_result');
       await broadcastInstantUpdate();
-      res.json({ ok: true, message: '즉석 토너먼트 및 최근 결과가 모두 초기화되었습니다.' });
+      res.json({ ok: true, message: '토너먼트 및 최근 결과가 모두 초기화되었습니다.' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
