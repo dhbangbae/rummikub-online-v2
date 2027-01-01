@@ -104,7 +104,7 @@ window.RummiTournament = (() => {
   function syncTournamentButtonVisibility(active) {
     const btn = document.getElementById('btnOpenTournamentFromLobby');
     if (btn) btn.classList.toggle('hidden', !active);
-    if (!active && !isAdmin) {
+    if (!active && !isAdmin && activeTab !== 'instant') {
       const modal = document.getElementById('tournamentModal');
       if (modal && !modal.classList.contains('hidden')) {
         modal.classList.add('hidden');
@@ -215,10 +215,18 @@ window.RummiTournament = (() => {
   }
 
   function updateTabButtons() {
+    const isInstantMode = activeTab === 'instant';
     const tabBar = document.getElementById('tournamentTabBar');
-    if (tabBar) tabBar.classList.remove('hidden');
+    if (tabBar) tabBar.classList.toggle('hidden', isInstantMode);
 
-    ['apply', 'bracket', 'rank', 'instant'].forEach((t) => {
+    const iconEl = document.getElementById('tournamentModalIcon');
+    const titleEl = document.getElementById('tournamentModalTitle');
+    const copyBtn = document.getElementById('btnCopyTournamentLink');
+    if (iconEl) iconEl.textContent = isInstantMode ? '⚡' : '🏆';
+    if (titleEl) titleEl.textContent = isInstantMode ? '루미큐브 토너먼트' : '루미큐브 대회';
+    if (copyBtn) copyBtn.classList.toggle('hidden', isInstantMode);
+
+    ['apply', 'bracket', 'rank'].forEach((t) => {
       const btn = document.getElementById(`tTabBtn_${t}`);
       if (!btn) return;
       btn.className = t === activeTab
@@ -1477,6 +1485,7 @@ window.RummiTournament = (() => {
   function wireEvents() {
     detectTournamentDeepLink();
     document.getElementById('btnOpenTournamentFromAuth')?.addEventListener('click', () => openModal('apply'));
+    document.getElementById('btnOpenInstantTournamentFromLobby')?.addEventListener('click', () => openModal('instant'));
     document.getElementById('btnOpenTournamentFromLobby')?.addEventListener('click', () => openModal('apply'));
     document.getElementById('btnCloseTournamentModal')?.addEventListener('click', closeModal);
     document.getElementById('btnCopyTournamentLink')?.addEventListener('click', copyTournamentInviteLink);
