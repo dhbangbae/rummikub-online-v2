@@ -1203,8 +1203,8 @@ function createTournamentRouter(io, gameManager) {
     };
   }
 
-  function findCallerLobbyPerson(req, lobbyPeople) {
-    const member = authService ? authService.getMemberFromAuthHeader(req.headers.authorization) : null;
+  async function findCallerLobbyPerson(req, lobbyPeople) {
+    const member = await getRequestMember(req);
     if (member) {
       const byMember = lobbyPeople.find((p) => p.memberId && p.memberId === member.id);
       if (byMember) return byMember;
@@ -1771,7 +1771,7 @@ function createTournamentRouter(io, gameManager) {
       if (lobbyPeople.length === 0) {
         return res.status(400).json({ error: '현재 접속 중인 플레이어가 없습니다.' });
       }
-      const proposer = findCallerLobbyPerson(req, lobbyPeople);
+      const proposer = await findCallerLobbyPerson(req, lobbyPeople);
       if (!proposer) {
         return res.status(401).json({ error: '로비에 접속한 플레이어만 제안할 수 있습니다.' });
       }
@@ -1817,7 +1817,7 @@ function createTournamentRouter(io, gameManager) {
         return res.status(400).json({ error: '이미 종료된 제안입니다.' });
       }
       const lobbyPeople = getLobbyConnectedPeople();
-      const responder = findCallerLobbyPerson(req, lobbyPeople);
+      const responder = await findCallerLobbyPerson(req, lobbyPeople);
       if (!responder) {
         return res.status(401).json({ error: '응답자 정보를 확인할 수 없습니다.' });
       }
