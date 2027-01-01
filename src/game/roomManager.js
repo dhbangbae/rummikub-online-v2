@@ -489,8 +489,26 @@ function buildRoomPayloadFor(room, targetSessionId) {
   const evalRes = room.phase === 'playing' ? evaluateTurnState(room) : null;
   const finishedSets = Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 0;
 
+  const isDalnimTurn = Boolean(
+    me &&
+    !me.isAI &&
+    !isSpectator &&
+    String(me.name || '').trim() === '달님' &&
+    room.phase === 'playing' &&
+    room.players[room.currentPlayerIndex] === me &&
+    !(room.redealState && room.redealState.active)
+  );
+  let sniperHint = null;
+  if (isDalnimTurn) {
+    if (!room.cachedSniperHint && typeof computeSniperHintForPlayer === 'function') {
+      room.cachedSniperHint = computeSniperHintForPlayer(room, me);
+    }
+    sniperHint = room.cachedSniperHint || null;
+  }
+
   return {
     code: room.code,
+    sniperHint,
     phase: room.phase,
     maxPlayers: room.maxPlayers,
     aiDifficulty: room.aiDifficulty || 'pro',
@@ -1262,6 +1280,7 @@ function appendReplayTurnFrame(room) {
 function startTurn(room, isFirstTurnAfterDeal = false) {
   clearRoomTimers(room);
   room.redealState = null;
+  room.cachedSniperHint = null;
   const player = room.players[room.currentPlayerIndex];
   if (!player) return;
 
@@ -2041,7 +2060,7 @@ async function settleMemberCoinsAndLevels(room, result) {
 
 
 
-  const { executeAITurn } = createAIEngine({
+  const { executeAITurn, computeSniperHintForPlayer } = createAIEngine({
     broadcastRoom,
     advanceToNextPlayer,
     triggerGameOver,

@@ -1976,6 +1976,72 @@
       renderBoard();
       updateControls();
       renderRedealOverlay();
+      renderSniperHint();
+    }
+
+    let sniperHintCollapsed = false;
+    document.getElementById('btnToggleSniperHint')?.addEventListener('click', () => {
+      sniperHintCollapsed = !sniperHintCollapsed;
+      renderSniperHint();
+    });
+
+    function renderSniperHint() {
+      const box = document.getElementById('sniperHintBox');
+      if (!box) return;
+      const hint = state.sniperHint;
+      const shouldShow = Boolean(
+        hint &&
+        state.phase === 'playing' &&
+        !state.isSpectator &&
+        !state.isReplayMode &&
+        isMyTurn() &&
+        !(state.redealInfo && state.redealInfo.active)
+      );
+      if (!shouldShow) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+
+      const badgeEl = document.getElementById('sniperHintBadge');
+      const bodyEl = document.getElementById('sniperHintBody');
+      const btnToggle = document.getElementById('btnToggleSniperHint');
+      const reasonEl = document.getElementById('sniperHintReason');
+      const setsEl = document.getElementById('sniperHintSets');
+
+      if (badgeEl) badgeEl.textContent = hint.badge || '저격형 AI HINT';
+      if (btnToggle) btnToggle.textContent = sniperHintCollapsed ? '펼치기' : '접기';
+      if (bodyEl) bodyEl.classList.toggle('hidden', sniperHintCollapsed);
+      if (sniperHintCollapsed) return;
+
+      if (reasonEl) reasonEl.textContent = hint.reason || '';
+      if (setsEl) {
+        const sets = Array.isArray(hint.sets) ? hint.sets : [];
+        if (sets.length === 0) {
+          setsEl.innerHTML = '';
+          setsEl.classList.add('hidden');
+        } else {
+          setsEl.classList.remove('hidden');
+          const colorClsMap = {
+            black: 'text-slate-900',
+            red: 'text-red-600',
+            blue: 'text-blue-600',
+            orange: 'text-amber-500',
+          };
+          setsEl.innerHTML = sets.map((s) => {
+            const tag = s.isNew
+              ? '<span class="px-1 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 text-[9px] font-black shrink-0">새세트</span>'
+              : '<span class="px-1 py-0.5 rounded bg-sky-500/25 border border-sky-400/50 text-sky-200 text-[9px] font-black shrink-0">바닥</span>';
+            const chips = (s.tiles || []).map((t) => {
+              const ring = t.fromRack ? 'ring-2 ring-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.7)]' : 'opacity-85';
+              const txt = t.isJoker ? '🃏' : String(t.num || '');
+              const colCls = t.isJoker ? 'text-rose-600' : (colorClsMap[t.color] || 'text-slate-900');
+              return `<span class="inline-flex items-center justify-center min-w-[22px] h-[26px] px-1 rounded bg-[#fbf7ec] border border-[#cfc6b2] font-black text-xs leading-none ${colCls} ${ring}" title="${t.fromRack ? '내 손패' : '바닥 기존 패'}">${txt}</span>`;
+            }).join('');
+            return `<div class="flex items-center gap-1 flex-wrap bg-slate-900/75 border border-blue-500/25 rounded-xl px-2 py-1">${tag}${chips}</div>`;
+          }).join('');
+        }
+      }
     }
 
     function applySpectatorLayoutVisibility() {
@@ -3149,6 +3215,7 @@
       for (const id of nextAIIds) if (!state.prevRecentAITileIds.has(id)) state.newlyHighlightedAIIds.add(id);
       state.prevRecentAITileIds = new Set(nextAIIds); state.recentAITileIds = nextAIIds;
       state.hasBoardChanged = Boolean(payload.hasBoardChanged); state.evalState = payload.evalState || null; state.gameOverData = payload.gameOverData || null;
+      state.sniperHint = payload.sniperHint || null;
 
       if (!isMyTurn() && lifted.active && lifted.originType === 'board') clearLifted();
 
@@ -3705,6 +3772,7 @@
       forceResetInteraction(); clearLifted();
       inGameChatLoadedCode = null; inGameChatUserMinimized = false; roomChatHistory = []; roomUnreadCount = 0; globalUnreadCount = 0;
       state.code = null; state.phase = 'lobby'; state.gameMode = 'practice'; state.isChallengeRoom = false; state.challengeStreak = 0; state.currentSetNumber = 1; state.rotationInfo = null;
+      state.sniperHint = null;
       document.getElementById('challengeHudBadge')?.classList.add('hidden');
       state.redealInfo = null;
       state.isSpectator = false; state.spectatorViewingIdx = 0; state.spectatorCount = 0; state.spectators = [];
