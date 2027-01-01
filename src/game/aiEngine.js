@@ -764,11 +764,47 @@ function countExtractableBoardJokers(board, timeBudgetMs = 20) {
   return 1;
 }
 
-function isNewJokerHighStealRisk(room, ai, nextBoard, seenCountsAfter) {
-  if (countBoardJokers(nextBoard) <= countBoardJokers(room.board)) return false;
+function hasDetachableBoardReplacement(groups, targetGroup, repTypesSet) {
+  for (const g of groups) {
+    if (g === targetGroup || !g.tiles || g.tiles.length < 4) continue;
+    const check = validateSet(g.tiles);
+    if (!check.valid) continue;
+    for (let i = 0; i < g.tiles.length; i++) {
+      const t = g.tiles[i];
+      if (t.isJoker) continue;
+      const tp = tileToType(t);
+      if (!repTypesSet.has(tp)) continue;
+      if (check.type === 'group') return true;
+      if (check.type === 'run') {
+        const left = g.tiles.slice(0, i);
+        const right = g.tiles.slice(i + 1);
+        const leftOk = left.length === 0 || validateSet(left).valid;
+        const rightOk = right.length === 0 || validateSet(right).valid;
+        if (leftOk && rightOk) return true;
+      }
+    }
+  }
+  return false;
+}
 
-  const anyMeldedOpp = room.players.some((p) => p.sessionId !== ai.sessionId && p.hasMelded);
-  if (!anyMeldedOpp) return false;
+function analyzeNewJokerStealRisk(room, ai, nextBoard, seenCountsAfter, curExtractable = null) {
+  const prevJokers = countBoardJokers(room.board);
+  const nextJokers = countBoardJokers(nextBoard);
+  if (nextJokers <= prevJokers) {
+    return {
+      addedJoker: false,
+      hardStealable: false,
+      unseenRepCopiesMax: 0,
+    };
+  }
+
+  const baseExtractable = typeof curExtractable === 'number'
+    ? curExtractable
+    : countExtractableBoardJokers(room.board, 24);
+  const nextExtractable = countExtractableBoardJokers(nextBoard, 30);
+  let freelyDetachable = false;
+  let boardSwapStealable = false;
+  let unseenRepCopiesMax = 0;
 
   const curJokerSigs = new Set(
     getBoardGroups(room.board)
@@ -781,16 +817,51 @@ function isNewJokerHighStealRisk(room, ai, nextBoard, seenCountsAfter) {
     if (!g.tiles.some((t) => t.isJoker)) continue;
     const sig = g.tiles.map((t) => t.id).sort((a, b) => a - b).join(',');
     if (curJokerSigs.has(sig)) continue;
-    if (isJokerFreelyDetachableInSet(g.tiles)) return true;
+
+    if (isJokerFreelyDetachableInSet(g.tiles)) {
+      freelyDetachable = true;
+    }
 
     const reps = getDirectJokerReplacementTypes(g.tiles);
+    if (reps.length > 0 && hasDetachableBoardReplacement(nextGroups, g, new Set(reps))) {
+      boardSwapStealable = true;
+    }
+
     let unseenRepCopies = 0;
     for (const tp of reps) {
       unseenRepCopies += Math.max(0, 2 - seenCountsAfter[tp]);
     }
-    if (unseenRepCopies >= 2) return true;
+    if (unseenRepCopies > unseenRepCopiesMax) {
+      unseenRepCopiesMax = unseenRepCopies;
+    }
   }
-  return false;
+
+  const extractableByRepartition = nextExtractable > baseExtractable;
+  return {
+    addedJoker: true,
+    freelyDetachable,
+    boardSwapStealable,
+    extractableByRepartition,
+    hardStealable: freelyDetachable || boardSwapStealable || extractableByRepartition,
+    unseenRepCopiesMax,
+  };
+}
+
+function isNewJokerHighStealRisk(room, ai, nextBoard, seenCountsAfter, allowSingleUnseenInFinal = false) {
+  if (countBoardJokers(nextBoard) <= countBoardJokers(room.board)) return false;
+
+  const risk = analyzeNewJokerStealRisk(room, ai, nextBoard, seenCountsAfter);
+  if (risk.hardStealable) return true;
+
+  const anyMeldedOpp = room.players.some((p) => p.sessionId !== ai.sessionId && p.hasMelded);
+  if (!anyMeldedOpp) {
+    return risk.unseenRepCopiesMax >= 2;
+  }
+
+  if (allowSingleUnseenInFinal) {
+    return risk.unseenRepCopiesMax >= 2;
+  }
+  return risk.unseenRepCopiesMax >= 1;
 }
 
 function calcRackKeepSynergy(remOpt, allowJokerDump = false) {
@@ -814,7 +885,7 @@ function calcRackKeepSynergy(remOpt, allowJokerDump = false) {
     if (distinctColors === 2) score += 22;
     else if (distinctColors >= 3) score += 65;
   }
-  score += remOpt[JOKER_TYPE] * (allowJokerDump ? -300 : 280);
+  score += remOpt[JOKER_TYPE] * (allowJokerDump ? -300 : 380);
   return score;
 }
 
@@ -2673,21 +2744,23 @@ function randomBetween(minMs, maxMs) {
 }
 
 function computeThinkingDelayMs({ isWin, recombined, stepCount, isDrawOrPass }) {
-  if (isDrawOrPass) return randomBetween(1300, 2700);
-  if (isWin && (recombined || stepCount >= 5)) return randomBetween(2800, 4400);
-  if (recombined && stepCount >= 7) return randomBetween(2600, 4200);
-  if (recombined) return randomBetween(1900, 3200);
-  if (stepCount <= 2) return randomBetween(1100, 2100);
-  return randomBetween(1400, 2500);
+  if (isDrawOrPass) return randomBetween(1250, 2550);
+  if (isWin && (recombined || stepCount >= 5)) return randomBetween(2700, 4300);
+  if (recombined && stepCount >= 7) return randomBetween(2600, 4300);
+  if (recombined) return randomBetween(2050, 3550);
+  if (stepCount === 1) return randomBetween(950, 1750);
+  if (stepCount <= 3) return randomBetween(1200, 2200);
+  return randomBetween(1500, 2650);
 }
 
 function animateAIMoveToTarget(room, ai, targetBoard, usedRackIds, metaInfo, onComplete) {
   const actions = buildAnimatedMoveSteps(room.board, targetBoard, usedRackIds);
   const totalSteps = actions.length;
+  const hasBoardRearrange = actions.some((a) => a.type === 'moveBoard');
 
   const thinkingDelay = computeThinkingDelayMs({
     isWin: Boolean(metaInfo && metaInfo.isWin),
-    recombined: Boolean(metaInfo && metaInfo.recombined),
+    recombined: Boolean((metaInfo && metaInfo.recombined) || hasBoardRearrange),
     stepCount: totalSteps,
     isDrawOrPass: false,
   });
@@ -2697,15 +2770,16 @@ function animateAIMoveToTarget(room, ai, targetBoard, usedRackIds, metaInfo, onC
     if (room.phase !== 'playing' || room.players[room.currentPlayerIndex] !== ai) return;
     if (!ai.isAI && !ai.hasLeft && ai.connected) return;
 
-    const baseStepDelay = totalSteps <= 4 ? 608 : totalSteps <= 8 ? 488 : totalSteps <= 14 ? 392 : 312;
-    const baseSetPause = totalSteps <= 10 ? 480 : 320;
-    const baseEndPause = 1000;
+    const baseStepDelay = totalSteps <= 2 ? 490 : totalSteps <= 5 ? 450 : totalSteps <= 10 ? 395 : 310;
+    const baseSetPause = totalSteps <= 10 ? 520 : 340;
+    const baseEndPause = totalSteps === 1 ? 720 : 980;
 
     const rawDelays = actions.map((act, idx) => {
+      const typeFactor = act.type === 'moveBoard' ? 1.18 : 0.90;
       const jitter = 0.84 + Math.random() * 0.34;
-      const stepMs = Math.round(baseStepDelay * jitter);
+      const stepMs = Math.round(baseStepDelay * typeFactor * jitter);
       const pauseMs = act.setCompleted && idx < actions.length - 1
-        ? Math.round(baseSetPause * (0.85 + Math.random() * 0.30))
+        ? Math.round(baseSetPause * (0.85 + Math.random() * 0.32))
         : 0;
       return { stepMs, pauseMs };
     });
@@ -2769,6 +2843,18 @@ function analyzeOpponentsThreatPublic(room, ai) {
   let someoneNearWin = false;
   let anyOpponentMelded = false;
 
+  const n = room.players.length;
+  const aiIdx = room.players.indexOf(ai);
+  const nextPlayer = (n > 1 && aiIdx >= 0) ? room.players[(aiIdx + 1) % n] : null;
+  const nextPlayerTiles = nextPlayer ? getRackTiles(nextPlayer).length : Infinity;
+  const nextPlayerMelded = Boolean(nextPlayer && nextPlayer.hasMelded);
+  const nextPlayerDangerous = Boolean(
+    nextPlayer && (
+      (nextPlayerMelded && nextPlayerTiles <= 4) ||
+      (!nextPlayerMelded && nextPlayerTiles <= 3)
+    )
+  );
+
   for (const p of room.players) {
     if (p.sessionId === ai.sessionId) continue;
     const oppCount = getRackTiles(p).length;
@@ -2782,28 +2868,34 @@ function analyzeOpponentsThreatPublic(room, ai) {
     if (p.hasMelded && (oppCount <= 1 || (oppCount === 2 && streak >= 1))) {
       someoneCanWinNextTurn = true;
     }
-    if ((p.hasMelded && oppCount <= 3) || (!p.hasMelded && oppCount <= 4)) {
+    if ((p.hasMelded && oppCount <= 4) || (!p.hasMelded && oppCount <= 3)) {
       someoneNearWin = true;
     }
   }
 
   const isFinalRound = room.finalRoundTurnsLeft !== null;
   const poolCount = room.pool.length;
+  // 상대가 4장 남았다고(풀에 아직 타일이 많은데) 패와 조커를 대량 투매해 다음 사람에게 승리를 떠먹여 주지 않도록 임계값 정교화
   const damageControlMode =
     isFinalRound ||
     someoneCanWinNextTurn ||
-    minMeldedOppTiles <= 4 ||
-    minOpponentTiles <= 3;
+    minMeldedOppTiles <= 2 ||
+    (minMeldedOppTiles <= 3 && poolCount <= 10) ||
+    minOpponentTiles <= 2;
 
   const mustMeldUrgently =
     isFinalRound ||
     someoneCanWinNextTurn ||
-    minOpponentTiles <= 5 ||
-    poolCount <= 10;
+    minMeldedOppTiles <= 3 ||
+    minOpponentTiles <= 3 ||
+    poolCount <= 8;
 
   return {
     minOpponentTiles,
     minMeldedOppTiles,
+    nextPlayerTiles,
+    nextPlayerMelded,
+    nextPlayerDangerous,
     someoneCanWinNextTurn,
     someoneNearWin,
     anyOpponentMelded,
@@ -2818,16 +2910,21 @@ function analyzeOpponentsThreatPublic(room, ai) {
 }
 
 function isBoardMoveRiskyPublic(room, ai, nextBoard, usedRackIds, curExtractable, threat) {
-  if (countExtractableBoardJokers(nextBoard, 16) > curExtractable) return true;
+  if (countExtractableBoardJokers(nextBoard, 24) > curExtractable) return true;
 
   const remainingRack = getRackTiles(ai).filter((t) => !usedRackIds.has(t.id));
   const seenAfter = buildSeenTileCounts(nextBoard, remainingRack);
-  if (isNewJokerHighStealRisk(room, ai, nextBoard, seenAfter)) return true;
+  const allowSingleUnseenInFinal = Boolean(
+    threat.isFinalRound &&
+    !threat.nextPlayerDangerous &&
+    (room.finalRoundTurnsLeft || 99) <= 2
+  );
+  if (isNewJokerHighStealRisk(room, ai, nextBoard, seenAfter, allowSingleUnseenInFinal)) return true;
 
-  if (threat.someoneNearWin && !threat.damageControlMode) {
+  if ((threat.someoneNearWin || threat.nextPlayerDangerous) && !threat.isLastTurnOfGame) {
     const curLongSets = getBoardGroups(room.board).filter((g) => g.tiles.length >= 4).length;
     const nextLongSets = getBoardGroups(nextBoard).filter((g) => g.tiles.length >= 4).length;
-    if (nextLongSets - curLongSets >= 2 && usedRackIds.size <= 3) return true;
+    if (nextLongSets - curLongSets >= 2 && usedRackIds.size <= 4) return true;
   }
 
   return false;
@@ -2849,7 +2946,7 @@ function findSafeSingleTileBuyTurnMove(room, ai, boardGroups, rackTiles, curExtr
     const afterOpt = new Int8Array(baseOpt);
     afterOpt[tp]--;
     const synergyLoss = baseSynergy - calcRackKeepSynergy(afterOpt, false);
-    if (strictSynergy && synergyLoss > 18) continue;
+    if (strictSynergy && synergyLoss > 22) continue;
 
     const singleMove = solveFastBaseline(boardGroups, [t], false, {
       allowPureRackSets: false,
@@ -2863,8 +2960,8 @@ function findSafeSingleTileBuyTurnMove(room, ai, boardGroups, rackTiles, curExtr
     if (!singleMove || singleMove.usedCount !== 1) continue;
     if (isBoardMoveRiskyPublic(room, ai, singleMove.nextBoard, singleMove.usedRackIds, curExtractable, threat)) continue;
 
-    const dupBonus = baseOpt[tp] >= 2 ? 35 : 0;
-    const score = t.num * 10 + dupBonus - synergyLoss * 8 - (oppExposure ? oppExposure[tp] * 2.5 : 0);
+    const dupBonus = baseOpt[tp] >= 2 ? 42 : 0;
+    const score = t.num * 10 + dupBonus - synergyLoss * 7 - (oppExposure ? oppExposure[tp] * 2.5 : 0);
     if (score > bestScore) {
       bestScore = score;
       bestMove = singleMove;
@@ -2872,6 +2969,34 @@ function findSafeSingleTileBuyTurnMove(room, ai, boardGroups, rackTiles, curExtr
   }
 
   return bestMove;
+}
+
+/**
+ * 실제 사람 리플레이(최근 50경기: 등록 후 1~2장 붙이기 비중 58.5%, 평균 2.70장)와 유사하게
+ * 손패의 완성 세트와 조커 시너지는 아껴 두고 기존 보드 세트에 1~2장만 깔끔하게 붙이는 수를 탐색
+ */
+function findSafeHumanSmallExtensionMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat) {
+  const single = findSafeSingleTileBuyTurnMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat, true);
+  if (single && Math.random() < 0.62) return single;
+
+  const twoTileMove = solveFastBaseline(boardGroups, rackTiles, false, {
+    allowPureRackSets: false,
+    maxUseCount: 2,
+    maxPureSets: 0,
+    allowJokerDump: false,
+    allowFreeJokerDump: false,
+    oppExposure,
+    seenCounts,
+  });
+  if (
+    twoTileMove &&
+    twoTileMove.usedCount >= 1 &&
+    twoTileMove.usedCount <= 2 &&
+    !isBoardMoveRiskyPublic(room, ai, twoTileMove.nextBoard, twoTileMove.usedRackIds, curExtractable, threat)
+  ) {
+    return twoTileMove;
+  }
+  return single;
 }
 
 function calcRemainingPenaltyForMove(rackTiles, usedRackIds) {
@@ -2922,7 +3047,7 @@ function executeAITurn(room) {
   if (!ai || room.phase !== 'playing') return;
   if (!ai.isAI && !ai.hasLeft && ai.connected) return;
 
-  const computeDeadline = Date.now() + 180;
+  const computeDeadline = Date.now() + 210;
   const budgetLeft = (cap) => Math.max(8, Math.min(cap, computeDeadline - Date.now()));
 
   const actorLabel = ai.isAI ? ai.name : `${ai.name}(🤖 AI대리)`;
@@ -2932,37 +3057,42 @@ function executeAITurn(room) {
   const oppExposure = buildPublicExposureMap(room, ai, seenCounts);
   const rackJokerCount = rackTiles.filter((t) => t.isJoker).length;
   const hasRackJoker = rackJokerCount > 0;
-  const curExtractable = countExtractableBoardJokers(room.board, 16);
+  const curExtractable = countExtractableBoardJokers(room.board, 24);
   const aiStyle = ai.aiStyle || 'balanced';
 
   if (!ai.hasMelded) {
     let chosenMeld = solveFullHandMeldWin(rackTiles, false, budgetLeft(35));
     if (!chosenMeld && hasRackJoker) {
-      chosenMeld = solveFullHandMeldWin(rackTiles, true, budgetLeft(40));
+      chosenMeld = solveFullHandMeldWin(rackTiles, true, budgetLeft(45));
     }
 
     if (!chosenMeld) {
       const meldNoJoker = solveInitialMeldInternal(rackTiles, false, budgetLeft(55), {
         minimizeTiles: !threat.isLastTurnOfGame && !threat.damageControlMode,
-        allowJokerDump: threat.isFinalRound || threat.damageControlMode,
-        allowFreeJokerDump: threat.isLastTurnOfGame,
+        allowJokerDump: false,
+        allowFreeJokerDump: false,
         oppExposure,
         seenCounts,
         allowDoubleJoker: false,
       });
 
-      const allowJokerInitialMeld =
+      // 사람 플레이어(초기 등록 조커 사용률 0%)처럼 평상시 첫 등록에는 조커를 아끼고,
+      // 마지막 턴이거나 미등록 200점 벌점 위기가 임박했을 때만 잠긴 조커 등록을 예외 허용
+      const allowEmergencyJokerInitialMeld =
         hasRackJoker &&
-        (threat.mustMeldUrgently || threat.mustAvoidLastCard || (aiStyle === 'tempo' && rackTiles.length >= 16));
+        (threat.isLastTurnOfGame ||
+          threat.isFinalRound ||
+          (threat.someoneCanWinNextTurn && threat.poolCount <= 6) ||
+          (threat.minMeldedOppTiles <= 2 && threat.poolCount <= 4));
 
-      const meldWithJoker = (!meldNoJoker && allowJokerInitialMeld)
+      const meldWithJoker = (!meldNoJoker && allowEmergencyJokerInitialMeld)
         ? solveInitialMeldInternal(rackTiles, true, budgetLeft(55), {
-            minimizeTiles: !threat.isLastTurnOfGame && !threat.damageControlMode,
+            minimizeTiles: !threat.isLastTurnOfGame,
             allowJokerDump: true,
             allowFreeJokerDump: threat.isLastTurnOfGame,
             oppExposure,
             seenCounts,
-            allowDoubleJoker: rackJokerCount >= 2,
+            allowDoubleJoker: threat.isLastTurnOfGame && rackJokerCount >= 2,
           })
         : null;
 
@@ -2992,21 +3122,26 @@ function executeAITurn(room) {
 
       const remainingRackAfter = rackTiles.filter((t) => !placedIds.has(t.id));
       const seenAfter = buildSeenTileCounts(simBoard, remainingRackAfter);
-      const unlocksFreeJoker = !chosenMeld.isWin && !threat.isLastTurnOfGame &&
-        countExtractableBoardJokers(simBoard, 16) > curExtractable;
-      const highJokerRisk = !chosenMeld.isWin && !threat.isLastTurnOfGame && !threat.mustMeldUrgently &&
-        isNewJokerHighStealRisk(room, ai, simBoard, seenAfter);
+      const jokerRisk = analyzeNewJokerStealRisk(room, ai, simBoard, seenAfter, curExtractable);
+      const unlocksFreeJoker = !chosenMeld.isWin && !threat.isLastTurnOfGame && jokerRisk.hardStealable;
+      const highJokerRisk = !chosenMeld.isWin && !threat.isLastTurnOfGame && jokerRisk.addedJoker && (
+        jokerRisk.hardStealable ||
+        (threat.nextPlayerDangerous ? jokerRisk.unseenRepCopiesMax >= 1 : jokerRisk.unseenRepCopiesMax >= (threat.isFinalRound ? 2 : 1))
+      );
 
-      const sniperHoldsMeld =
+      // 아직 아무도 등록하지 않은 초반에는 실제 사람(평균 5.1턴 첫 등록)처럼 턱걸이 등록을 한 박자 아끼기도 함
+      const holdChance = aiStyle === 'sniper' ? 0.50 : aiStyle === 'balanced' ? 0.28 : 0.08;
+      const humanPacingHoldsMeld =
         !chosenMeld.isWin &&
         !threat.mustMeldUrgently &&
         !threat.mustAvoidLastCard &&
-        aiStyle === 'sniper' &&
+        !threat.anyOpponentMelded &&
         (ai.holdTurns || 0) < 2 &&
         rackTiles.length <= 15 &&
-        Math.random() < 0.35;
+        chosenMeld.points < 38 &&
+        Math.random() < holdChance;
 
-      const safeToPlay = !unlocksFreeJoker && !highJokerRisk && !sniperHoldsMeld;
+      const safeToPlay = !unlocksFreeJoker && !highJokerRisk && !humanPacingHoldsMeld;
 
       if (ok && placedIds.size > 0 && safeToPlay) {
         const nextRack = ai.rack.map((t) => (t && placedIds.has(t.id) ? null : t));
@@ -3039,9 +3174,9 @@ function executeAITurn(room) {
     const boardGroups = getBoardGroups(room.board);
     const currentPenaltySum = rackTiles.reduce((acc, t) => acc + (t.isJoker ? 50 : t.num), 0);
 
-    let winMove = solveExactWinRecombination(boardGroups, rackTiles, false, budgetLeft(50));
+    let winMove = solveExactWinRecombination(boardGroups, rackTiles, false, budgetLeft(55));
     if (!winMove && hasRackJoker) {
-      winMove = solveExactWinRecombination(boardGroups, rackTiles, true, budgetLeft(60));
+      winMove = solveExactWinRecombination(boardGroups, rackTiles, true, budgetLeft(85));
     }
     if (!winMove) {
       const fastWin = solveFastBaseline(boardGroups, rackTiles, hasRackJoker, {
@@ -3056,6 +3191,20 @@ function executeAITurn(room) {
       if (!m) return false;
       if (m.isWin) return true;
       return !isBoardMoveRiskyPublic(room, ai, m.nextBoard, m.usedRackIds, curExtractable, threat);
+    };
+
+    const isLateJokerReleaseSafe = (m) => {
+      if (!m || m.usedRackIds.size === 0) return false;
+      if (m.isWin || threat.isLastTurnOfGame) return true;
+      const remAfter = rackTiles.filter((t) => !m.usedRackIds.has(t.id));
+      const seenAfter = buildSeenTileCounts(m.nextBoard, remAfter);
+      const risk = analyzeNewJokerStealRisk(room, ai, m.nextBoard, seenAfter, curExtractable);
+      if (risk.hardStealable) return false;
+      if (threat.nextPlayerDangerous) {
+        // 바로 다음 차례 상대가 4장 이하로 승리권이면 미확인 대체패가 단 1장이라도 남아 있을 때 조커 방출 금지
+        return risk.unseenRepCopiesMax === 0;
+      }
+      return risk.unseenRepCopiesMax <= (threat.isFinalRound ? 1 : 0);
     };
 
     let finalPlay = null;
@@ -3130,10 +3279,10 @@ function executeAITurn(room) {
         });
         if (isMoveSafe(m3)) finalPlay = m3;
       }
-      if (!finalPlay && hasRackJoker) {
+      if (!finalPlay && hasRackJoker && !threat.nextPlayerDangerous) {
         const m4 = solveRecombinationPro(boardGroups, rackTiles, true, {
           maxPureSets: 1,
-          maxUseCount: 4,
+          maxUseCount: 3,
           allowJokerDump: true,
           allowFreeJokerDump: false,
           curExtractableJokers: curExtractable,
@@ -3141,12 +3290,15 @@ function executeAITurn(room) {
           seenCounts,
           computeDeadline,
         });
-        if (isMoveSafe(m4)) finalPlay = m4;
+        if (isLateJokerReleaseSafe(m4)) finalPlay = m4;
       }
     } else if (threat.damageControlMode) {
-      const maxPure = threat.isFinalRound ? Infinity : 2;
+      // 바로 다음 상대가 승리권이면 보드에 대량 세트를 깔아주지 않도록 상한 제한
+      const maxPure = threat.isFinalRound ? Infinity : (threat.nextPlayerDangerous ? 1 : 2);
+      const maxUseDefense = threat.isFinalRound ? Infinity : (threat.nextPlayerDangerous ? 5 : 8);
       const candNoJoker = solveRecombinationPro(boardGroups, rackTiles, false, {
         maxPureSets: maxPure,
+        maxUseCount: maxUseDefense,
         allowJokerDump: false,
         allowFreeJokerDump: false,
         damageControl: true,
@@ -3155,9 +3307,18 @@ function executeAITurn(room) {
         seenCounts,
         computeDeadline,
       });
-      const candWithJoker = hasRackJoker
+
+      // 승리 아닌 조커 방출은 패 더미가 바닥났거나(최종 라운드) 상대가 1장 남은 진짜 막판에만, 완전히 잠긴 형태로만 허용
+      const canConsiderLateJokerShed =
+        hasRackJoker &&
+        (threat.isFinalRound ||
+          threat.minMeldedOppTiles <= 1 ||
+          (threat.someoneCanWinNextTurn && threat.poolCount <= 5));
+
+      const candWithJoker = canConsiderLateJokerShed
         ? solveRecombinationPro(boardGroups, rackTiles, true, {
             maxPureSets: maxPure,
+            maxUseCount: maxUseDefense,
             allowJokerDump: true,
             allowFreeJokerDump: false,
             damageControl: true,
@@ -3169,60 +3330,104 @@ function executeAITurn(room) {
         : null;
 
       const validNoJoker = isMoveSafe(candNoJoker) ? candNoJoker : null;
-      const validWithJoker = isMoveSafe(candWithJoker) ? candWithJoker : null;
+      const validWithJoker = isLateJokerReleaseSafe(candWithJoker) ? candWithJoker : null;
 
-      let bestDefense = null;
-      if (validNoJoker && validWithJoker) {
-        bestDefense = calcRemainingPenaltyForMove(rackTiles, validWithJoker.usedRackIds) < calcRemainingPenaltyForMove(rackTiles, validNoJoker.usedRackIds)
-          ? validWithJoker
-          : validNoJoker;
-      } else {
-        bestDefense = validWithJoker || validNoJoker;
+      let bestDefense = validNoJoker;
+      if (validWithJoker) {
+        if (!validNoJoker) {
+          bestDefense = validWithJoker;
+        } else {
+          const penNoJ = calcRemainingPenaltyForMove(rackTiles, validNoJoker.usedRackIds);
+          const penWithJ = calcRemainingPenaltyForMove(rackTiles, validWithJoker.usedRackIds);
+          const leavesOneTile = rackTiles.length - validWithJoker.usedCount <= 1;
+          if (penNoJ - penWithJ >= 35 || (leavesOneTile && penWithJ < penNoJ)) {
+            bestDefense = validWithJoker;
+          }
+        }
       }
 
       if (bestDefense) {
         const nextPenalty = calcRemainingPenaltyForMove(rackTiles, bestDefense.usedRackIds);
         const savedPenalty = currentPenaltySum - nextPenalty;
         const reducesToNearWin = rackTiles.length - bestDefense.usedCount <= 1;
-        if (threat.isFinalRound || threat.someoneCanWinNextTurn || reducesToNearWin || savedPenalty >= 15) {
+        if (threat.isFinalRound || threat.someoneCanWinNextTurn || reducesToNearWin || savedPenalty >= 14) {
           finalPlay = bestDefense;
         }
       }
+    } else if (threat.someoneNearWin) {
+      // 상대가 3~4장 남은 경계 구간: 조커는 절대 풀지 않고, 보드를 크게 벌리지 않는 1~3장 안전 감점만 수행
+      let cautiousMove = findSafeHumanSmallExtensionMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat);
+      if (!cautiousMove) {
+        const m = solveRecombinationPro(boardGroups, rackTiles, false, {
+          maxPureSets: 1,
+          maxUseCount: threat.nextPlayerDangerous ? 3 : 4,
+          allowJokerDump: false,
+          allowFreeJokerDump: false,
+          damageControl: true,
+          curExtractableJokers: curExtractable,
+          oppExposure,
+          seenCounts,
+          computeDeadline,
+        });
+        if (isMoveSafe(m)) cautiousMove = m;
+      }
+      finalPlay = cautiousMove;
     } else if (threat.poolCount > 1 && threat.poolCount <= 5) {
-      finalPlay = findSafeSingleTileBuyTurnMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat, true);
+      finalPlay = findSafeHumanSmallExtensionMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat);
     } else {
       let basePlayProb;
       let maxUseNormal;
+      let smallExtPref;
       const maxPureNormal = 1;
 
       if (aiStyle === 'tempo') {
-        basePlayProb = rackTiles.length >= 9 ? 0.72 : rackTiles.length >= 6 ? 0.58 : 0.42;
-        maxUseNormal = rackTiles.length >= 9 ? 5 : 4;
+        basePlayProb = rackTiles.length >= 9 ? 0.68 : rackTiles.length >= 6 ? 0.54 : 0.38;
+        maxUseNormal = rackTiles.length >= 10 ? 4 : 3;
+        smallExtPref = 0.32;
       } else if (aiStyle === 'balanced') {
-        basePlayProb = rackTiles.length >= 10 ? 0.54 : rackTiles.length >= 7 ? 0.42 : 0.28;
-        maxUseNormal = rackTiles.length >= 9 ? 4 : 3;
+        basePlayProb = rackTiles.length >= 10 ? 0.56 : rackTiles.length >= 7 ? 0.44 : 0.30;
+        maxUseNormal = rackTiles.length >= 10 ? 4 : 3;
+        smallExtPref = 0.52;
       } else {
-        basePlayProb = rackTiles.length >= 13 ? 0.32 : 0.20;
+        basePlayProb = rackTiles.length >= 12 ? 0.38 : 0.24;
         maxUseNormal = 3;
+        smallExtPref = 0.72;
+      }
+
+      // 손에 조커가 있고 남은 패가 적을 때는 한 방에 끝내기(피니시)를 위해 짝패 소모를 조금 더 아낌
+      if (hasRackJoker && rackTiles.length <= 7) {
+        basePlayProb *= 0.72;
+        maxUseNormal = Math.min(maxUseNormal, 2);
+        smallExtPref = Math.max(smallExtPref, 0.75);
       }
 
       const playProb = Math.min(0.88, basePlayProb + (ai.holdTurns || 0) * 0.09);
 
       if (Math.random() < playProb) {
         let normalMove = null;
-        if (aiStyle === 'sniper' && Math.random() < 0.60) {
-          normalMove = findSafeSingleTileBuyTurnMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat, true);
+        if (Math.random() < smallExtPref) {
+          normalMove = findSafeHumanSmallExtensionMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat);
         }
         if (!normalMove) {
           normalMove = solveRecombinationPro(boardGroups, rackTiles, false, {
             maxPureSets: maxPureNormal,
             maxUseCount: maxUseNormal,
+            allowJokerDump: false,
             allowFreeJokerDump: false,
             curExtractableJokers: curExtractable,
             oppExposure,
             seenCounts,
             computeDeadline,
           });
+        }
+        if (
+          normalMove &&
+          hasRackJoker &&
+          !normalMove.isWin &&
+          rackTiles.length - normalMove.usedCount === 1
+        ) {
+          // 조커 1장만 덩그러니 남기는 어색한 수는 피하고 다음 턴 조커 피니시를 노림
+          normalMove = null;
         }
         if (isMoveSafe(normalMove)) {
           finalPlay = normalMove;
@@ -3231,7 +3436,7 @@ function executeAITurn(room) {
     }
 
     if (finalPlay && !finalPlay.isWin && !threat.isLastTurnOfGame) {
-      if (countExtractableBoardJokers(finalPlay.nextBoard, 16) > curExtractable) {
+      if (countExtractableBoardJokers(finalPlay.nextBoard, 30) > curExtractable) {
         finalPlay = null;
       }
     }
