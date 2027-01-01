@@ -1587,6 +1587,8 @@ window.RummiTournament = (() => {
     }
     if (payload && payload.proposal) {
       onInstantProposal(payload.proposal);
+    } else {
+      closeInstantProposalPopup();
     }
   }
 
@@ -1665,7 +1667,11 @@ window.RummiTournament = (() => {
           method: 'POST',
           body: JSON.stringify({ proposalId: proposal.id, decision, playerName, sessionId }),
         });
-        if (res && res.proposal) onInstantProposal(res.proposal);
+        if (res && res.ended) {
+          closeInstantProposalPopup();
+        } else if (res && res.proposal) {
+          onInstantProposal(res.proposal);
+        }
       } catch (err) {
         toast(err.message, 'error');
         if (aBtn) aBtn.disabled = false;
@@ -1692,6 +1698,9 @@ window.RummiTournament = (() => {
   function onInstantProposalEnded(payload) {
     if (instantState) instantState.proposal = null;
     closeInstantProposalPopup();
+    if (payload && payload.started) {
+      closeModal();
+    }
     if (payload && payload.message) {
       toast(payload.message, payload.started ? 'success' : 'info');
     }

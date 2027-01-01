@@ -1834,8 +1834,9 @@ function createTournamentRouter(io, gameManager) {
       const allAnswered = instantProposal.targets.every((t) => Boolean(instantProposal.responses[t.id]));
       if (allAnswered) {
         await finalizeInstantProposal();
+        return res.json({ ok: true, ended: true, proposal: null });
       }
-      res.json({ ok: true, proposal: serialized });
+      res.json({ ok: true, ended: false, proposal: serialized });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
