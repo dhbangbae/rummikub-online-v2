@@ -40,6 +40,8 @@ const {
 } = rules;
 const { createAIEngine } = require('./aiEngine');
 const authService = require('../services/authService');
+const db = require('../services/firebase');
+const { COLLECTIONS } = db;
 const { issueChallengeWinToken } = require('../routes/challengeRoutes');
 
 function attachGameHandlers(io, options = {}) {
