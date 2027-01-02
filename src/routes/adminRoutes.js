@@ -19,7 +19,7 @@ function hashPassword(password) {
 
 const { COLLECTIONS } = db;
 
-function createAdminRouter() {
+function createAdminRouter(_io = null, gameManager = null) {
   const router = express.Router();
 
   function requireAdmin(req, res, next) {
@@ -63,7 +63,9 @@ function createAdminRouter() {
           lastLoginAt: m.lastLoginAt || null,
         }))
         .sort((a, b) => (b.coins - a.coins) || (b.level - a.level));
-      res.json({ ok: true, members, dbStatus: db.getDbStatus() });
+      const tSettings = await db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global').catch(() => null);
+      const dalnimHintEnabled = tSettings ? tSettings.dalnimHintEnabled !== false : true;
+      res.json({ ok: true, members, dalnimHintEnabled, dbStatus: db.getDbStatus() });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -255,6 +257,25 @@ function createAdminRouter() {
     try {
       await db.deleteDocById(COLLECTIONS.CHALLENGE_WINNERS, req.params.id);
       res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // 달님 전용 AI 힌트 ON/OFF 설정
+  router.post('/hint-setting', requireAdmin, async (req, res) => {
+    try {
+      const enabled = Boolean(req.body && req.body.enabled);
+      const existing = await db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global').catch(() => null);
+      if (existing) {
+        await db.updateDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global', { dalnimHintEnabled: enabled });
+      } else {
+        await db.setDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global', { dalnimHintEnabled: enabled });
+      }
+      if (gameManager && typeof gameManager.setDalnimHintEnabled === 'function') {
+        gameManager.setDalnimHintEnabled(enabled);
+      }
+      res.json({ ok: true, dalnimHintEnabled: enabled });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

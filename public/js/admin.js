@@ -12,6 +12,16 @@
   let challengeWinners = [];
   let memberSearch = '';
   let memberSort = 'rating'; // rating | coins | gold | oldestLogin | recentLogin | recentSignup
+  let dalnimHintEnabled = true;
+
+  function renderDalnimHintToggleBtn() {
+    const btn = document.getElementById('btnToggleDalnimHint');
+    if (!btn) return;
+    btn.textContent = dalnimHintEnabled ? '🎯 달님 힌트 ON' : '🎯 달님 힌트 OFF';
+    btn.className = dalnimHintEnabled
+      ? 'px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/60 text-xs font-black text-emerald-200 whitespace-nowrap transition'
+      : 'px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-rose-400/50 text-xs font-bold text-rose-200 whitespace-nowrap transition';
+  }
 
   function esc(s) {
     return String(s ?? '')
@@ -113,6 +123,10 @@
         api('/api/tournament/instant/state').catch(() => ({ active: false, matches: [], standings: [], recentHistory: [], lobbyPreview: {} })),
       ]);
       membersData = mRes.members || [];
+      if (typeof mRes.dalnimHintEnabled === 'boolean') {
+        dalnimHintEnabled = mRes.dalnimHintEnabled;
+      }
+      renderDalnimHintToggleBtn();
       tournamentData = {
         settings: tRes.settings || {},
         applications: tRes.applications || [],
@@ -1324,6 +1338,21 @@
     document.getElementById('adminDashboardView')?.classList.add('hidden');
     document.getElementById('btnAdminLogout')?.classList.add('hidden');
     document.getElementById('adminLoginView')?.classList.remove('hidden');
+  });
+
+  document.getElementById('btnToggleDalnimHint')?.addEventListener('click', async () => {
+    const next = !dalnimHintEnabled;
+    try {
+      const res = await api('/api/admin/hint-setting', {
+        method: 'POST',
+        body: JSON.stringify({ enabled: next }),
+      });
+      dalnimHintEnabled = Boolean(res.dalnimHintEnabled);
+      renderDalnimHintToggleBtn();
+      showToast(dalnimHintEnabled ? '🎯 달님 전용 힌트를 켰습니다 (ON).' : '🎯 달님 전용 힌트를 껐습니다 (OFF).');
+    } catch (err) {
+      showToast(err.message, true);
+    }
   });
 
   document.getElementById('btnAdminRefresh')?.addEventListener('click', loadAllData);

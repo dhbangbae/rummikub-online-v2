@@ -51,6 +51,24 @@ function attachGameHandlers(io, options = {}) {
     onTournamentSetFinished = typeof fn === 'function' ? fn : null;
   }
 
+  let dalnimHintEnabled = true;
+  db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'global')
+    .then((doc) => {
+      if (doc && typeof doc.dalnimHintEnabled === 'boolean') {
+        dalnimHintEnabled = doc.dalnimHintEnabled;
+      }
+    })
+    .catch(() => {});
+
+  function setDalnimHintEnabled(enabled) {
+    dalnimHintEnabled = Boolean(enabled);
+    for (const room of rooms.values()) {
+      if (room.phase === 'playing' && room.players.some((p) => !p.isAI && String(p.name || '').trim() === '달님')) {
+        broadcastRoom(room);
+      }
+    }
+  }
+
   function matchTournamentPlayer(allowedPlayers, identity) {
     if (!Array.isArray(allowedPlayers)) return null;
     const cleanLower = String(identity?.name || '').trim().toLowerCase();
@@ -490,6 +508,7 @@ function buildRoomPayloadFor(room, targetSessionId) {
   const finishedSets = Array.isArray(room.setScoreHistory) ? room.setScoreHistory.length : 0;
 
   const isDalnimTurn = Boolean(
+    dalnimHintEnabled &&
     me &&
     !me.isAI &&
     !isSpectator &&
@@ -3287,6 +3306,7 @@ io.on('connection', (socket) => {
     createOrEnsureTournamentRoom,
     removeTournamentRoomsForRound,
     setTournamentSetFinishedHandler,
+    setDalnimHintEnabled,
   };
 }
 

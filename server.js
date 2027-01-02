@@ -52,7 +52,7 @@ const gameManager = attachGameHandlers(io);
 app.use('/api/auth', createAuthRouter());
 app.use('/api/tournament', createTournamentRouter(io, gameManager));
 app.use('/api/challenge', createChallengeRouter());
-app.use('/api/admin', createAdminRouter());
+app.use('/api/admin', createAdminRouter(io, gameManager));
 
 server.listen(PORT, '0.0.0.0', () => {
   const dbStatus = getDbStatus();
