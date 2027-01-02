@@ -522,10 +522,12 @@ function buildRoomPayloadFor(room, targetSessionId) {
   );
   let sniperHint = null;
   if (isDalnimTurn) {
-    if (!room.cachedSniperHint && typeof computeSniperHintForPlayer === 'function') {
-      room.cachedSniperHint = computeSniperHintForPlayer(room, me);
+    const hintStyle = ['sniper', 'balanced', 'tempo'].includes(me.hintStyle) ? me.hintStyle : 'sniper';
+    if (!room.cachedHintsByStyle) room.cachedHintsByStyle = {};
+    if (!room.cachedHintsByStyle[hintStyle] && typeof computeSniperHintForPlayer === 'function') {
+      room.cachedHintsByStyle[hintStyle] = computeSniperHintForPlayer(room, me, hintStyle);
     }
-    sniperHint = room.cachedSniperHint || null;
+    sniperHint = room.cachedHintsByStyle[hintStyle] || null;
   }
 
   return {
@@ -1304,6 +1306,7 @@ function startTurn(room, isFirstTurnAfterDeal = false) {
   clearRoomTimers(room);
   room.redealState = null;
   room.cachedSniperHint = null;
+  room.cachedHintsByStyle = {};
   const player = room.players[room.currentPlayerIndex];
   if (!player) return;
 
@@ -2878,6 +2881,20 @@ io.on('connection', (socket) => {
     cb({ ok: true });
     io.to(room.code).emit('game:remoteDrag', { active: false });
     broadcastRoom(room);
+  });
+
+  socket.on('game:setHintStyle', ({ style } = {}) => {
+    const code = socket.data.roomCode;
+    const sid = socket.data.sessionId;
+    if (!code || !sid) return;
+    const room = rooms.get(code);
+    if (!room) return;
+    const me = room.players.find((p) => p.sessionId === sid);
+    if (!me || me.isAI || String(me.name || '').trim() !== '달님') return;
+    me.hintStyle = ['sniper', 'balanced', 'tempo'].includes(style) ? style : 'sniper';
+    if (me.socketId) {
+      io.to(me.socketId).emit('room:state', buildRoomPayloadFor(room, sid));
+    }
   });
 
   socket.on('game:dragPreview', (payload = {}) => {
