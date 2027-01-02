@@ -4158,6 +4158,20 @@
     }
 
     // ==================== LOBBY BULLETIN BOARD ====================
+    let editingBoardPostId = null;
+    let cachedBoardPosts = [];
+
+    function resetBoardWriteForm() {
+      editingBoardPostId = null;
+      const titleInp = document.getElementById('inputBoardTitle');
+      const contentInp = document.getElementById('inputBoardContent');
+      const submitBtn = document.getElementById('btnSubmitBoardPost');
+      if (titleInp) titleInp.value = '';
+      if (contentInp) contentInp.value = '';
+      if (submitBtn) submitBtn.textContent = '등록하기';
+      document.getElementById('boardWriteForm')?.classList.add('hidden');
+    }
+
     async function loadBoardPosts() {
       const listEl = document.getElementById('boardPostsList');
       if (!listEl) return;
@@ -4166,18 +4180,20 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || '게시판 조회 실패');
         const posts = Array.isArray(data.posts) ? data.posts : [];
+        cachedBoardPosts = posts;
         const member = window.RummiAuth ? window.RummiAuth.getMember() : null;
         if (posts.length === 0) {
           listEl.innerHTML = '<div class="py-12 text-center text-xs text-blue-200/70">아직 등록된 글이 없습니다. 첫 글을 남겨보세요!</div>';
           return;
         }
         listEl.innerHTML = posts.map((p) => {
-          const canDelete = p.authorMemberId
+          const canManage = p.authorMemberId
             ? Boolean(member && member.id === p.authorMemberId)
             : Boolean(p.authorSessionId && p.authorSessionId === sessionId);
           const dateStr = p.createdAt
             ? new Date(p.createdAt).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
             : '';
+          const editedTag = p.updatedAt ? ' <span class="text-[10px] text-sky-300/75">(수정됨)</span>' : '';
           const authorBadge = p.isMember
             ? `<span class="text-amber-300 font-bold">👤 ${escapeHtml(p.authorName)}</span>`
             : `<span class="text-sky-200 font-bold">🚀 ${escapeHtml(p.authorName)} <span class="text-[10px] text-blue-300/70">(게스트)</span></span>`;
@@ -4185,16 +4201,39 @@
             <div class="p-3.5 rounded-2xl bg-slate-950/65 border border-blue-500/30 space-y-1.5">
               <div class="flex items-start justify-between gap-2">
                 <div class="font-black text-sm text-white break-words">${escapeHtml(p.title)}</div>
-                ${canDelete ? `<button type="button" data-board-delete="${escapeHtml(p.id)}" class="px-2 py-0.5 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white font-bold text-[10px] shrink-0 transition">🗑️ 삭제</button>` : ''}
+                ${canManage ? `
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-board-edit="${escapeHtml(p.id)}" class="px-2 py-0.5 rounded-lg bg-sky-600/85 hover:bg-sky-500 text-white font-bold text-[10px] transition">✏️ 수정</button>
+                    <button type="button" data-board-delete="${escapeHtml(p.id)}" class="px-2 py-0.5 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white font-bold text-[10px] transition">🗑️ 삭제</button>
+                  </div>
+                ` : ''}
               </div>
               <div class="flex items-center gap-2 text-[11px] text-blue-200/75">
                 ${authorBadge}
-                ${dateStr ? `<span>· ${escapeHtml(dateStr)}</span>` : ''}
+                ${dateStr ? `<span>· ${escapeHtml(dateStr)}${editedTag}</span>` : ''}
               </div>
               <div class="text-xs sm:text-sm text-blue-100/95 whitespace-pre-line break-words leading-relaxed pt-1 border-t border-blue-500/20">${escapeHtml(p.content)}</div>
             </div>
           `;
         }).join('');
+
+        listEl.querySelectorAll('[data-board-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-board-edit');
+            const post = cachedBoardPosts.find((x) => x.id === id);
+            if (!post) return;
+            editingBoardPostId = id;
+            const form = document.getElementById('boardWriteForm');
+            const titleInp = document.getElementById('inputBoardTitle');
+            const contentInp = document.getElementById('inputBoardContent');
+            const submitBtn = document.getElementById('btnSubmitBoardPost');
+            if (titleInp) titleInp.value = post.title || '';
+            if (contentInp) contentInp.value = post.content || '';
+            if (submitBtn) submitBtn.textContent = '수정 저장';
+            if (form) form.classList.remove('hidden');
+            titleInp?.focus();
+          });
+        });
 
         listEl.querySelectorAll('[data-board-delete]').forEach((btn) => {
           btn.addEventListener('click', async () => {
@@ -4212,6 +4251,7 @@
               });
               const delJson = await delRes.json().catch(() => ({}));
               if (!delRes.ok) throw new Error(delJson.error || '삭제 실패');
+              if (editingBoardPostId === id) resetBoardWriteForm();
               showToast('게시글이 삭제되었습니다.', 'info');
               await loadBoardPosts();
             } catch (err) {
@@ -4230,18 +4270,25 @@
       loadBoardPosts();
     });
     document.getElementById('btnCloseBoardModal')?.addEventListener('click', () => {
+      resetBoardWriteForm();
       document.getElementById('boardModal')?.classList.add('hidden');
     });
     document.getElementById('btnRefreshBoard')?.addEventListener('click', loadBoardPosts);
     document.getElementById('btnToggleBoardWrite')?.addEventListener('click', () => {
       const form = document.getElementById('boardWriteForm');
       if (!form) return;
+      if (editingBoardPostId) {
+        resetBoardWriteForm();
+        form.classList.remove('hidden');
+        document.getElementById('inputBoardTitle')?.focus();
+        return;
+      }
       const willShow = form.classList.contains('hidden');
       form.classList.toggle('hidden', !willShow);
       if (willShow) document.getElementById('inputBoardTitle')?.focus();
     });
     document.getElementById('btnCancelBoardWrite')?.addEventListener('click', () => {
-      document.getElementById('boardWriteForm')?.classList.add('hidden');
+      resetBoardWriteForm();
     });
     document.getElementById('boardWriteForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -4257,17 +4304,19 @@
         const headers = { 'Content-Type': 'application/json', 'x-session-id': sessionId };
         const token = window.RummiAuth ? window.RummiAuth.getToken() : '';
         if (token) headers.Authorization = `Bearer ${token}`;
-        const res = await fetch('/api/board/posts', {
-          method: 'POST',
+        const isEdit = Boolean(editingBoardPostId);
+        const url = isEdit
+          ? `/api/board/posts/${encodeURIComponent(editingBoardPostId)}`
+          : '/api/board/posts';
+        const res = await fetch(url, {
+          method: isEdit ? 'PUT' : 'POST',
           headers,
           body: JSON.stringify({ title, content, authorName: getCleanPlayerName(), sessionId }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || '등록 실패');
-        if (titleInp) titleInp.value = '';
-        if (contentInp) contentInp.value = '';
-        document.getElementById('boardWriteForm')?.classList.add('hidden');
-        showToast('게시글이 등록되었습니다!', 'success');
+        if (!res.ok) throw new Error(data.error || (isEdit ? '수정 실패' : '등록 실패'));
+        resetBoardWriteForm();
+        showToast(isEdit ? '게시글이 수정되었습니다!' : '게시글이 등록되었습니다!', 'success');
         await loadBoardPosts();
       } catch (err) {
         showToast(err.message, 'error');
