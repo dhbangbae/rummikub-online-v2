@@ -10,6 +10,7 @@
   const expandedInstantMatchIds = new Set();
   let historyData = [];
   let challengeWinners = [];
+  let boardPostsData = [];
   let memberSearch = '';
   let memberSort = 'rating'; // rating | coins | gold | oldestLogin | recentLogin | recentSignup
   let dalnimHintEnabled = true;
@@ -104,7 +105,7 @@
   }
 
   function updateTabStyles() {
-    ['members', 'tournament', 'challenge'].forEach((t) => {
+    ['members', 'tournament', 'challenge', 'board'].forEach((t) => {
       const btn = document.getElementById(`aTab_${t}`);
       if (!btn) return;
       btn.className = t === activeTab
@@ -115,12 +116,13 @@
 
   async function loadAllData() {
     try {
-      const [mRes, tRes, hRes, cRes, iRes] = await Promise.all([
+      const [mRes, tRes, hRes, cRes, iRes, bRes] = await Promise.all([
         api('/api/admin/members'),
         api('/api/tournament/state'),
         api('/api/tournament/admin/history').catch(() => ({ history: [] })),
         api('/api/admin/challenge/winners'),
         api('/api/tournament/instant/state').catch(() => ({ active: false, matches: [], standings: [], recentHistory: [], lobbyPreview: {} })),
+        api('/api/board/posts').catch(() => ({ posts: [] })),
       ]);
       membersData = mRes.members || [];
       if (typeof mRes.dalnimHintEnabled === 'boolean') {
@@ -135,6 +137,7 @@
       instantData = iRes || { active: false, matches: [], standings: [], recentHistory: [], lobbyPreview: {} };
       historyData = hRes.history || [];
       challengeWinners = cRes.winners || [];
+      boardPostsData = bRes.posts || [];
 
       const dbBadge = document.getElementById('adminDbBadge');
       if (dbBadge && mRes.dbStatus) {
@@ -1298,6 +1301,52 @@
     }));
   }
 
+  function renderBoardTab(area) {
+    area.innerHTML = `
+      <div class="p-4 rounded-2xl bg-[#0b2047] border border-sky-400/40 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <div class="font-black text-sm text-sky-300">📋 로비 자유 게시판 관리 (${boardPostsData.length}건)</div>
+            <div class="text-[11px] text-blue-200/75 mt-0.5">누구나 작성한 게시글을 조회하고 관리자가 직접 삭제할 수 있습니다.</div>
+          </div>
+        </div>
+        ${boardPostsData.length === 0
+          ? '<div class="py-10 text-center text-xs text-blue-200/70">등록된 게시글이 없습니다.</div>'
+          : `<div class="space-y-2.5">${boardPostsData.map((p) => {
+              const dt = p.createdAt ? new Date(p.createdAt).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+              return `
+                <div class="p-3 rounded-xl bg-slate-950/65 border border-blue-500/30 space-y-1.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="font-black text-xs sm:text-sm text-white break-words">${esc(p.title)}</div>
+                      <div class="text-[11px] text-blue-200/75 mt-0.5">
+                        ${p.isMember ? `👤 <b class="text-amber-300">${esc(p.authorName)}</b> (회원)` : `🚀 <b class="text-sky-200">${esc(p.authorName)}</b> (게스트)`}
+                        ${dt ? ` · ${esc(dt)}` : ''}
+                      </div>
+                    </div>
+                    <button type="button" data-admin-board-del="${esc(p.id)}" class="px-2.5 py-1 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white font-bold text-[11px] shrink-0 transition">삭제</button>
+                  </div>
+                  <div class="text-xs text-blue-100/90 whitespace-pre-line break-words pt-1 border-t border-blue-500/20">${esc(p.content)}</div>
+                </div>
+              `;
+            }).join('')}</div>`}
+      </div>
+    `;
+    area.querySelectorAll('[data-admin-board-del]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-admin-board-del');
+        if (!id || !confirm('이 게시글을 삭제하시겠습니까?')) return;
+        try {
+          await api(`/api/board/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          showToast('게시글이 삭제되었습니다.');
+          await loadAllData();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    });
+  }
+
   function renderTab() {
     updateTabStyles();
     const area = document.getElementById('adminContentArea');
@@ -1305,6 +1354,7 @@
     if (activeTab === 'members') renderMembersTab(area);
     else if (activeTab === 'tournament') renderTournamentTab(area);
     else if (activeTab === 'challenge') renderChallengeTab(area);
+    else if (activeTab === 'board') renderBoardTab(area);
   }
 
   async function tryEnterDashboard(pwd) {
@@ -1361,6 +1411,11 @@
       activeTab = t;
       renderTab();
     });
+  });
+
+  document.getElementById('aTab_board')?.addEventListener('click', () => {
+    activeTab = 'board';
+    renderTab();
   });
 
   // 저장된 세션 자동 복구

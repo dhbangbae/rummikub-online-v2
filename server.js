@@ -14,6 +14,7 @@ const createAuthRouter = require('./src/routes/authRoutes');
 const createTournamentRouter = require('./src/routes/tournamentRoutes');
 const { createChallengeRouter } = require('./src/routes/challengeRoutes');
 const createAdminRouter = require('./src/routes/adminRoutes');
+const createBoardRouter = require('./src/routes/boardRoutes');
 const { attachGameHandlers } = require('./src/game/roomManager');
 
 const app = express();
@@ -53,6 +54,7 @@ app.use('/api/auth', createAuthRouter());
 app.use('/api/tournament', createTournamentRouter(io, gameManager));
 app.use('/api/challenge', createChallengeRouter());
 app.use('/api/admin', createAdminRouter(io, gameManager));
+app.use('/api/board', createBoardRouter(io));
 
 server.listen(PORT, '0.0.0.0', () => {
   const dbStatus = getDbStatus();

@@ -27,6 +27,7 @@ const COLLECTIONS = {
   CHALLENGE_WINNERS: 'rummi_challenge_winners',
   GAME_HISTORY: 'rummi_game_history',
   GAME_REPLAYS: 'rummi_game_replays',
+  BOARD_POSTS: 'rummi_board_posts',
 };
 
 let firestore = null;

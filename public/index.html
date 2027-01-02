@@ -390,6 +390,7 @@
         </div>
         <div class="flex items-center gap-1.5 lg:gap-2.5 shrink-0 flex-wrap">
           <button id="btnOpenLeaderboard" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-blue-950/80 hover:bg-blue-900 border border-amber-400/45 text-amber-200 font-medium text-xs shadow transition active:scale-95">🏅 랭킹·기록</button>
+          <button id="btnOpenBoard" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-blue-950/80 hover:bg-blue-900 border border-sky-400/45 text-sky-200 font-medium text-xs shadow transition active:scale-95">📋 게시판</button>
           <button id="btnOpenChallengeFromLobby" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-gradient-to-r from-[#00704A] to-emerald-600 hover:from-[#008256] hover:to-emerald-500 border border-emerald-300/60 text-white font-medium text-xs shadow transition active:scale-95">☕ 챌린지</button>
           <button id="btnOpenInstantTournamentFromLobby" type="button" class="lobby-action-btn px-2.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-sky-600 hover:from-cyan-400 hover:to-sky-500 border border-cyan-300/60 text-white font-medium text-xs shadow transition active:scale-95">토너먼트</button>
           <button id="btnOpenTournamentFromLobby" type="button" class="hidden lobby-action-btn px-2.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 border border-violet-300/60 text-white font-medium text-xs shadow transition active:scale-95">🏆 대회</button>
@@ -663,6 +664,32 @@
         <button id="btnCloseRoomGameOver" type="button" class="hidden px-3.5 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm shadow-lg transition">방 종료</button>
         <button id="btnBackToLobby" type="button" class="px-4 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-blue-100 font-bold text-sm transition">방 떠나기</button>
       </div>
+    </div>
+  </div>
+
+  <!-- LOBBY BULLETIN BOARD MODAL -->
+  <div id="boardModal" class="hidden fixed inset-0 z-[75] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-2xl h-[90dvh] flex flex-col rounded-2xl bg-[#0b2759] border border-sky-400/55 shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-gradient-to-b from-[#17468f] to-[#0b2759] border-b border-blue-400/35 flex items-center justify-between gap-2 shrink-0 flex-wrap">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📋</span>
+          <h2 class="text-base sm:text-lg font-black text-white">자유 게시판</h2>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btnToggleBoardWrite" type="button" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow transition">✏️ 글쓰기</button>
+          <button id="btnRefreshBoard" type="button" class="px-2.5 py-1.5 rounded-xl bg-blue-900 hover:bg-blue-800 border border-blue-400/35 text-xs font-bold text-sky-200">↻</button>
+          <button id="btnCloseBoardModal" type="button" class="px-3 py-1.5 rounded-xl bg-blue-900 hover:bg-blue-800 border border-blue-400/35 text-xs font-black text-blue-100">✕ 닫기</button>
+        </div>
+      </div>
+      <form id="boardWriteForm" class="hidden px-4 py-3 bg-slate-950/60 border-b border-blue-400/30 space-y-2 shrink-0">
+        <input id="inputBoardTitle" type="text" maxlength="60" placeholder="제목을 입력하세요 (최대 60자)" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-blue-500/45 text-white font-bold text-xs sm:text-sm outline-none focus:border-amber-400" />
+        <textarea id="inputBoardContent" rows="3" maxlength="1000" placeholder="내용을 입력하세요 (최대 1000자)" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-blue-500/45 text-white text-xs sm:text-sm leading-relaxed outline-none focus:border-amber-400"></textarea>
+        <div class="flex justify-end gap-2">
+          <button id="btnCancelBoardWrite" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-blue-200 font-bold text-xs">취소</button>
+          <button id="btnSubmitBoardPost" type="submit" class="px-4 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs shadow">등록하기</button>
+        </div>
+      </form>
+      <div id="boardPostsList" class="flex-1 min-h-0 overflow-y-auto custom-scroll p-3 sm:p-4 space-y-2.5"></div>
     </div>
   </div>
 
