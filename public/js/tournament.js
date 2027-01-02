@@ -1484,8 +1484,8 @@ window.RummiTournament = (() => {
         const code = btn.getAttribute('data-inst-join');
         if (!code) return;
         closeModal();
-        if (window.RummiGame && typeof window.RummiGame.joinRoom === 'function') {
-          window.RummiGame.joinRoom(code);
+        if (window.RummiGame && typeof window.RummiGame.joinRoomByCode === 'function') {
+          window.RummiGame.joinRoomByCode(code);
         }
       });
     });

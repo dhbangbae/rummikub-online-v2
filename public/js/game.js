@@ -641,22 +641,144 @@
     function formatChatTime(ts) { try { return new Date(ts || Date.now()).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }); } catch (_e) { return ''; } }
 
     // ==================== LOBBY & CHAT UI ====================
+    const whisperThreads = new Map();
+    const whisperUnread = new Map();
+    const whisperPartnerNames = new Map();
+    let activeWhisperPartnerSid = null;
+
+    function getTotalWhisperUnread() {
+      let sum = 0;
+      for (const v of whisperUnread.values()) sum += v;
+      return sum;
+    }
+
     function renderLobbyUsers(users) {
       lobbyUsersData = Array.isArray(users) ? users : [];
       lobbyOnlineBadge.textContent = `접속 ${lobbyUsersData.length}명`;
-      if (mobileUsersCountBadge) mobileUsersCountBadge.textContent = `${lobbyUsersData.length}명`;
+      const totalDmUnread = getTotalWhisperUnread();
+      if (mobileUsersCountBadge) {
+        mobileUsersCountBadge.textContent = totalDmUnread > 0 ? `${lobbyUsersData.length}명 · 📩${totalDmUnread}` : `${lobbyUsersData.length}명`;
+      }
 
       [lobbyUsersList, mobileLobbyUsersList].forEach((container) => {
         if (!container) return;
         container.innerHTML = '';
         lobbyUsersData.forEach((u) => {
-          const isMe = u.sessionId === sessionId, row = document.createElement('div');
-          row.className = `w-full px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 border flex items-center gap-2 ${isMe ? 'bg-amber-400/15 border-amber-300/60 text-amber-200' : 'bg-blue-900/55 border-blue-500/30 text-blue-100'}`;
-          row.innerHTML = `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${isMe ? 'bg-amber-300' : 'bg-emerald-400'}"></span><span class="truncate">${escapeHtml(u.name)}</span>${u.isMember && u.level ? `<span class="text-[10px] font-bold text-emerald-300 shrink-0">Lv.${u.level}</span>` : ''}`;
+          const isMe = u.sessionId === sessionId;
+          const unreadCnt = !isMe ? (whisperUnread.get(u.sessionId) || 0) : 0;
+          const row = document.createElement(isMe ? 'div' : 'button');
+          if (!isMe) row.type = 'button';
+          row.className = `w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 border flex items-center justify-between gap-1.5 transition ${
+            isMe
+              ? 'bg-amber-400/15 border-amber-300/60 text-amber-200'
+              : 'bg-blue-900/55 hover:bg-blue-800/80 border-blue-500/30 hover:border-sky-400/65 text-blue-100 cursor-pointer active:scale-[0.99]'
+          }`;
+          row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0 ${isMe ? 'bg-amber-300' : 'bg-emerald-400'}"></span>
+              <span class="truncate">${escapeHtml(u.name)}</span>
+              ${u.isMember && u.level ? `<span class="text-[10px] font-bold text-emerald-300 shrink-0">Lv.${u.level}</span>` : ''}
+            </div>
+            ${!isMe ? (unreadCnt > 0
+              ? `<span class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black shrink-0 animate-pulse">📩 ${unreadCnt}</span>`
+              : '<span class="text-[10px] text-sky-300/75 font-bold shrink-0">💬 귓속말</span>') : ''}
+          `;
+          if (!isMe) {
+            row.title = `${u.name}님에게 귓속말 보내기`;
+            row.addEventListener('click', () => openWhisperModal(u.sessionId, u.name));
+          }
           container.appendChild(row);
         });
       });
     }
+
+    function openWhisperModal(partnerSid, partnerName = null) {
+      if (!partnerSid || partnerSid === sessionId) return;
+      activeWhisperPartnerSid = partnerSid;
+      if (partnerName) whisperPartnerNames.set(partnerSid, partnerName);
+      whisperUnread.delete(partnerSid);
+      renderLobbyUsers(lobbyUsersData);
+      closeAllLobbyRightPanels();
+      document.getElementById('whisperModal')?.classList.remove('hidden');
+      renderWhisperModal();
+      setTimeout(() => document.getElementById('inputWhisperMessage')?.focus(), 50);
+    }
+
+    function renderWhisperModal() {
+      const modal = document.getElementById('whisperModal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      const titleEl = document.getElementById('whisperModalTitle');
+      const tabsEl = document.getElementById('whisperThreadTabs');
+      const msgsEl = document.getElementById('whisperMessages');
+
+      const partnerObj = lobbyUsersData.find((u) => u.sessionId === activeWhisperPartnerSid);
+      const partnerName = (partnerObj && partnerObj.name) || whisperPartnerNames.get(activeWhisperPartnerSid) || '상대방';
+      const isOnline = Boolean(partnerObj);
+      if (titleEl) {
+        titleEl.textContent = `💬 ${partnerName}님과의 귓속말${isOnline ? '' : ' (오프라인)'}`;
+      }
+
+      const threadSids = Array.from(whisperThreads.keys());
+      if (activeWhisperPartnerSid && !threadSids.includes(activeWhisperPartnerSid)) {
+        threadSids.unshift(activeWhisperPartnerSid);
+      }
+      if (tabsEl) {
+        if (threadSids.length <= 1) {
+          tabsEl.classList.add('hidden');
+        } else {
+          tabsEl.classList.remove('hidden');
+          tabsEl.innerHTML = threadSids.map((sid) => {
+            const p = lobbyUsersData.find((u) => u.sessionId === sid);
+            const pName = (p && p.name) || whisperPartnerNames.get(sid) || '대화';
+            const unread = whisperUnread.get(sid) || 0;
+            const isSel = sid === activeWhisperPartnerSid;
+            return `<button type="button" data-whisper-tab="${escapeHtml(sid)}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition ${isSel ? 'bg-amber-400 text-slate-950 font-black' : 'bg-blue-950/75 text-blue-200 hover:bg-blue-900 border border-blue-500/30'}">${escapeHtml(pName)}${unread > 0 ? ` <span class="text-rose-400 font-black">(${unread})</span>` : ''}</button>`;
+          }).join('');
+          tabsEl.querySelectorAll('[data-whisper-tab]').forEach((btn) => {
+            btn.addEventListener('click', () => openWhisperModal(btn.getAttribute('data-whisper-tab')));
+          });
+        }
+      }
+
+      if (msgsEl) {
+        const list = whisperThreads.get(activeWhisperPartnerSid) || [];
+        if (list.length === 0) {
+          msgsEl.innerHTML = `<div class="py-12 text-center text-xs text-blue-200/65">${escapeHtml(partnerName)}님에게 첫 귓속말을 보내보세요!</div>`;
+        } else {
+          msgsEl.innerHTML = list.map((m) => {
+            const isMine = m.fromSessionId === sessionId;
+            return `
+              <div class="flex flex-col ${isMine ? 'items-end' : 'items-start'}">
+                <div class="text-[10px] font-bold text-blue-200/75 mb-0.5 px-1">${isMine ? '나' : escapeHtml(m.fromName)} · ${formatChatTime(m.timestamp)}</div>
+                <div class="max-w-[82%] px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-medium break-words shadow ${isMine ? 'bg-amber-400 text-slate-950 rounded-tr-sm font-bold' : 'bg-blue-900/95 border border-blue-400/40 text-white rounded-tl-sm'}">${escapeHtml(m.text)}</div>
+              </div>
+            `;
+          }).join('');
+          msgsEl.scrollTop = msgsEl.scrollHeight;
+        }
+      }
+    }
+
+    document.getElementById('btnCloseWhisperModal')?.addEventListener('click', () => {
+      document.getElementById('whisperModal')?.classList.add('hidden');
+    });
+    document.getElementById('whisperForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('inputWhisperMessage');
+      const text = (inp?.value || '').trim();
+      if (!text || !activeWhisperPartnerSid || !socket) return;
+      socket.emit('lobby:whisper', { targetSessionId: activeWhisperPartnerSid, text }, (res) => {
+        if (res && res.error) { showToast(res.error, 'error'); return; }
+        if (inp) inp.value = '';
+        if (res && res.entry) {
+          const list = whisperThreads.get(activeWhisperPartnerSid) || [];
+          list.push(res.entry);
+          if (list.length > 80) list.shift();
+          whisperThreads.set(activeWhisperPartnerSid, list);
+          renderWhisperModal();
+        }
+      });
+    });
 
     function renderOpenRooms(roomsList) {
       lobbyRoomsData = Array.isArray(roomsList) ? roomsList : [];
@@ -3421,6 +3543,26 @@
       });
       socket.on('lobby:update', ({ users, rooms }) => { renderLobbyUsers(users); renderOpenRooms(rooms); });
       socket.on('lobby:chatMessage', (msg) => appendLobbyChatMessage(msg, true));
+      socket.on('lobby:whisper', (entry) => {
+        if (!entry || !entry.fromSessionId) return;
+        const partnerSid = entry.fromSessionId;
+        whisperPartnerNames.set(partnerSid, entry.fromName || '상대방');
+        const list = whisperThreads.get(partnerSid) || [];
+        list.push(entry);
+        if (list.length > 80) list.shift();
+        whisperThreads.set(partnerSid, list);
+
+        const modal = document.getElementById('whisperModal');
+        const isOpenWithPartner = Boolean(modal && !modal.classList.contains('hidden') && activeWhisperPartnerSid === partnerSid);
+        if (isOpenWithPartner) {
+          renderWhisperModal();
+        } else {
+          whisperUnread.set(partnerSid, (whisperUnread.get(partnerSid) || 0) + 1);
+          renderLobbyUsers(lobbyUsersData);
+          playTick(false);
+          showToast(`💬 ${entry.fromName}님의 귓속말: ${entry.text}`, 'info');
+        }
+      });
       socket.on('room:chatMessage', (msg) => {
         roomChatHistory.push(msg);
         if (roomChatHistory.length > 80) roomChatHistory.shift();

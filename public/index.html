@@ -697,6 +697,25 @@
     </div>
   </div>
 
+  <!-- LOBBY 1:1 WHISPER MESSENGER MODAL -->
+  <div id="whisperModal" class="hidden fixed inset-0 z-[85] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-md h-[76dvh] max-h-[560px] flex flex-col rounded-2xl bg-[#0b2759] border border-sky-400/60 shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-gradient-to-b from-[#17468f] to-[#0b2759] border-b border-blue-400/35 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+          <h2 id="whisperModalTitle" class="text-sm sm:text-base font-black text-white truncate">💬 귓속말 메신저</h2>
+        </div>
+        <button id="btnCloseWhisperModal" type="button" class="px-3 py-1 rounded-xl bg-blue-900 hover:bg-blue-800 border border-blue-400/35 text-xs font-black text-blue-100 shrink-0">✕ 닫기</button>
+      </div>
+      <div id="whisperThreadTabs" class="hidden px-3 py-1.5 bg-slate-950/45 border-b border-blue-400/25 flex items-center gap-1.5 overflow-x-auto shrink-0"></div>
+      <div id="whisperMessages" class="flex-1 min-h-0 overflow-y-auto custom-scroll p-3 space-y-2"></div>
+      <form id="whisperForm" class="p-2.5 bg-slate-950/55 border-t border-blue-400/30 flex items-center gap-2 shrink-0">
+        <input id="inputWhisperMessage" type="text" maxlength="300" autocomplete="off" placeholder="귓속말 메시지를 입력하세요..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900/90 border border-blue-500/45 text-white text-xs sm:text-sm outline-none focus:border-amber-400" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow shrink-0 transition">전송</button>
+      </form>
+    </div>
+  </div>
+
   <!-- TOURNAMENT MANAGEMENT MODAL -->
   <div id="tournamentModal" class="hidden fixed inset-0 z-[75] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
     <div class="w-full max-w-4xl h-[92dvh] flex flex-col rounded-2xl bg-[#0b2759] border border-amber-400/55 shadow-2xl overflow-hidden">

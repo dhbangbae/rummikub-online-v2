@@ -2443,6 +2443,32 @@ io.on('connection', (socket) => {
     cb({ ok: true });
   });
 
+  socket.on('lobby:whisper', ({ targetSessionId, text } = {}, cb = () => {}) => {
+    const cleanText = String(text || '').trim().slice(0, 300);
+    if (!cleanText) return cb({ error: '메시지를 입력하세요.' });
+    const senderSid = socket.data.sessionId || socket.id;
+    const senderName = socket.data.playerName || '플레이어';
+    const cleanTargetSid = String(targetSessionId || '').trim();
+    if (!cleanTargetSid || cleanTargetSid === senderSid) {
+      return cb({ error: '유효한 대화 상대를 선택해 주세요.' });
+    }
+    const targetUser = Array.from(lobbyUsers.values()).find((u) => u.sessionId === cleanTargetSid);
+    if (!targetUser || !targetUser.socketId) {
+      return cb({ error: '상대방이 현재 접속 중이 아닙니다.' });
+    }
+    const entry = {
+      id: `dm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      fromSessionId: senderSid,
+      fromName: senderName,
+      toSessionId: targetUser.sessionId,
+      toName: targetUser.name,
+      text: cleanText,
+      timestamp: Date.now(),
+    };
+    io.to(targetUser.socketId).emit('lobby:whisper', entry);
+    cb({ ok: true, entry });
+  });
+
   socket.on('lobby:getRooms', (_payload, cb = () => {}) => {
     cb({ ok: true, users: getLobbyUsersList(), rooms: getPublicRoomsList() });
   });
