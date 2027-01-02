@@ -1983,7 +1983,7 @@
 
     let sniperHintCollapsed = false;
     let preferredHintStyle = localStorage.getItem('rummikub_hint_style') || 'sniper';
-    if (!['sniper', 'balanced', 'tempo'].includes(preferredHintStyle)) preferredHintStyle = 'sniper';
+    if (!['sniper', 'balanced', 'tempo', 'master'].includes(preferredHintStyle)) preferredHintStyle = 'sniper';
     document.getElementById('btnToggleSniperHint')?.addEventListener('click', () => {
       sniperHintCollapsed = !sniperHintCollapsed;
       renderSniperHint();
@@ -1991,7 +1991,7 @@
     document.querySelectorAll('[data-hint-style]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const st = btn.dataset.hintStyle;
-        if (!['sniper', 'balanced', 'tempo'].includes(st)) return;
+        if (!['sniper', 'balanced', 'tempo', 'master'].includes(st)) return;
         preferredHintStyle = st;
         localStorage.setItem('rummikub_hint_style', st);
         if (socket) socket.emit('game:setHintStyle', { style: st });

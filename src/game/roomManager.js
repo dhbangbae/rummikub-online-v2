@@ -522,7 +522,7 @@ function buildRoomPayloadFor(room, targetSessionId) {
   );
   let sniperHint = null;
   if (isDalnimTurn) {
-    const hintStyle = ['sniper', 'balanced', 'tempo'].includes(me.hintStyle) ? me.hintStyle : 'sniper';
+    const hintStyle = ['sniper', 'balanced', 'tempo', 'master'].includes(me.hintStyle) ? me.hintStyle : 'sniper';
     if (!room.cachedHintsByStyle) room.cachedHintsByStyle = {};
     if (!room.cachedHintsByStyle[hintStyle] && typeof computeSniperHintForPlayer === 'function') {
       room.cachedHintsByStyle[hintStyle] = computeSniperHintForPlayer(room, me, hintStyle);
@@ -2891,7 +2891,7 @@ io.on('connection', (socket) => {
     if (!room) return;
     const me = room.players.find((p) => p.sessionId === sid);
     if (!me || me.isAI || String(me.name || '').trim() !== '달님') return;
-    me.hintStyle = ['sniper', 'balanced', 'tempo'].includes(style) ? style : 'sniper';
+    me.hintStyle = ['sniper', 'balanced', 'tempo', 'master'].includes(style) ? style : 'sniper';
     if (me.socketId) {
       io.to(me.socketId).emit('room:state', buildRoomPayloadFor(room, sid));
     }

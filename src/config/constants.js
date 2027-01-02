@@ -26,7 +26,7 @@ const AI_PERSONA_BY_NAME = {
   Chloe: 'balanced',
   Felix: 'sniper',
   Luna: 'tempo',
-  Marco: 'balanced',
+  Marco: 'master',
   Sora: 'sniper',
 };
 const AI_AVATAR_BY_NAME = {
@@ -51,7 +51,7 @@ const AI_LEVEL_BY_NAME = {
   Marco: 34,
   Sora: 25,
 };
-const AI_STYLES = ['tempo', 'balanced', 'sniper'];
+const AI_STYLES = ['tempo', 'balanced', 'sniper', 'master'];
 const JOKER_TYPE = 52;
 const ROTATION_PATTERNS = [
   { indices: [0, 1, 2, 3], label: '1·2·3·4' },

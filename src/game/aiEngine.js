@@ -3047,7 +3047,8 @@ function executeAITurn(room) {
   if (!ai || room.phase !== 'playing') return;
   if (!ai.isAI && !ai.hasLeft && ai.connected) return;
 
-  const computeDeadline = Date.now() + 210;
+  const aiStyle = ai.aiStyle || 'balanced';
+  const computeDeadline = Date.now() + (aiStyle === 'master' ? 360 : 210);
   const budgetLeft = (cap) => Math.max(8, Math.min(cap, computeDeadline - Date.now()));
 
   const actorLabel = ai.isAI ? ai.name : `${ai.name}(🤖 AI대리)`;
@@ -3058,7 +3059,6 @@ function executeAITurn(room) {
   const rackJokerCount = rackTiles.filter((t) => t.isJoker).length;
   const hasRackJoker = rackJokerCount > 0;
   const curExtractable = countExtractableBoardJokers(room.board, 24);
-  const aiStyle = ai.aiStyle || 'balanced';
 
   if (!ai.hasMelded) {
     let chosenMeld = solveFullHandMeldWin(rackTiles, false, budgetLeft(35));
@@ -3130,7 +3130,7 @@ function executeAITurn(room) {
       );
 
       // 아직 아무도 등록하지 않은 초반에는 실제 사람(평균 5.1턴 첫 등록)처럼 턱걸이 등록을 한 박자 아끼기도 함
-      const holdChance = aiStyle === 'sniper' ? 0.50 : aiStyle === 'balanced' ? 0.28 : 0.08;
+      const holdChance = aiStyle === 'master' ? 0 : aiStyle === 'sniper' ? 0.50 : aiStyle === 'balanced' ? 0.28 : 0.08;
       const humanPacingHoldsMeld =
         !chosenMeld.isWin &&
         !threat.mustMeldUrgently &&
@@ -3174,9 +3174,11 @@ function executeAITurn(room) {
     const boardGroups = getBoardGroups(room.board);
     const currentPenaltySum = rackTiles.reduce((acc, t) => acc + (t.isJoker ? 50 : t.num), 0);
 
-    let winMove = solveExactWinRecombination(boardGroups, rackTiles, false, budgetLeft(55));
+    const winBudgetNoJ = aiStyle === 'master' ? budgetLeft(105) : budgetLeft(55);
+    const winBudgetJ = aiStyle === 'master' ? budgetLeft(130) : budgetLeft(85);
+    let winMove = solveExactWinRecombination(boardGroups, rackTiles, false, winBudgetNoJ);
     if (!winMove && hasRackJoker) {
-      winMove = solveExactWinRecombination(boardGroups, rackTiles, true, budgetLeft(85));
+      winMove = solveExactWinRecombination(boardGroups, rackTiles, true, winBudgetJ);
     }
     if (!winMove) {
       const fastWin = solveFastBaseline(boardGroups, rackTiles, hasRackJoker, {
@@ -3187,6 +3189,18 @@ function executeAITurn(room) {
       if (fastWin && fastWin.isWin) winMove = fastWin;
     }
 
+    if (!winMove && aiStyle === 'master' && rackTiles.length <= 8) {
+      const proWin = solveRecombinationPro(boardGroups, rackTiles, hasRackJoker, {
+        maxPureSets: Infinity,
+        maxUseCount: rackTiles.length,
+        allowJokerDump: true,
+        allowFreeJokerDump: true,
+        oppExposure,
+        seenCounts,
+        computeDeadline,
+      });
+      if (proWin && proWin.isWin) winMove = proWin;
+    }
     const isMoveSafe = (m) => {
       if (!m) return false;
       if (m.isWin) return true;
@@ -3373,7 +3387,75 @@ function executeAITurn(room) {
       }
       finalPlay = cautiousMove;
     } else if (threat.poolCount > 1 && threat.poolCount <= 5) {
-      finalPlay = findSafeHumanSmallExtensionMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat);
+      finalPlay = findSafeSingleTileBuyTurnMove(room, ai, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat, true);
+    } else if (aiStyle === 'master') {
+      // 최적형(Master):
+      // 1) 손패 9장 이하에서는 남은 패를 1~3장으로 압축해 다음 턴 원샷 피니시(pair/run/joker)를 만드는 수를 최우선 탐색
+      // 2) 평상시에는 핵심 시너지(2연속/3색 이상/조커)를 깨지 않는 범위(synLoss <= 12)에서 고점·중복패만 정밀 방출
+      const baseOpt = new Int8Array(53);
+      for (const t of rackTiles) baseOpt[tileToType(t)]++;
+      const baseSyn = calcRackKeepSynergy(baseOpt, false);
+
+      let masterCand = null;
+      if (rackTiles.length <= 9) {
+        const setupMove = solveRecombinationPro(boardGroups, rackTiles, false, {
+          maxPureSets: 2,
+          maxUseCount: Math.max(1, rackTiles.length - 1),
+          allowJokerDump: false,
+          allowFreeJokerDump: false,
+          curExtractableJokers: curExtractable,
+          oppExposure,
+          seenCounts,
+          computeDeadline,
+        });
+        if (isMoveSafe(setupMove)) {
+          const remTiles = rackTiles.filter((t) => !setupMove.usedRackIds.has(t.id));
+          if (remTiles.length === 1 && hasRackJoker && remTiles[0].isJoker) {
+            // 조커 1장만 남기면 안 됨
+          } else if (remTiles.length === 1 && solveFastBaseline(boardGroups, [remTiles[0]], false, { allowPureRackSets: false, maxUseCount: 1, maxPureSets: 0 })) {
+            masterCand = setupMove;
+          } else if (remTiles.length <= 3) {
+            const remOpt = new Int8Array(53);
+            for (const t of remTiles) remOpt[tileToType(t)]++;
+            const remSyn = calcRackKeepSynergy(remOpt, false);
+            if (remSyn >= 22 || remTiles.some((t) => t.isJoker) || (setupMove.usedRackIds.size >= 4 && remTiles.length <= 2)) {
+              masterCand = setupMove;
+            }
+          }
+        }
+      }
+
+      if (!masterCand) {
+        let bestDead = null;
+        let bestDeadScore = -Infinity;
+        for (const t of rackTiles) {
+          if (t.isJoker) continue;
+          const tp = tileToType(t);
+          const afterOpt = new Int8Array(baseOpt);
+          afterOpt[tp]--;
+          const synLoss = baseSyn - calcRackKeepSynergy(afterOpt, false);
+          if (synLoss > 0) continue;
+          const singleMove = solveFastBaseline(boardGroups, [t], false, {
+            allowPureRackSets: false,
+            maxUseCount: 1,
+            maxPureSets: 0,
+            allowJokerDump: false,
+            allowFreeJokerDump: false,
+            oppExposure,
+            seenCounts,
+          });
+          if (!singleMove || singleMove.usedCount !== 1 || !isMoveSafe(singleMove)) continue;
+          const dupBonus = baseOpt[tp] >= 2 ? 70 : 0;
+          const sc = t.num * 10 + dupBonus - synLoss * 8 - (oppExposure ? oppExposure[tp] * 2.5 : 0);
+          if (sc > bestDeadScore) {
+            bestDeadScore = sc;
+            bestDead = singleMove;
+          }
+        }
+        masterCand = bestDead;
+      }
+
+      finalPlay = masterCand;
     } else {
       let basePlayProb;
       let maxUseNormal;
@@ -3482,8 +3564,8 @@ function executeAITurn(room) {
 function computeSniperHintForPlayer(room, player, style = 'sniper') {
   if (!room || !player || room.phase !== 'playing') return null;
 
-  const hintStyle = ['sniper', 'balanced', 'tempo'].includes(style) ? style : 'sniper';
-  const styleLabel = hintStyle === 'tempo' ? '속공형' : hintStyle === 'balanced' ? '균형형' : '저격형';
+  const hintStyle = ['sniper', 'balanced', 'tempo', 'master'].includes(style) ? style : 'sniper';
+  const styleLabel = hintStyle === 'master' ? '최적형' : hintStyle === 'tempo' ? '속공형' : hintStyle === 'balanced' ? '균형형' : '저격형';
 
   const baseBoard = room.turnSnapshot && room.turnSnapshot.board ? room.turnSnapshot.board : room.board;
   const baseRackArr = room.turnSnapshot && room.turnSnapshot.rack ? room.turnSnapshot.rack : player.rack;
@@ -3724,6 +3806,88 @@ function computeSniperHintForPlayer(room, player, style = 'sniper') {
     seenCounts,
     computeDeadline,
   });
+
+  if (hintStyle === 'master') {
+    const baseOpt = new Int8Array(53);
+    for (const t of rackTiles) baseOpt[tileToType(t)]++;
+    const baseSyn = calcRackKeepSynergy(baseOpt, false);
+
+    if (rackTiles.length <= 9) {
+      const setupMove = solveRecombinationPro(boardGroups, rackTiles, false, {
+        maxPureSets: 2,
+        maxUseCount: Math.max(1, rackTiles.length - 1),
+        allowJokerDump: false,
+        allowFreeJokerDump: false,
+        curExtractableJokers: curExtractable,
+        oppExposure,
+        seenCounts,
+        computeDeadline,
+      });
+      if (isSafeMove(setupMove)) {
+        const remTiles = rackTiles.filter((t) => !setupMove.usedRackIds.has(t.id));
+        const leavesSingleJoker = remTiles.length === 1 && hasRackJoker && remTiles[0].isJoker;
+        if (!leavesSingleJoker && (remTiles.length === 1 || (remTiles.length <= 3 && (remTiles.some((t) => t.isJoker) || setupMove.usedRackIds.size >= 4)))) {
+          return {
+            style: hintStyle,
+            action: 'play',
+            badge: `👑 최적형 추천: 피니시 셋업 (${setupMove.usedRackIds.size}장)`,
+            reason: `남은 패를 ${remTiles.length}장으로 압축해 다음 턴 원샷 승리 각을 만듭니다.`,
+            points: setupMove.usedPoints || 0,
+            usedCount: setupMove.usedRackIds.size,
+            sets: extractAffectedSets(setupMove.nextBoard, setupMove.usedRackIds),
+          };
+        }
+      }
+    }
+
+    let bestDead = null;
+    let bestDeadScore = -Infinity;
+    for (const t of rackTiles) {
+      if (t.isJoker) continue;
+      const tp = tileToType(t);
+      const afterOpt = new Int8Array(baseOpt);
+      afterOpt[tp]--;
+      const synLoss = baseSyn - calcRackKeepSynergy(afterOpt, false);
+      if (synLoss > 0) continue;
+      const singleMove = solveFastBaseline(boardGroups, [t], false, {
+        allowPureRackSets: false,
+        maxUseCount: 1,
+        maxPureSets: 0,
+        allowJokerDump: false,
+        allowFreeJokerDump: false,
+        oppExposure,
+        seenCounts,
+      });
+      if (!singleMove || singleMove.usedCount !== 1 || !isSafeMove(singleMove)) continue;
+      const dupBonus = baseOpt[tp] >= 2 ? 70 : 0;
+      const sc = t.num * 10 + dupBonus - synLoss * 8 - (oppExposure ? oppExposure[tp] * 2.5 : 0);
+      if (sc > bestDeadScore) {
+        bestDeadScore = sc;
+        bestDead = singleMove;
+      }
+    }
+    if (bestDead) {
+      return {
+        style: hintStyle,
+        action: 'play',
+        badge: '👑 최적형 추천: 고립/중복패 정리 (1장)',
+        reason: '손패 시너지 손실(0) 없이 중복·고립패 1장만 정리해 원샷 피니시 확률을 극대화합니다.',
+        points: bestDead.usedPoints || 0,
+        usedCount: 1,
+        sets: extractAffectedSets(bestDead.nextBoard, bestDead.usedRackIds),
+      };
+    }
+
+    return {
+      style: hintStyle,
+      action: 'hold',
+      badge: '👑 최적형 추천: 손패 유지 (1장 뽑기)',
+      reason: '지금 세트를 풀면 승률이 떨어집니다. 완성 세트와 조커를 숨긴 채 1장을 뽑아 원샷을 노리세요.',
+      points: 0,
+      usedCount: 0,
+      sets: [],
+    };
+  }
 
   if (hintStyle === 'tempo') {
     const bestTempo = isSafeMove(recombMove) ? recombMove : (isSafeMove(smallMove) ? smallMove : null);
