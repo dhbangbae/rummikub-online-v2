@@ -157,9 +157,7 @@ window.RummiTournament = (() => {
   function checkIntroPopup(forceCheck = false) {
     const lobbyEl = document.getElementById('chatLobbyModal');
     const inLobby = Boolean(lobbyEl && !lobbyEl.classList.contains('hidden'));
-    const modal = document.getElementById('tournamentModal');
-    const inTournamentModal = Boolean(modal && !modal.classList.contains('hidden'));
-    if (!inLobby && !inTournamentModal && !forceCheck) return;
+    if (!inLobby) return;
     if (!tState.settings || !tState.settings.tournamentActive || !tState.settings.showPopup) return;
     const today = new Date().toLocaleDateString();
     if (localStorage.getItem('hide_rummi_t_popup') === today) return;
@@ -1292,13 +1290,20 @@ window.RummiTournament = (() => {
 
                 ${scoreTableHtml}
 
-                ${m.roomCode && !isCompleted ? `
-                  <button type="button" data-inst-join="${esc(m.roomCode)}" class="w-full py-2 rounded-xl font-black text-xs shadow transition active:scale-95 ${
-                    amIAssigned
-                      ? 'bg-gradient-to-r from-amber-400 to-yellow-300 hover:brightness-105 text-slate-950'
-                      : 'bg-sky-900/75 hover:bg-sky-800 border border-sky-400/40 text-sky-100'
-                  }">${amIAssigned ? `🚪 내 토너먼트방 입장하기 (방 ${esc(m.roomCode)})` : `👀 게임방 참관(관전) 입장하기 (방 ${esc(m.roomCode)})`}</button>
-                ` : ''}
+                ${(() => {
+                  const curCode = window.RummiGame && typeof window.RummiGame.getCurrentRoomCode === 'function' ? window.RummiGame.getCurrentRoomCode() : null;
+                  if (curCode && m.roomCode && String(curCode) === String(m.roomCode)) {
+                    return '<div class="w-full py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-black text-xs text-center">📍 현재 접속중인 게임방</div>';
+                  }
+                  if (m.roomCode && !isCompleted) {
+                    return `<button type="button" data-inst-join="${esc(m.roomCode)}" class="w-full py-2 rounded-xl font-black text-xs shadow transition active:scale-95 ${
+                      amIAssigned
+                        ? 'bg-gradient-to-r from-amber-400 to-yellow-300 hover:brightness-105 text-slate-950'
+                        : 'bg-sky-900/75 hover:bg-sky-800 border border-sky-400/40 text-sky-100'
+                    }">${amIAssigned ? `🚪 내 토너먼트방 입장하기 (방 ${esc(m.roomCode)})` : `👀 게임방 참관(관전) 입장하기 (방 ${esc(m.roomCode)})`}</button>`;
+                  }
+                  return '';
+                })()}
               </div>
             `;
           }).join('')}

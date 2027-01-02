@@ -831,6 +831,8 @@
     function showChatLobbyView() {
       closePersistentChat(false);
       btnInGameChat.classList.add('hidden'); btnInGameChat.classList.remove('flex');
+      document.getElementById('btnInGameTournamentStatus')?.classList.add('hidden');
+      document.getElementById('btnInGameTournamentStatus')?.classList.remove('flex');
       btnLeaveRoom.classList.add('hidden'); btnLeaveRoom.classList.remove('flex');
       btnCloseRoom.classList.add('hidden'); btnCloseRoom.classList.remove('flex');
       spectatorModeBadge.classList.add('hidden'); spectatorCountBadge.classList.add('hidden'); meldStatusBadge.classList.remove('hidden');
@@ -2073,6 +2075,12 @@
       const isTournamentFinalOver = Boolean(state.phase === 'gameover' && state.gameOverData && state.gameOverData.isTournamentFinalOver);
       btnLeaveRoom.classList.toggle('hidden', !inRoomView || isTournamentFinalOver); btnLeaveRoom.classList.toggle('flex', inRoomView && !isTournamentFinalOver);
       btnCloseRoom.classList.toggle('hidden', !(inRoomView && isHost && !state.isReplayMode && !isTournamentFinalOver)); btnCloseRoom.classList.toggle('flex', inRoomView && isHost && !state.isReplayMode && !isTournamentFinalOver);
+      const tStatusBtn = document.getElementById('btnInGameTournamentStatus');
+      if (tStatusBtn) {
+        const showTStatus = Boolean(inRoomView && state.gameMode === 'tournament' && !state.isReplayMode);
+        tStatusBtn.classList.toggle('hidden', !showTStatus);
+        tStatusBtn.classList.toggle('flex', showTStatus);
+      }
       const replayBarEl = document.getElementById('replayControlBar');
       if (replayBarEl) {
         replayBarEl.classList.toggle('hidden', !(state.isReplayMode && inRoomView));
@@ -3207,6 +3215,7 @@
 
       state.code = payload.code; state.phase = payload.phase; state.maxPlayers = payload.maxPlayers;
       state.gameMode = payload.gameMode || 'practice';
+      state.isInstantTournament = Boolean(payload.isInstantTournament);
       state.isChallengeRoom = Boolean(payload.isChallengeRoom);
       state.challengeStreak = Number(payload.challengeStreak || 0);
       const challengeHudBadge = document.getElementById('challengeHudBadge');
@@ -4081,6 +4090,11 @@
     inGameChatForm.addEventListener('submit', (e) => { e.preventDefault(); const t = inputInGameChat.value.trim(); if (!t) return; inputInGameChat.value = ''; sendActivePersistentChat(t); });
     document.querySelectorAll('.quick-chat-emoji').forEach((btn) => btn.addEventListener('click', () => sendActivePersistentChat(btn.dataset.quickEmoji)));
 
+    document.getElementById('btnInGameTournamentStatus')?.addEventListener('click', () => {
+      if (window.RummiTournament && typeof window.RummiTournament.openModal === 'function') {
+        window.RummiTournament.openModal(state.isInstantTournament ? 'instant' : 'bracket');
+      }
+    });
     btnLeaveRoom.addEventListener('click', handleLeaveRoomClick);
     btnCloseRoom.addEventListener('click', handleCloseRoomClick);
     btnCloseRoomWaiting.addEventListener('click', handleCloseRoomClick);
@@ -4270,6 +4284,7 @@
       startChallengeMode,
       openReplayById,
       getPlayerName: () => getCleanPlayerName(),
+      getCurrentRoomCode: () => (state.phase !== 'lobby' ? state.code : null),
     };
 
     window.addEventListener('resize', handleViewportReflow);
