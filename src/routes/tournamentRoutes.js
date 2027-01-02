@@ -1162,7 +1162,9 @@ function createTournamentRouter(io, gameManager) {
   const instantTournament = {
     active: false,
     id: null,
-    title: '⚡ 토너먼트',
+    title: '토너먼트',
+    starterId: null,
+    starterName: null,
     startedAt: null,
     finishedAt: null,
     capacity: 8,
@@ -1401,7 +1403,7 @@ function createTournamentRouter(io, gameManager) {
       .slice(0, limit)
       .map((h) => ({
         id: h.id,
-        title: h.title || '⚡ 토너먼트',
+        title: h.title || '토너먼트',
         capacity: Number(h.capacity || 8),
         humanCount: Number(h.humanCount || 0),
         aiCount: Number(h.aiCount || 0),
@@ -1434,6 +1436,8 @@ function createTournamentRouter(io, gameManager) {
       active: instantTournament.active,
       id: instantTournament.id,
       title: instantTournament.title,
+      starterId: instantTournament.starterId || null,
+      starterName: instantTournament.starterName || null,
       startedAt: instantTournament.startedAt,
       finishedAt: instantTournament.finishedAt,
       capacity: instantTournament.capacity,
@@ -1663,7 +1667,7 @@ function createTournamentRouter(io, gameManager) {
     await broadcastInstantUpdate();
   }
 
-  async function startInstantTournamentWithPlayers(humanPeople) {
+  async function startInstantTournamentWithPlayers(humanPeople, starterPerson = null) {
     if (!Array.isArray(humanPeople) || humanPeople.length === 0) {
       throw new Error('참가할 플레이어가 없습니다.');
     }
@@ -1696,7 +1700,9 @@ function createTournamentRouter(io, gameManager) {
     const participants = [...humanPeople, ...aiParticipants];
     instantTournament.active = true;
     instantTournament.id = `inst-${Date.now()}`;
-    instantTournament.title = `⚡ 토너먼트 (${capacity}강)`;
+    instantTournament.title = `토너먼트 (${capacity}강)`;
+    instantTournament.starterId = starterPerson ? starterPerson.id : null;
+    instantTournament.starterName = starterPerson ? starterPerson.name : null;
     instantTournament.startedAt = new Date().toISOString();
     instantTournament.finishedAt = null;
     instantTournament.capacity = capacity;
@@ -1736,13 +1742,16 @@ function createTournamentRouter(io, gameManager) {
       return;
     }
     try {
-      const result = await startInstantTournamentWithPlayers(acceptedPeople);
+      const result = await startInstantTournamentWithPlayers(acceptedPeople, {
+        id: prop.proposerId,
+        name: prop.proposerName,
+      });
       if (io) {
         io.to('lobby').emit('tournament:instantProposalEnded', {
           started: true,
           count: result.humanCount,
           capacity: result.capacity,
-          message: `⚡ 토너먼트 ${result.capacity}강이 시작되었습니다! (수락 ${result.humanCount}명)`,
+          message: `🏆 토너먼트 ${result.capacity}강이 시작되었습니다! (수락 ${result.humanCount}명)`,
         });
       }
     } catch (err) {
@@ -1863,24 +1872,60 @@ function createTournamentRouter(io, gameManager) {
     }
   });
 
+  async function resetInstantTournamentState(clearHistory = true) {
+    if (instantProposal && instantProposal.timer) {
+      clearTimeout(instantProposal.timer);
+    }
+    instantProposal = null;
+    if (instantNextRoundTimer) {
+      clearTimeout(instantNextRoundTimer);
+      instantNextRoundTimer = null;
+    }
+    if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
+      gameManager.removeTournamentRoomsForRound(null, true);
+    }
+    instantTournament.active = false;
+    instantTournament.id = null;
+    instantTournament.starterId = null;
+    instantTournament.starterName = null;
+    instantTournament.currentRound = 0;
+    instantTournament.participants = [];
+    instantTournament.matches = [];
+    instantTournament.standings = [];
+    instantTournament.champion = null;
+    if (clearHistory) {
+      await db.deleteDocsByField(COLLECTIONS.TOURNAMENT_HISTORY, 'type', 'instant_result');
+    }
+    await broadcastInstantUpdate();
+  }
+
+  router.post('/instant/reset', async (req, res) => {
+    try {
+      const lobbyPeople = getLobbyConnectedPeople();
+      const caller = await findCallerLobbyPerson(req, lobbyPeople);
+      const isStarter = Boolean(
+        caller &&
+        instantTournament.active &&
+        instantTournament.starterName &&
+        (
+          (instantTournament.starterId && caller.id === instantTournament.starterId) ||
+          (caller.memberId && instantTournament.starterId === `inst-u-${caller.memberId}`) ||
+          (caller.name && String(caller.name).trim().toLowerCase() === String(instantTournament.starterName).trim().toLowerCase())
+        )
+      );
+      if (!isStarter && !isAdminRequest(req)) {
+        return res.status(403).json({ error: '토너먼트를 시작한 사람만 초기화할 수 있습니다.' });
+      }
+      await resetInstantTournamentState(false);
+      res.json({ ok: true, message: '토너먼트가 초기화되었습니다.' });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   router.post('/admin/instant/reset', requireAdmin, async (_req, res) => {
     try {
-      if (instantNextRoundTimer) {
-        clearTimeout(instantNextRoundTimer);
-        instantNextRoundTimer = null;
-      }
-      if (gameManager && typeof gameManager.removeTournamentRoomsForRound === 'function') {
-        gameManager.removeTournamentRoomsForRound(null, true);
-      }
-      instantTournament.active = false;
-      instantTournament.id = null;
-      instantTournament.currentRound = 0;
-      instantTournament.participants = [];
-      instantTournament.matches = [];
-      instantTournament.standings = [];
-      instantTournament.champion = null;
-      await db.deleteDocsByField(COLLECTIONS.TOURNAMENT_HISTORY, 'type', 'instant_result');
-      await broadcastInstantUpdate();
+      await resetInstantTournamentState(true);
       res.json({ ok: true, message: '토너먼트 및 최근 결과가 모두 초기화되었습니다.' });
     } catch (err) {
       res.status(500).json({ error: err.message });

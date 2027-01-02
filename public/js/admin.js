@@ -448,7 +448,7 @@
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <div class="font-black text-sm text-cyan-300 flex items-center gap-1.5">
-                <span>⚡ 토너먼트 (대화방 실시간)</span>
+                <span>토너먼트 (대화방 실시간)</span>
                 ${inst.active ? `<span class="px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-400/60 text-emerald-300 text-[10px] font-black">${inst.capacity}강 진행중 · ${inst.currentRound === 3 ? '결승전' : `${inst.currentRound}라운드`}</span>` : ''}
               </div>
               <div class="text-[11px] text-blue-100/85 mt-0.5">
@@ -462,7 +462,7 @@
               ` : '<div class="text-[11px] text-rose-300/90 mt-1">현재 대화방(로비)에 접속 중인 플레이어가 없습니다.</div>'}
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <button id="btnAInstantStart" type="button" class="px-4 py-2 rounded-xl font-black bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow transition">⚡ 토너먼트 시작</button>
+              <button id="btnAInstantStart" type="button" class="px-4 py-2 rounded-xl font-black bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow transition">토너먼트 시작</button>
               <button id="btnAInstantReset" type="button" class="px-3 py-2 rounded-xl font-bold bg-rose-900/75 hover:bg-rose-800 border border-rose-400/50 text-rose-100 transition">초기화</button>
             </div>
           </div>

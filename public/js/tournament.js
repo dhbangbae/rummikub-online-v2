@@ -222,7 +222,10 @@ window.RummiTournament = (() => {
     const iconEl = document.getElementById('tournamentModalIcon');
     const titleEl = document.getElementById('tournamentModalTitle');
     const copyBtn = document.getElementById('btnCopyTournamentLink');
-    if (iconEl) iconEl.textContent = isInstantMode ? '⚡' : '🏆';
+    if (iconEl) {
+      iconEl.textContent = isInstantMode ? '' : '🏆';
+      iconEl.classList.toggle('hidden', isInstantMode);
+    }
     if (titleEl) titleEl.textContent = isInstantMode ? '루미큐브 토너먼트' : '루미큐브 대회';
     if (copyBtn) copyBtn.classList.toggle('hidden', isInstantMode);
 
@@ -1305,17 +1308,29 @@ window.RummiTournament = (() => {
     const lobbyNames = Array.isArray(lobbyPreview.names) ? lobbyPreview.names : [];
     const activeProposal = (instantState && instantState.proposal) || null;
 
+    const idInfo = getCurrentIdentity();
+    const mySid = sessionStorage.getItem('rummikub_session_id') || '';
+    const isStarter = Boolean(
+      inst.active &&
+      inst.starterName &&
+      (
+        (inst.starterId && ((idInfo.memberId && inst.starterId === `inst-u-${idInfo.memberId}`) || (mySid && inst.starterId === `inst-g-${mySid}`))) ||
+        (idInfo.name && String(inst.starterName || '').trim().toLowerCase() === String(idInfo.name || '').trim().toLowerCase())
+      )
+    );
+
     container.innerHTML = `
       <div class="space-y-4">
         <div class="p-4 rounded-2xl bg-gradient-to-br from-[#132f63] to-[#0a1c3f] border border-cyan-400/50 space-y-2.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-sm sm:text-base font-black text-cyan-300">⚡ 실시간 토너먼트</span>
+              <span class="text-sm sm:text-base font-black text-cyan-300">실시간 토너먼트</span>
               ${statusBadge}
             </div>
             <div class="flex items-center gap-2 flex-wrap">
               ${inst.id ? `<span class="text-xs text-blue-100/85">참가 <b class="text-white">${inst.humanCount || 0}명</b> + AI <b class="text-cyan-200">${inst.aiCount || 0}명</b> · 1R ${inst.round1Games || 4} / 2R ${inst.round2Games || 4} / 결승 ${inst.finalGames || 1}세트</span>` : ''}
-              ${!inst.active ? `<button id="btnTProposeInstant" type="button" ${activeProposal ? 'disabled' : ''} class="px-3.5 py-1.5 rounded-xl font-black text-xs shadow transition active:scale-95 ${activeProposal ? 'bg-slate-700 text-slate-300 cursor-not-allowed' : 'bg-gradient-to-r from-cyan-400 to-sky-400 hover:brightness-110 text-slate-950'}">${activeProposal ? '⏳ 참가 투표 진행중' : '🙋 토너먼트 제안하기'}</button>` : ''}
+              ${!inst.active ? `<button id="btnTProposeInstant" type="button" ${activeProposal ? 'disabled' : ''} class="px-3.5 py-1.5 rounded-xl font-black text-xs shadow transition active:scale-95 ${activeProposal ? 'bg-slate-700 text-slate-300 cursor-not-allowed' : 'bg-gradient-to-r from-cyan-400 to-sky-400 hover:brightness-110 text-slate-950'}">${activeProposal ? '⏳ 참가 투표 진행중' : '토너먼트 시작'}</button>` : ''}
+              ${isStarter ? `<button id="btnTResetInstant" type="button" class="px-3 py-1.5 rounded-xl font-black text-xs bg-rose-600/85 hover:bg-rose-500 border border-rose-300/50 text-white shadow transition active:scale-95">🔄 토너먼트 초기화</button>` : ''}
             </div>
           </div>
           <div class="pt-2 border-t border-cyan-400/20 flex items-center gap-1.5 flex-wrap">
@@ -1415,7 +1430,26 @@ window.RummiTournament = (() => {
           method: 'POST',
           body: JSON.stringify({ playerName, sessionId }),
         });
-        toast('🙋 모든 접속자에게 토너먼트 참가 제안을 보냈습니다!', 'success');
+        toast('모든 접속자에게 토너먼트 시작 참가 팝업을 보냈습니다!', 'success');
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btnTResetInstant')?.addEventListener('click', async (e) => {
+      if (!confirm('진행 중인 토너먼트와 게임방을 초기화하시겠습니까?')) return;
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const playerName = window.RummiGame && typeof window.RummiGame.getPlayerName === 'function' ? window.RummiGame.getPlayerName() : '';
+        const sessionId = sessionStorage.getItem('rummikub_session_id') || '';
+        await tFetch('/api/tournament/instant/reset', {
+          method: 'POST',
+          body: JSON.stringify({ playerName, sessionId }),
+        });
+        toast('토너먼트가 초기화되었습니다.', 'success');
+        await refreshState();
       } catch (err) {
         toast(err.message, 'error');
         btn.disabled = false;
@@ -1630,11 +1664,11 @@ window.RummiTournament = (() => {
     pop.innerHTML = `
       <div class="w-full max-w-sm rounded-2xl bg-gradient-to-b from-[#143570] to-[#091c42] border-2 border-cyan-300 shadow-[0_18px_50px_rgba(0,0,0,0.85)] p-5 text-center space-y-3.5">
         <div class="flex items-center justify-between gap-2">
-          <span class="px-2.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/60 text-cyan-200 text-[11px] font-black">⚡ 실시간 토너먼트 제안</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/60 text-cyan-200 text-[11px] font-black">실시간 토너먼트</span>
           <span id="instantProposalTimer" class="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-300 text-xs font-black tabular-nums">${remSec}초</span>
         </div>
         <div class="space-y-1">
-          <div class="text-base font-black text-white"><span class="text-amber-300">${esc(proposal.proposerName)}</span>님이 토너먼트를 제안했습니다!</div>
+          <div class="text-base font-black text-white"><span class="text-amber-300">${esc(proposal.proposerName)}</span>님이 토너먼트를 시작했습니다!</div>
           <div class="text-xs text-blue-100/85">모두 응답하거나 30초 후 수락한 플레이어로 자동 시작됩니다.</div>
         </div>
         <div class="px-3 py-2 rounded-xl bg-slate-950/55 border border-cyan-400/30 text-xs font-bold text-cyan-100 flex items-center justify-center gap-3">
