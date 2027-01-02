@@ -21,7 +21,7 @@ const AI_NAMES = [
 const AI_PERSONA_BY_NAME = {
   Congo: 'tempo',
   Daphne: 'balanced',
-  Vera: 'sniper',
+  Vera: 'master',
   Bruno: 'tempo',
   Chloe: 'balanced',
   Felix: 'sniper',

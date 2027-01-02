@@ -1209,7 +1209,6 @@ window.RummiTournament = (() => {
             const played = Number(m.setsPlayed || 0);
             const isCompleted = m.status === 'completed' || played >= target;
             const amIAssigned = isMeInMatch(m);
-            const isScoreOpen = expandedInstantScoreIds.has(m.id);
 
             const mStatus = isCompleted
               ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 text-[10px] font-black">완료</span>'
@@ -1217,57 +1216,49 @@ window.RummiTournament = (() => {
                 ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[10px] font-black">진행중 ${played}/${target}</span>`
                 : `<span class="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-black">대기중 (0/${target})</span>`;
 
-            let scoreTableHtml = '';
-            if (isScoreOpen) {
-              const hasAnyResult = played > 0 || (m.results && Object.keys(m.results).length > 0);
-              if (!hasAnyResult) {
-                scoreTableHtml = '<div class="p-2.5 rounded-xl bg-slate-950/65 border border-cyan-400/30 text-center text-[11px] text-blue-200/75">아직 종료된 세트가 없습니다.</div>';
-              } else {
-                const setHeaders = Array.from({ length: target }, (_, idx) => `<th class="py-1 px-1 text-center font-bold text-blue-200/75">${idx + 1}세트</th>`).join('');
-                const rowsHtml = (m.players || []).map((p) => {
-                  const r = (m.results && m.results[p.id]) || {};
-                  const rawSetArr = Array.isArray(r.setScores) ? r.setScores : [];
-                  const setVals = Array.from({ length: target }, (_, idx) => {
-                    if (rawSetArr[idx] !== undefined && rawSetArr[idx] !== null && rawSetArr[idx] !== '') return Number(rawSetArr[idx]);
-                    if (rawSetArr.length === 0 && idx === 0 && typeof r.score === 'number' && played >= 1) return Number(r.score);
-                    return null;
-                  });
-                  const hasNumeric = setVals.some((v) => typeof v === 'number' && !Number.isNaN(v));
-                  const totalScore = hasNumeric
-                    ? setVals.reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0)
-                    : Number(r.score || 0);
-                  const winsVal = Number(r.wins || 0);
-                  const totalCls = totalScore > 0 ? 'text-emerald-300' : totalScore < 0 ? 'text-rose-300' : 'text-slate-300';
-                  return `
-                    <tr class="border-b border-blue-900/40 last:border-b-0">
-                      <td class="py-1.5 px-2 font-bold text-white whitespace-nowrap">${p.isAI ? '🤖 ' : '👤 '}${esc(p.name)}</td>
-                      ${setVals.map((v) => {
-                        if (v === null) return '<td class="py-1.5 px-1 text-center text-slate-500">-</td>';
-                        const vc = v > 0 ? 'text-emerald-300' : v < 0 ? 'text-rose-300' : 'text-slate-200';
-                        return `<td class="py-1.5 px-1 text-center font-bold tabular-nums ${vc}">${v > 0 ? `+${v}` : v}</td>`;
-                      }).join('')}
-                      <td class="py-1.5 px-1 text-center font-black text-amber-300 tabular-nums">${winsVal}승</td>
-                      <td class="py-1.5 px-2 text-right font-black tabular-nums ${totalCls}">${totalScore > 0 ? `+${totalScore}` : totalScore}</td>
+            const setHeaders = Array.from({ length: target }, (_, idx) => `<th class="py-1 px-1 text-center font-bold text-blue-200/75">${idx + 1}세트</th>`).join('');
+            const rowsHtml = (m.players || []).map((p) => {
+              const r = (m.results && m.results[p.id]) || {};
+              const rawSetArr = Array.isArray(r.setScores) ? r.setScores : [];
+              const setVals = Array.from({ length: target }, (_, idx) => {
+                if (rawSetArr[idx] !== undefined && rawSetArr[idx] !== null && rawSetArr[idx] !== '') return Number(rawSetArr[idx]);
+                if (rawSetArr.length === 0 && idx === 0 && typeof r.score === 'number' && played >= 1) return Number(r.score);
+                return null;
+              });
+              const hasNumeric = setVals.some((v) => typeof v === 'number' && !Number.isNaN(v));
+              const totalScore = hasNumeric
+                ? setVals.reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0)
+                : Number(r.score || 0);
+              const winsVal = Number(r.wins || 0);
+              const totalCls = totalScore > 0 ? 'text-emerald-300' : totalScore < 0 ? 'text-rose-300' : 'text-slate-300';
+              return `
+                <tr class="border-b border-blue-900/40 last:border-b-0">
+                  <td class="py-1.5 px-2 font-bold text-white whitespace-nowrap">${p.isAI ? '🤖 ' : '👤 '}${esc(p.name)}</td>
+                  ${setVals.map((v) => {
+                    if (v === null) return '<td class="py-1.5 px-1 text-center text-slate-500">-</td>';
+                    const vc = v > 0 ? 'text-emerald-300' : v < 0 ? 'text-rose-300' : 'text-slate-200';
+                    return `<td class="py-1.5 px-1 text-center font-bold tabular-nums ${vc}">${v > 0 ? `+${v}` : v}</td>`;
+                  }).join('')}
+                  <td class="py-1.5 px-1 text-center font-black text-amber-300 tabular-nums">${winsVal}승</td>
+                  <td class="py-1.5 px-2 text-right font-black tabular-nums ${totalCls}">${totalScore > 0 ? `+${totalScore}` : totalScore}</td>
+                </tr>
+              `;
+            }).join('');
+            const scoreTableHtml = `
+              <div class="rounded-xl bg-slate-950/70 border border-cyan-400/35 overflow-x-auto">
+                <table class="w-full text-[11px]">
+                  <thead>
+                    <tr class="bg-slate-950/60 border-b border-blue-900/60">
+                      <th class="py-1.5 px-2 text-left text-blue-200/80">플레이어</th>
+                      ${setHeaders}
+                      <th class="py-1.5 px-1 text-center text-amber-300">승</th>
+                      <th class="py-1.5 px-2 text-right text-cyan-200">합계</th>
                     </tr>
-                  `;
-                }).join('');
-                scoreTableHtml = `
-                  <div class="rounded-xl bg-slate-950/70 border border-cyan-400/35 overflow-x-auto">
-                    <table class="w-full text-[11px]">
-                      <thead>
-                        <tr class="bg-slate-950/60 border-b border-blue-900/60">
-                          <th class="py-1.5 px-2 text-left text-blue-200/80">플레이어</th>
-                          ${setHeaders}
-                          <th class="py-1.5 px-1 text-center text-amber-300">승</th>
-                          <th class="py-1.5 px-2 text-right text-cyan-200">합계</th>
-                        </tr>
-                      </thead>
-                      <tbody>${rowsHtml}</tbody>
-                    </table>
-                  </div>
-                `;
-              }
-            }
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            `;
 
             return `
               <div class="p-3.5 rounded-2xl ${amIAssigned ? 'bg-gradient-to-br from-amber-500/15 to-blue-950/75 border-2 border-amber-400/75' : 'bg-blue-950/60 border border-cyan-400/35'} space-y-2.5">
@@ -1275,17 +1266,9 @@ window.RummiTournament = (() => {
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="font-black text-xs sm:text-sm text-amber-300">${m.round === 3 ? '결승전' : `${m.round}라운드`} ${m.tableNumber}번 테이블</span>
                     ${mStatus}
-                    <button type="button" data-inst-score="${esc(m.id)}" class="px-2 py-0.5 rounded-full border text-[10px] font-bold transition ${isScoreOpen ? 'bg-cyan-400 text-slate-950 border-cyan-200' : 'bg-slate-950/75 hover:bg-blue-900 text-cyan-200 border-cyan-400/45'}">${isScoreOpen ? '▲ 점수닫기' : '📊 점수보기'}</button>
                     ${amIAssigned ? '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">⭐ 내 방</span>' : ''}
                   </div>
                   ${m.roomCode ? `<span class="px-2 py-0.5 rounded-lg bg-slate-950/80 border border-amber-400/40 text-amber-300 text-[11px] font-black">방 ${esc(m.roomCode)}</span>` : ''}
-                </div>
-
-                <div class="flex flex-wrap gap-1.5">
-                  ${(m.players || []).map((p) => {
-                    const r = m.results?.[p.id];
-                    return `<span class="px-2 py-1 rounded-lg bg-slate-950/65 border border-blue-400/25 text-xs font-bold text-white">${p.isAI ? '🤖 ' : '👤 '}${esc(p.name)}${r ? ` <span class="text-amber-300">(${r.wins}승 ${r.score >= 0 ? `+${r.score}` : r.score})</span>` : ''}</span>`;
-                  }).join('')}
                 </div>
 
                 ${scoreTableHtml}
@@ -1334,7 +1317,7 @@ window.RummiTournament = (() => {
             </div>
             <div class="flex items-center gap-2 flex-wrap">
               ${inst.id ? `<span class="text-xs text-blue-100/85">참가 <b class="text-white">${inst.humanCount || 0}명</b> + AI <b class="text-cyan-200">${inst.aiCount || 0}명</b> · 1R ${inst.round1Games || 4} / 2R ${inst.round2Games || 4} / 결승 ${inst.finalGames || 1}세트</span>` : ''}
-              ${!inst.active ? `<button id="btnTProposeInstant" type="button" ${activeProposal ? 'disabled' : ''} class="px-3.5 py-1.5 rounded-xl font-black text-xs shadow transition active:scale-95 ${activeProposal ? 'bg-slate-700 text-slate-300 cursor-not-allowed' : 'bg-gradient-to-r from-cyan-400 to-sky-400 hover:brightness-110 text-slate-950'}">${activeProposal ? '⏳ 참가 투표 진행중' : '토너먼트 시작'}</button>` : ''}
+              ${!inst.active ? `<button id="btnTProposeInstant" type="button" ${activeProposal ? 'disabled' : ''} class="px-3.5 py-1.5 rounded-xl font-black text-xs shadow transition active:scale-95 ${activeProposal ? 'bg-slate-700 text-slate-300 cursor-not-allowed' : 'bg-gradient-to-r from-cyan-400 to-sky-400 hover:brightness-110 text-slate-950'}">${activeProposal ? '⏳ 참가 투표 진행중' : ((inst.champion || inst.id || recentHistory.length > 0) ? '새 토너먼트 시작' : '토너먼트 시작')}</button>` : ''}
               ${isStarter ? `<button id="btnTResetInstant" type="button" class="px-3 py-1.5 rounded-xl font-black text-xs bg-rose-600/85 hover:bg-rose-500 border border-rose-300/50 text-white shadow transition active:scale-95">🔄 토너먼트 초기화</button>` : ''}
             </div>
           </div>
