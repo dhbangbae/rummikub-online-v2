@@ -1980,9 +1980,21 @@
     }
 
     let sniperHintCollapsed = false;
+    let preferredHintStyle = localStorage.getItem('rummikub_hint_style') || 'sniper';
+    if (!['sniper', 'balanced', 'tempo'].includes(preferredHintStyle)) preferredHintStyle = 'sniper';
     document.getElementById('btnToggleSniperHint')?.addEventListener('click', () => {
       sniperHintCollapsed = !sniperHintCollapsed;
       renderSniperHint();
+    });
+    document.querySelectorAll('[data-hint-style]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const st = btn.dataset.hintStyle;
+        if (!['sniper', 'balanced', 'tempo'].includes(st)) return;
+        preferredHintStyle = st;
+        localStorage.setItem('rummikub_hint_style', st);
+        if (socket) socket.emit('game:setHintStyle', { style: st });
+        renderSniperHint();
+      });
     });
 
     function renderSniperHint() {
@@ -2001,7 +2013,18 @@
         box.classList.add('hidden');
         return;
       }
+      if (socket && hint.style && hint.style !== preferredHintStyle) {
+        socket.emit('game:setHintStyle', { style: preferredHintStyle });
+      }
       box.classList.remove('hidden');
+
+      const activeStyle = hint.style || preferredHintStyle;
+      document.querySelectorAll('[data-hint-style]').forEach((btn) => {
+        const isSel = btn.dataset.hintStyle === activeStyle;
+        btn.className = isSel
+          ? 'flex-1 py-1 rounded-lg text-[10px] font-black bg-amber-400 text-slate-950 shadow transition'
+          : 'flex-1 py-1 rounded-lg text-[10px] font-bold bg-slate-900/80 text-blue-200/80 hover:bg-slate-800 border border-blue-500/25 transition';
+      });
 
       const badgeEl = document.getElementById('sniperHintBadge');
       const bodyEl = document.getElementById('sniperHintBody');

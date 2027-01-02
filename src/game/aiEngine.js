@@ -3479,8 +3479,11 @@ function executeAITurn(room) {
 }
 
 
-function computeSniperHintForPlayer(room, player) {
+function computeSniperHintForPlayer(room, player, style = 'sniper') {
   if (!room || !player || room.phase !== 'playing') return null;
+
+  const hintStyle = ['sniper', 'balanced', 'tempo'].includes(style) ? style : 'sniper';
+  const styleLabel = hintStyle === 'tempo' ? '속공형' : hintStyle === 'balanced' ? '균형형' : '저격형';
 
   const baseBoard = room.turnSnapshot && room.turnSnapshot.board ? room.turnSnapshot.board : room.board;
   const baseRackArr = room.turnSnapshot && room.turnSnapshot.rack ? room.turnSnapshot.rack : player.rack;
@@ -3529,6 +3532,7 @@ function computeSniperHintForPlayer(room, player) {
         tiles: ts.map((t) => mapTileChip(t, null)),
       }));
       return {
+        style: hintStyle,
         action: 'win',
         badge: '🏆 원샷 첫 등록 승리!',
         reason: `총 ${winMeld.points}점으로 손패 전체를 한 번에 내려놓고 승리할 수 있습니다.`,
@@ -3551,7 +3555,8 @@ function computeSniperHintForPlayer(room, player) {
       (threat.isLastTurnOfGame ||
         threat.isFinalRound ||
         (threat.someoneCanWinNextTurn && threat.poolCount <= 6) ||
-        (threat.minMeldedOppTiles <= 2 && threat.poolCount <= 4));
+        (threat.minMeldedOppTiles <= 2 && threat.poolCount <= 4) ||
+        (hintStyle === 'tempo' && rackTiles.length >= 16));
     const meldWithJoker = (!meldNoJoker && allowEmergencyJoker)
       ? solveInitialMeldInternal(rackTiles, true, budgetLeft(40), {
           minimizeTiles: !threat.isLastTurnOfGame,
@@ -3594,8 +3599,9 @@ function computeSniperHintForPlayer(room, player) {
 
         if (!threat.isLastTurnOfGame && jokerRisk.addedJoker && (jokerRisk.hardStealable || jokerRisk.unseenRepCopiesMax >= 1)) {
           return {
+            style: hintStyle,
             action: 'hold',
-            badge: '⏳ 저격형 보류 추천 (뽑기)',
+            badge: `⏳ ${styleLabel} 보류 추천 (뽑기)`,
             reason: '조커가 포함된 첫 등록은 상대에게 조커를 뺏길 위험이 커서 보류하는 편이 안전합니다.',
             points: chosenMeld.points,
             usedCount: placedIds.size,
@@ -3603,10 +3609,18 @@ function computeSniperHintForPlayer(room, player) {
           };
         }
 
-        if (!threat.mustMeldUrgently && !threat.anyOpponentMelded && chosenMeld.points < 38 && rackTiles.length <= 15) {
+        const holdPointThreshold = hintStyle === 'sniper' ? 38 : hintStyle === 'balanced' ? 34 : 0;
+        if (
+          holdPointThreshold > 0 &&
+          !threat.mustMeldUrgently &&
+          !threat.anyOpponentMelded &&
+          chosenMeld.points < holdPointThreshold &&
+          rackTiles.length <= 15
+        ) {
           return {
+            style: hintStyle,
             action: 'hold',
-            badge: '⏳ 저격형 관망 추천 (또는 등록 가능)',
+            badge: `⏳ ${styleLabel} 관망 추천 (또는 등록 가능)`,
             reason: `아직 아무도 등록하지 않았고 ${chosenMeld.points}점 턱걸이이므로, 한 턴 패를 더 모았다가 내는 것도 좋습니다.`,
             points: chosenMeld.points,
             usedCount: placedIds.size,
@@ -3615,8 +3629,9 @@ function computeSniperHintForPlayer(room, player) {
         }
 
         return {
+          style: hintStyle,
           action: 'play',
-          badge: `✅ 첫 등록 추천 (${chosenMeld.points}점)`,
+          badge: `✅ ${styleLabel} 첫 등록 추천 (${chosenMeld.points}점)`,
           reason: `조커를 아끼고 가장 적은 패(${placedIds.size}장)로 깔끔하게 30점 이상 첫 등록이 가능합니다.`,
           points: chosenMeld.points,
           usedCount: placedIds.size,
@@ -3626,10 +3641,11 @@ function computeSniperHintForPlayer(room, player) {
     }
 
     return {
+      style: hintStyle,
       action: 'draw',
       badge: '🃏 타일 1장 뽑기 추천',
       reason: hasRackJoker
-        ? '현재 일반 패만으로 30점 이상 등록이 안 됩니다. 저격형은 첫 등록에 조커를 아끼고 1장 뽑습니다.'
+        ? `현재 일반 패만으로 30점 이상 등록이 안 됩니다. ${styleLabel}은 첫 등록에 조커를 아끼고 1장 뽑습니다.`
         : '현재 손패로 30점 이상 첫 등록 조합이 없습니다.',
       points: 0,
       usedCount: 0,
@@ -3637,7 +3653,7 @@ function computeSniperHintForPlayer(room, player) {
     };
   }
 
-  // 등록 완료 후: 원샷 승리 -> 위험/종반 -> 저격형 안전 1~2장 붙이기 or 패 모으기
+  // 등록 완료 후: 원샷 승리 -> 위험/종반 -> 스타일별 추천
   const boardGroups = getBoardGroups(baseBoard);
   let winMove = solveExactWinRecombination(boardGroups, rackTiles, false, budgetLeft(45));
   if (!winMove && hasRackJoker) {
@@ -3654,6 +3670,7 @@ function computeSniperHintForPlayer(room, player) {
 
   if (winMove && winMove.isWin) {
     return {
+      style: hintStyle,
       action: 'win',
       badge: `🏆 원샷 승리 가능! (${winMove.usedRackIds.size}장)`,
       reason: '바닥 패 재조합으로 이번 턴에 남은 손패를 모두 내려놓고 즉시 승리할 수 있습니다!',
@@ -3682,6 +3699,7 @@ function computeSniperHintForPlayer(room, player) {
     });
     if (isSafeMove(candNoJoker)) {
       return {
+        style: hintStyle,
         action: 'play',
         badge: `🛡️ 종반 감점 추천 (${candNoJoker.usedRackIds.size}장)`,
         reason: threat.nextPlayerDangerous
@@ -3695,23 +3713,10 @@ function computeSniperHintForPlayer(room, player) {
   }
 
   const smallMove = findSafeHumanSmallExtensionMove(simRoom, player, boardGroups, rackTiles, curExtractable, oppExposure, seenCounts, threat);
-  if (isSafeMove(smallMove)) {
-    const avoidSingleJokerLeft = hasRackJoker && rackTiles.length - smallMove.usedRackIds.size === 1;
-    if (!avoidSingleJokerLeft) {
-      return {
-        action: 'play',
-        badge: `🎯 저격형 추천: 안전 붙이기 (${smallMove.usedRackIds.size}장)`,
-        reason: '손패의 완성 세트와 조커는 아껴 두고, 보드에 1~2장만 깔끔하게 붙여 상대에게 재료를 주지 않습니다.',
-        points: smallMove.usedPoints || 0,
-        usedCount: smallMove.usedRackIds.size,
-        sets: extractAffectedSets(smallMove.nextBoard, smallMove.usedRackIds),
-      };
-    }
-  }
-
+  const tempoMaxUse = rackTiles.length >= 10 ? 4 : 3;
   const recombMove = solveRecombinationPro(boardGroups, rackTiles, false, {
     maxPureSets: 1,
-    maxUseCount: 3,
+    maxUseCount: hintStyle === 'tempo' ? tempoMaxUse : 3,
     allowJokerDump: false,
     allowFreeJokerDump: false,
     curExtractableJokers: curExtractable,
@@ -3720,22 +3725,71 @@ function computeSniperHintForPlayer(room, player) {
     computeDeadline,
   });
 
+  if (hintStyle === 'tempo') {
+    const bestTempo = isSafeMove(recombMove) ? recombMove : (isSafeMove(smallMove) ? smallMove : null);
+    if (bestTempo) {
+      const leavesSingleJoker = hasRackJoker && rackTiles.length - bestTempo.usedRackIds.size === 1;
+      if (leavesSingleJoker && isSafeMove(smallMove) && smallMove.usedRackIds.size < bestTempo.usedRackIds.size) {
+        return {
+          style: hintStyle,
+          action: 'play',
+          badge: `⚡ 속공형 추천: 안전 붙이기 (${smallMove.usedRackIds.size}장)`,
+          reason: '조커 1장만 남지 않도록 손패를 빠르게 줄여 선두 압박을 이어가세요.',
+          points: smallMove.usedPoints || 0,
+          usedCount: smallMove.usedRackIds.size,
+          sets: extractAffectedSets(smallMove.nextBoard, smallMove.usedRackIds),
+        };
+      }
+      if (!leavesSingleJoker) {
+        return {
+          style: hintStyle,
+          action: 'play',
+          badge: `⚡ 속공형 추천: 적극 내려놓기 (${bestTempo.usedRackIds.size}장)`,
+          reason: `남은 패를 빠르게 털어내며 상대에게 압박과 벌점 리스크를 줍니다.`,
+          points: bestTempo.usedPoints || 0,
+          usedCount: bestTempo.usedRackIds.size,
+          sets: extractAffectedSets(bestTempo.nextBoard, bestTempo.usedRackIds),
+        };
+      }
+    }
+  }
+
+  if (isSafeMove(smallMove)) {
+    const avoidSingleJokerLeft = hasRackJoker && rackTiles.length - smallMove.usedRackIds.size === 1;
+    if (!avoidSingleJokerLeft) {
+      return {
+        style: hintStyle,
+        action: 'play',
+        badge: `🎯 ${styleLabel} 추천: 안전 붙이기 (${smallMove.usedRackIds.size}장)`,
+        reason: hintStyle === 'balanced'
+          ? '무리하게 손패를 풀지 않고 보드에 1~2장만 깔끔하게 붙여 균형 있게 줄여 나갑니다.'
+          : '손패의 완성 세트와 조커는 아껴 두고, 보드에 1~2장만 깔끔하게 붙여 상대에게 재료를 주지 않습니다.',
+        points: smallMove.usedPoints || 0,
+        usedCount: smallMove.usedRackIds.size,
+        sets: extractAffectedSets(smallMove.nextBoard, smallMove.usedRackIds),
+      };
+    }
+  }
+
   if (isSafeMove(recombMove)) {
     const leavesSingleJoker = hasRackJoker && rackTiles.length - recombMove.usedRackIds.size === 1;
     if (leavesSingleJoker) {
       return {
+        style: hintStyle,
         action: 'hold',
-        badge: '⏳ 저격형 보류 추천 (뽑기)',
+        badge: `⏳ ${styleLabel} 보류 추천 (뽑기)`,
         reason: '지금 내면 조커 1장만 남게 되므로, 1장을 뽑아 다음 턴 조커 원샷 피니시를 노리세요.',
         points: recombMove.usedPoints || 0,
         usedCount: recombMove.usedRackIds.size,
         sets: extractAffectedSets(recombMove.nextBoard, recombMove.usedRackIds),
       };
     }
-    if (rackTiles.length <= 7 || threat.someoneNearWin) {
+    const balancedShouldPlay = hintStyle === 'balanced' && (rackTiles.length <= 9 || recombMove.usedRackIds.size >= 3);
+    if (rackTiles.length <= 7 || threat.someoneNearWin || balancedShouldPlay) {
       return {
+        style: hintStyle,
         action: 'play',
-        badge: `🎯 저격형 추천: 조합 내려놓기 (${recombMove.usedRackIds.size}장)`,
+        badge: `🎯 ${styleLabel} 추천: 조합 내려놓기 (${recombMove.usedRackIds.size}장)`,
         reason: recombMove.recombined
           ? '바닥 패를 안전하게 재조합해 손패를 줄이세요.'
           : '상대에게 틈을 주지 않고 안전하게 손패를 줄이는 수입니다.',
@@ -3745,9 +3799,10 @@ function computeSniperHintForPlayer(room, player) {
       };
     }
     return {
+      style: hintStyle,
       action: 'hold',
-      badge: '⏳ 저격형 관망 추천 (또는 아래 조합 가능)',
-      reason: '저격형 AI는 중반에 패를 아껴 두었다가 한 번에 끝내는 편을 선호합니다. 원하면 아래 조합을 낼 수 있습니다.',
+      badge: `⏳ ${styleLabel} 관망 추천 (또는 아래 조합 가능)`,
+      reason: `${styleLabel} AI는 중반에 패를 아껴 두었다가 한 번에 끝내는 편을 선호합니다. 원하면 아래 조합을 낼 수 있습니다.`,
       points: recombMove.usedPoints || 0,
       usedCount: recombMove.usedRackIds.size,
       sets: extractAffectedSets(recombMove.nextBoard, recombMove.usedRackIds),
@@ -3755,6 +3810,7 @@ function computeSniperHintForPlayer(room, player) {
   }
 
   return {
+    style: hintStyle,
     action: 'draw',
     badge: '🃏 타일 1장 뽑기 추천',
     reason: hasRackJoker
