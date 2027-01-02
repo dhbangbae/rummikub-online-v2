@@ -484,12 +484,21 @@
             </div>
           </div>
 
-          ${inst.champion ? `
-            <div class="p-3 rounded-xl bg-amber-400/15 border border-amber-400/60 flex items-center justify-between gap-2 flex-wrap">
-              <div class="font-black text-amber-200 text-xs sm:text-sm">🏆 토너먼트 우승: <span class="text-white">${esc(inst.champion.name)}</span> (${inst.champion.wins}승 · ${inst.champion.score >= 0 ? `+${inst.champion.score}` : inst.champion.score}점)</div>
-              <div class="text-[11px] text-amber-100/80">${inst.champion.opponents?.length ? `결승 상대: ${inst.champion.opponents.map((o) => esc(o)).join(', ')}` : ''}</div>
-            </div>
-          ` : ''}
+          ${inst.champion ? (() => {
+            const finIso = inst.champion.finishedAt || inst.finishedAt;
+            const finStr = finIso
+              ? new Date(finIso).toLocaleString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+              : '';
+            return `
+              <div class="p-3 rounded-xl bg-amber-400/15 border border-amber-400/60 flex items-center justify-between gap-2 flex-wrap">
+                <div class="space-y-0.5">
+                  <div class="font-black text-amber-200 text-xs sm:text-sm">🏆 토너먼트 우승: <span class="text-white">${esc(inst.champion.name)}</span> (${inst.champion.wins}승 · ${inst.champion.score >= 0 ? `+${inst.champion.score}` : inst.champion.score}점)</div>
+                  ${finStr ? `<div class="text-[11px] text-amber-100/80">🕒 우승자 결정: ${esc(finStr)}</div>` : ''}
+                </div>
+                <div class="text-[11px] text-amber-100/80">${inst.champion.opponents?.length ? `결승 상대: ${inst.champion.opponents.map((o) => esc(o)).join(', ')}` : ''}</div>
+              </div>
+            `;
+          })() : ''}
 
           ${(instMatches.length > 0 || instStandings.length > 0) ? `
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">

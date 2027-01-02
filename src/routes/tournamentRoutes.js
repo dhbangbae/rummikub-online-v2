@@ -1182,6 +1182,61 @@ function createTournamentRouter(io, gameManager) {
   let instantNextRoundTimer = null;
   let instantProposal = null;
 
+  async function saveLatestInstantSnapshot() {
+    try {
+      await db.setDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'instant_latest', {
+        active: false,
+        id: instantTournament.id,
+        title: instantTournament.title,
+        starterId: instantTournament.starterId || null,
+        starterName: instantTournament.starterName || null,
+        startedAt: instantTournament.startedAt || null,
+        finishedAt: instantTournament.finishedAt || null,
+        capacity: instantTournament.capacity,
+        humanCount: instantTournament.humanCount,
+        aiCount: instantTournament.aiCount,
+        round1Games: instantTournament.round1Games,
+        round2Games: instantTournament.round2Games,
+        finalGames: instantTournament.finalGames,
+        currentRound: instantTournament.currentRound,
+        participants: instantTournament.participants || [],
+        matches: (instantTournament.matches || []).map((m) => ({
+          ...m,
+          roomCode: null,
+        })),
+        standings: instantTournament.standings || [],
+        champion: instantTournament.champion || null,
+      });
+    } catch (err) {
+      console.error('[SaveInstantSnapshotError]', err);
+    }
+  }
+
+  (async function restoreLatestInstantSnapshot() {
+    try {
+      const snap = await db.getDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'instant_latest');
+      if (!snap || !snap.id || !snap.champion || instantTournament.active || instantTournament.id) return;
+      instantTournament.active = false;
+      instantTournament.id = snap.id;
+      instantTournament.title = snap.title || '토너먼트';
+      instantTournament.starterId = snap.starterId || null;
+      instantTournament.starterName = snap.starterName || null;
+      instantTournament.startedAt = snap.startedAt || null;
+      instantTournament.finishedAt = snap.finishedAt || (snap.champion && snap.champion.finishedAt) || null;
+      instantTournament.capacity = Number(snap.capacity || 8);
+      instantTournament.humanCount = Number(snap.humanCount || 0);
+      instantTournament.aiCount = Number(snap.aiCount || 0);
+      instantTournament.round1Games = Number(snap.round1Games || 4);
+      instantTournament.round2Games = Number(snap.round2Games || 4);
+      instantTournament.finalGames = Number(snap.finalGames || 1);
+      instantTournament.currentRound = Number(snap.currentRound || 3);
+      instantTournament.participants = Array.isArray(snap.participants) ? snap.participants : [];
+      instantTournament.matches = Array.isArray(snap.matches) ? snap.matches : [];
+      instantTournament.standings = Array.isArray(snap.standings) ? snap.standings : [];
+      instantTournament.champion = snap.champion || null;
+    } catch (_err) {}
+  })();
+
   function serializeInstantProposal(prop) {
     if (!prop) return null;
     const responses = prop.responses || {};
@@ -1656,8 +1711,9 @@ function createTournamentRouter(io, gameManager) {
               standings: instantTournament.standings.slice(0, 12),
               finishedAt,
             }).catch(() => {});
+            await saveLatestInstantSnapshot();
             if (gameManager && typeof gameManager.pushLobbySystemMessage === 'function') {
-              gameManager.pushLobbySystemMessage(`⚡🏆 [토너먼트 ${instantTournament.capacity}강] 최종 우승: [${champ.name}]님! 축하합니다! 🎊`);
+              gameManager.pushLobbySystemMessage(`🏆 [토너먼트 ${instantTournament.capacity}강] 최종 우승: [${champ.name}]님! 축하합니다! 🎊`);
             }
           }
         }
@@ -1895,6 +1951,7 @@ function createTournamentRouter(io, gameManager) {
     instantTournament.champion = null;
     if (clearHistory) {
       await db.deleteDocsByField(COLLECTIONS.TOURNAMENT_HISTORY, 'type', 'instant_result');
+      await db.deleteDocById(COLLECTIONS.TOURNAMENT_SETTINGS, 'instant_latest').catch(() => {});
     }
     await broadcastInstantUpdate();
   }

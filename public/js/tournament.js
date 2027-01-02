@@ -1327,12 +1327,21 @@ window.RummiTournament = (() => {
               ? lobbyNames.map((n) => `<span class="px-2 py-0.5 rounded-full bg-slate-950/65 border border-cyan-400/35 text-cyan-100 text-[11px] font-bold">👤 ${esc(n)}</span>`).join('')
               : '<span class="text-[11px] text-blue-200/65">접속 중인 플레이어가 없습니다.</span>'}
           </div>
-          ${inst.champion ? `
-            <div class="p-3 rounded-xl bg-amber-400/15 border border-amber-400/60 flex items-center justify-between gap-2 flex-wrap">
-              <div class="font-black text-xs sm:text-sm text-amber-200">🏆 우승: <span class="text-white">${esc(inst.champion.name)}</span> (${inst.champion.wins}승 · ${inst.champion.score >= 0 ? `+${inst.champion.score}` : inst.champion.score}점)</div>
-              ${inst.champion.opponents?.length ? `<div class="text-[11px] text-amber-100/80">결승 상대: ${inst.champion.opponents.map((o) => esc(o)).join(', ')}</div>` : ''}
-            </div>
-          ` : ''}
+          ${inst.champion ? (() => {
+            const finIso = inst.champion.finishedAt || inst.finishedAt;
+            const finStr = finIso
+              ? new Date(finIso).toLocaleString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+              : '';
+            return `
+              <div class="p-3 rounded-xl bg-amber-400/15 border border-amber-400/60 flex items-center justify-between gap-2 flex-wrap">
+                <div class="space-y-0.5">
+                  <div class="font-black text-xs sm:text-sm text-amber-200">🏆 우승: <span class="text-white">${esc(inst.champion.name)}</span> (${inst.champion.wins}승 · ${inst.champion.score >= 0 ? `+${inst.champion.score}` : inst.champion.score}점)</div>
+                  ${finStr ? `<div class="text-[11px] text-amber-100/80">🕒 우승자 결정: ${esc(finStr)}</div>` : ''}
+                </div>
+                ${inst.champion.opponents?.length ? `<div class="text-[11px] text-amber-100/80">결승 상대: ${inst.champion.opponents.map((o) => esc(o)).join(', ')}</div>` : ''}
+              </div>
+            `;
+          })() : ''}
         </div>
 
         <div class="flex items-center gap-1.5 flex-wrap">
@@ -1396,12 +1405,21 @@ window.RummiTournament = (() => {
           <div class="p-3.5 rounded-2xl bg-slate-950/55 border border-cyan-400/25 space-y-2">
             <div class="font-black text-xs text-cyan-200">🏅 최근 토너먼트 결과</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              ${recentHistory.slice(0, 6).map((h) => `
-                <div class="px-3 py-2 rounded-xl bg-blue-950/55 border border-blue-500/25 flex items-center justify-between gap-2 text-xs">
-                  <div class="truncate"><b class="text-amber-300">🏆 ${esc(h.championName)}</b> <span class="text-[11px] text-blue-200/75">(${h.capacity}강)</span></div>
-                  <span class="text-[11px] font-black text-emerald-300 shrink-0">${h.championWins}승 ${h.championScore >= 0 ? `+${h.championScore}` : h.championScore}점</span>
-                </div>
-              `).join('')}
+              ${recentHistory.slice(0, 6).map((h) => {
+                const hFinStr = h.finishedAt
+                  ? new Date(h.finishedAt).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+                  : '';
+                return `
+                  <div class="px-3 py-2 rounded-xl bg-blue-950/55 border border-blue-500/25 flex items-center justify-between gap-2 text-xs">
+                    <div class="truncate">
+                      <b class="text-amber-300">🏆 ${esc(h.championName)}</b>
+                      <span class="text-[11px] text-blue-200/75">(${h.capacity}강)</span>
+                      ${hFinStr ? `<span class="text-[10px] text-blue-300/65 ml-1">${esc(hFinStr)}</span>` : ''}
+                    </div>
+                    <span class="text-[11px] font-black text-emerald-300 shrink-0">${h.championWins}승 ${h.championScore >= 0 ? `+${h.championScore}` : h.championScore}점</span>
+                  </div>
+                `;
+              }).join('')}
             </div>
           </div>
         ` : ''}
