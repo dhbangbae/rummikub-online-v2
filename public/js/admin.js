@@ -1301,19 +1301,33 @@
     }));
   }
 
+  let editingAdminBoardId = null;
   function renderBoardTab(area) {
     area.innerHTML = `
       <div class="p-4 rounded-2xl bg-[#0b2047] border border-sky-400/40 space-y-3">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <div class="font-black text-sm text-sky-300">📋 로비 자유 게시판 관리 (${boardPostsData.length}건)</div>
-            <div class="text-[11px] text-blue-200/75 mt-0.5">누구나 작성한 게시글을 조회하고 관리자가 직접 삭제할 수 있습니다.</div>
+            <div class="text-[11px] text-blue-200/75 mt-0.5">누구나 작성한 게시글을 조회하고 관리자가 직접 수정·삭제할 수 있습니다.</div>
           </div>
         </div>
         ${boardPostsData.length === 0
           ? '<div class="py-10 text-center text-xs text-blue-200/70">등록된 게시글이 없습니다.</div>'
           : `<div class="space-y-2.5">${boardPostsData.map((p) => {
               const dt = p.createdAt ? new Date(p.createdAt).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+              const editedTag = p.updatedAt ? ' <span class="text-[10px] text-sky-300/75">(수정됨)</span>' : '';
+              if (editingAdminBoardId === p.id) {
+                return `
+                  <div class="p-3 rounded-xl bg-slate-950/85 border-2 border-amber-400/60 space-y-2">
+                    <input type="text" data-admin-board-title="${esc(p.id)}" maxlength="60" value="${esc(p.title)}" class="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-blue-500/45 text-white font-bold text-xs sm:text-sm outline-none focus:border-amber-400" />
+                    <textarea data-admin-board-content="${esc(p.id)}" rows="3" maxlength="1000" class="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-blue-500/45 text-white text-xs leading-relaxed outline-none focus:border-amber-400">${esc(p.content)}</textarea>
+                    <div class="flex justify-end gap-1.5">
+                      <button type="button" data-admin-board-cancel="${esc(p.id)}" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-200 font-bold text-[11px]">취소</button>
+                      <button type="button" data-admin-board-save="${esc(p.id)}" class="px-3 py-1 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[11px]">저장</button>
+                    </div>
+                  </div>
+                `;
+              }
               return `
                 <div class="p-3 rounded-xl bg-slate-950/65 border border-blue-500/30 space-y-1.5">
                   <div class="flex items-start justify-between gap-2">
@@ -1321,10 +1335,13 @@
                       <div class="font-black text-xs sm:text-sm text-white break-words">${esc(p.title)}</div>
                       <div class="text-[11px] text-blue-200/75 mt-0.5">
                         ${p.isMember ? `👤 <b class="text-amber-300">${esc(p.authorName)}</b> (회원)` : `🚀 <b class="text-sky-200">${esc(p.authorName)}</b> (게스트)`}
-                        ${dt ? ` · ${esc(dt)}` : ''}
+                        ${dt ? ` · ${esc(dt)}${editedTag}` : ''}
                       </div>
                     </div>
-                    <button type="button" data-admin-board-del="${esc(p.id)}" class="px-2.5 py-1 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white font-bold text-[11px] shrink-0 transition">삭제</button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" data-admin-board-edit="${esc(p.id)}" class="px-2.5 py-1 rounded-lg bg-sky-600/85 hover:bg-sky-500 text-white font-bold text-[11px] transition">수정</button>
+                      <button type="button" data-admin-board-del="${esc(p.id)}" class="px-2.5 py-1 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white font-bold text-[11px] transition">삭제</button>
+                    </div>
                   </div>
                   <div class="text-xs text-blue-100/90 whitespace-pre-line break-words pt-1 border-t border-blue-500/20">${esc(p.content)}</div>
                 </div>
@@ -1332,12 +1349,44 @@
             }).join('')}</div>`}
       </div>
     `;
+    area.querySelectorAll('[data-admin-board-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        editingAdminBoardId = btn.getAttribute('data-admin-board-edit');
+        renderBoardTab(area);
+      });
+    });
+    area.querySelectorAll('[data-admin-board-cancel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        editingAdminBoardId = null;
+        renderBoardTab(area);
+      });
+    });
+    area.querySelectorAll('[data-admin-board-save]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-admin-board-save');
+        const title = (area.querySelector(`[data-admin-board-title="${id}"]`)?.value || '').trim();
+        const content = (area.querySelector(`[data-admin-board-content="${id}"]`)?.value || '').trim();
+        if (!title || !content) return showToast('제목과 내용을 모두 입력하세요.', true);
+        try {
+          await api(`/api/board/posts/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ title, content }),
+          });
+          editingAdminBoardId = null;
+          showToast('게시글이 수정되었습니다.');
+          await loadAllData();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    });
     area.querySelectorAll('[data-admin-board-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-admin-board-del');
         if (!id || !confirm('이 게시글을 삭제하시겠습니까?')) return;
         try {
           await api(`/api/board/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          if (editingAdminBoardId === id) editingAdminBoardId = null;
           showToast('게시글이 삭제되었습니다.');
           await loadAllData();
         } catch (err) {
