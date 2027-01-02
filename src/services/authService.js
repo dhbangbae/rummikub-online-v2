@@ -727,13 +727,14 @@ async function settleMatchRatingsAndCoins(entries, options = {}) {
       : ((item.isAI || (item.doc.rating !== undefined && item.doc.rating !== null)) && Number(item.doc.gamesPlayed || 0) > 0 ? Number(item.doc.gamesPlayed || 0) : 0);
     const nextEloGames = prevEloGames + 1;
 
-    const prevRawLevel = item.isAI
-      ? Math.max(INITIAL_LEVEL, Math.round(Number(item.doc.rawLevel || (Number(item.doc.level || 1) * 2) || INITIAL_LEVEL)))
-      : Math.max(INITIAL_LEVEL, Math.round(Number(item.doc.level || INITIAL_LEVEL)));
+    const prevRawLevel = Math.max(
+      INITIAL_LEVEL,
+      Math.round(Number(item.isAI ? (item.doc.rawLevel || item.doc.level || INITIAL_LEVEL) : (item.doc.level || INITIAL_LEVEL)))
+    );
     const prevXp = Math.max(0, Math.round(Number(item.doc.xp || INITIAL_XP)));
     const xpGain = XP_BY_RANK[Number(item.rank)] || (item.isWinner ? 100 : 25);
     const xpRes = applyXpAndComputeLevel(prevRawLevel, prevXp, xpGain);
-    const nextDisplayLevel = item.isAI ? Math.max(1, Math.round(xpRes.level / 2)) : xpRes.level;
+    const nextDisplayLevel = xpRes.level;
     const prevDisplayLevel = Math.max(INITIAL_LEVEL, Math.round(Number(item.doc.level || INITIAL_LEVEL)));
     const leveledUp = !item.isAI && nextDisplayLevel > prevDisplayLevel;
 
@@ -1005,7 +1006,17 @@ async function backfillLevelsFromHistory() {
     const isAI = Boolean(m.isAI || String(m.id || '').startsWith('ai_'));
     if (m.xpBackfilledV1) {
       if (isAI && m.nickname) {
-        aiLevelCache.set(String(m.nickname).trim(), Math.max(1, Math.round(Number(m.level || 1))));
+        const fullAiLevel = !m.aiFullLevelSyncedV1
+          ? Math.max(1, Math.round(Number(m.rawLevel || m.level || 1)))
+          : Math.max(1, Math.round(Number(m.level || 1)));
+        aiLevelCache.set(String(m.nickname).trim(), fullAiLevel);
+        if (!m.aiFullLevelSyncedV1) {
+          await db.updateDocById(COLLECTIONS.MEMBERS, m.id, {
+            level: fullAiLevel,
+            rawLevel: fullAiLevel,
+            aiFullLevelSyncedV1: true,
+          }).catch(() => {});
+        }
       }
       continue;
     }
@@ -1018,13 +1029,14 @@ async function backfillLevelsFromHistory() {
     const xpRes = applyXpAndComputeLevel(1, 0, totalXp);
 
     if (isAI) {
-      const aiDisplayLevel = Math.max(1, Math.round(xpRes.level / 2));
+      const aiDisplayLevel = xpRes.level;
       aiLevelCache.set(String(m.nickname || '').trim(), aiDisplayLevel);
       await db.updateDocById(COLLECTIONS.MEMBERS, m.id, {
         rawLevel: xpRes.level,
         xp: xpRes.xp,
         level: aiDisplayLevel,
         xpBackfilledV1: true,
+        aiFullLevelSyncedV1: true,
       }).catch(() => {});
     } else {
       const nextLevel = Math.max(Number(m.level || 1), xpRes.level);
